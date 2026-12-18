@@ -15,6 +15,7 @@ import {
   type PlantTracking,
   type PlantView,
   type Profile,
+  type SoilMoistureView,
   type Species,
   type SpeciesStage,
   startingStage,
@@ -48,7 +49,7 @@ import { assertPlaceable } from "../places/occupancy.js";
 import { findOrCreateRoom } from "../places/rooms.js";
 import { insertSystem } from "../places/service.js";
 import { markGot } from "../wishes/got.js";
-import { dryLevelView, drySuggestion } from "./dryLevel.js";
+import { dryLevelView, drySuggestion, soilMoistureView } from "./dryLevel.js";
 import { resolveEndedIssues } from "./logs.js";
 import { isActive, mediumOf, recoveriesOf, recoveryView, startRecovery } from "./recovery.js";
 
@@ -102,7 +103,8 @@ async function currentStage(tx: Executor, plantId: string): Promise<SpeciesStage
 export async function toPlantViews(
   tx: Executor,
   rows: PlantRow[],
-  opts: { drySuggestion?: boolean } = {},
+  /** One plant's view: its dry level suggestion and soil moisture reading (lists skip both). */
+  opts: { detail?: boolean } = {},
 ): Promise<PlantView[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
@@ -212,9 +214,12 @@ export async function toPlantViews(
   const repotAt = new Map(repots.map((r) => [r.scopeId, r.time]));
 
   const dry = new Map<string, DryLevelView | null>();
+  const soil = new Map<string, SoilMoistureView | null>();
   for (const r of rows)
-    if (r.status === "alive" && placeById.get(r.id)?.type === "site")
-      dry.set(r.id, await dryLevelView(tx, r.id, opts.drySuggestion));
+    if (r.status === "alive" && placeById.get(r.id)?.type === "site") {
+      dry.set(r.id, await dryLevelView(tx, r.id, opts.detail));
+      if (opts.detail) soil.set(r.id, await soilMoistureView(tx, r.id));
+    }
 
   return rows.map((r) => {
     const sp = speciesById.get(r.speciesId);
@@ -248,6 +253,7 @@ export async function toPlantViews(
         place ? repotAt.get(place.type === "site" ? place.system_id : place.vessel_id) : undefined,
       ),
       dry_level: dry.get(r.id) ?? null,
+      soil_moisture: soil.get(r.id) ?? null,
     };
   });
 }
@@ -281,7 +287,7 @@ function parentOf(p: PlantRow | undefined): PlantParent | null {
 export async function getPlantView(tx: Executor, id: string): Promise<PlantView> {
   const [row] = await tx.select().from(plant).where(eq(plant.id, id));
   if (!row) throw new NotFoundError("No such plant");
-  return (await toPlantViews(tx, [row], { drySuggestion: true }))[0]!;
+  return (await toPlantViews(tx, [row], { detail: true }))[0]!;
 }
 
 /** SQL: the plant's open placement matches `cond` (on placement p, site s, system sy, vessel v). */

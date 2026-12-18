@@ -82,6 +82,24 @@ describe("Today", () => {
     expect(screen.queryByText(/Spent this month/)).toBeNull();
   });
 
+  it("a pot with one plant reads plant-first, with the pot as secondary text", async () => {
+    setup({}, [
+      task("rule:w", "water", today, "overdue", {
+        plant: "Aloe vera",
+        system_type: "soil_pot",
+        scope: { type: "system", id: SYS_ID, name: "Aloe vera pot", room: "Spare room" },
+      }),
+    ]);
+    expect(await screen.findByText("Aloe vera · Aloe vera pot")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: strings.today.done("Water · Aloe vera") })).toBeInTheDocument();
+  });
+
+  it("the tray check says what to do for the pot type", async () => {
+    setup({}, [task("rule:t", "check_trays", today, "overdue", { system_type: "kratky" })]);
+    expect(await screen.findByText("Check under the jar is dry")).toBeInTheDocument();
+    expect(screen.queryByText(/trays/)).toBeNull();
+  });
+
   it("on the phone the header is one More button: no bell, no Activity pill", async () => {
     setup({ "GET /api/safety": safetyFixture(), "GET /api/alerts": [] });
     expect(await screen.findByRole("link", { name: strings.more.button })).toHaveAttribute("href", "/more");
@@ -317,6 +335,21 @@ describe("Today", () => {
     await user.click(await screen.findByRole("button", { name: strings.today.groupByTask }));
     expect(await screen.findByRole("region", { name: "Wipe lid" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Check pump" })).toBeInTheDocument();
+  });
+
+  it("group by task names a pot only when it isn't called like its plant", async () => {
+    const user = userEvent.setup();
+    const pot = (id: string, plant: string, name: string) =>
+      task(id, "water", today, "overdue", {
+        plant,
+        system_type: "soil_pot",
+        scope: { type: "system", id: `s-${id}`, name, room: "Spare room" },
+      });
+    setup({}, [pot("rule:p1", "Basil", "Basil"), pot("rule:p2", "Aloe vera", "Aloe vera pot"), ...many(4)]);
+    await user.click(await screen.findByRole("button", { name: strings.today.groupByTask }));
+    const water = await screen.findByRole("region", { name: strings.careKinds.water });
+    expect(within(water).getByText("Aloe vera pot")).toBeInTheDocument();
+    expect(within(water).getAllByText("Basil")).toHaveLength(1);
   });
 
   it("all done shows the empty state", async () => {

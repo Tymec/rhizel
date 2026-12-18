@@ -40,6 +40,10 @@ export const isOneTap = (kind: CareKind) => ONE_TAP_KINDS.includes(kind);
 export const kindLabel = (kind: CareKind, text?: string | null) =>
   kind === "custom" && text ? text : (strings.careKinds[kind] ?? kind);
 
+/** The tray check in the words of the pot type ("Check under the jar is dry"); null for any other task. */
+export const trayWords = (t: { kind: CareKind; system_type?: string | null }): string | null =>
+  t.kind === "check_trays" && t.system_type ? (strings.care.trayCheck[t.system_type] ?? null) : null;
+
 /** A calendar day as local noon, so relTime counts it as that day in any timezone. */
 const noon = (d: string) => `${d}T12:00:00`;
 
@@ -121,10 +125,10 @@ function notWatchingLine(w: WatchView): string {
 }
 
 /** The tile's name: "Top up: not watched" when no node and no schedule watches it. */
-export const careLabel = (k: CareStatus) =>
-  k.watch?.state === "not_watched"
-    ? strings.care.watch.notWatched(kindLabel(k.kind, k.text))
-    : kindLabel(k.kind, k.text);
+export const careLabel = (k: CareStatus, systemType?: string | null) => {
+  const label = trayWords({ kind: k.kind, system_type: systemType }) ?? kindLabel(k.kind, k.text);
+  return k.watch?.state === "not_watched" ? strings.care.watch.notWatched(label) : label;
+};
 
 /** `watched`: a node decides when, so the interval is left out; only what is due, or when it was last done. */
 function careSubBase(k: CareStatus, today: string, watched = false): string {

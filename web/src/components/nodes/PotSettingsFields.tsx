@@ -10,6 +10,7 @@ import {
 import { strings } from "../../strings";
 import { SelectField } from "../fields";
 import { MiniStepper } from "../MiniStepper";
+import { TimeField } from "../TimeField";
 import { WakeChips } from "./WakeEvery";
 
 const P = strings.nodes.pot;
@@ -157,19 +158,68 @@ export function PotSettingsFields({
           }}
         />
       </div>
-      <div className="stack-tight">
-        <span className="kit-row-title">{P.statusLight}</span>
-        {value.light === null ? (
-          <small className="muted">{P.followsGlobal}</small>
-        ) : (
-          <>
-            <small className="muted">{P.ownLight}</small>
-            <button type="button" className="button-soft" onClick={() => onChange({ ...value, light: null })}>
-              {P.useGlobal}
-            </button>
-          </>
-        )}
+      <QuietHours value={value.light} onChange={(light) => onChange({ ...value, light })} />
+    </div>
+  );
+}
+
+const QUIET_FROM = "22:00";
+const QUIET_TO = "07:00";
+
+/** The status light's quiet hours: the global ones, none, or this pot's own from and to (null = follow the global). */
+function QuietHours({
+  value,
+  onChange,
+}: {
+  value: PotSettings["light"];
+  onChange: (light: PotSettings["light"]) => void;
+}) {
+  const mode =
+    value === null
+      ? "global"
+      : value.quiet_mode === "custom"
+        ? "custom"
+        : value.quiet_mode === "off"
+          ? "off"
+          : "global";
+  const from = value?.quiet_from ?? QUIET_FROM;
+  const to = value?.quiet_to ?? QUIET_TO;
+  const pick = (m: "global" | "off" | "custom") => {
+    if (m === "global") return onChange(null);
+    onChange(
+      m === "off"
+        ? { ...value, quiet_mode: "off" }
+        : { ...value, quiet_mode: "custom", quiet_from: from, quiet_to: to },
+    );
+  };
+  return (
+    <div className="stack-tight">
+      <span className="kit-row-title">{P.quietHours}</span>
+      <div className="chip-row" role="group" aria-label={P.quietHours}>
+        {(["global", "off", "custom"] as const).map((m) => (
+          <button key={m} type="button" className="chip-button" aria-pressed={mode === m} onClick={() => pick(m)}>
+            {m === "global" ? P.quietGlobal : m === "off" ? P.quietOff : P.quietCustom}
+          </button>
+        ))}
       </div>
+      {mode === "custom" && (
+        <div className="node-time-range">
+          <TimeField
+            label={P.quietFrom}
+            value={from}
+            onSave={(v) => onChange({ ...value, quiet_mode: "custom", quiet_from: v, quiet_to: to })}
+          />
+          <span className="muted" aria-hidden="true">
+            –
+          </span>
+          <TimeField
+            label={P.quietTo}
+            value={to}
+            onSave={(v) => onChange({ ...value, quiet_mode: "custom", quiet_from: from, quiet_to: v })}
+          />
+        </div>
+      )}
+      {mode === "global" && <small className="muted">{P.followsGlobal}</small>}
     </div>
   );
 }

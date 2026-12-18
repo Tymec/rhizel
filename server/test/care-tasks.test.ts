@@ -46,6 +46,35 @@ const makeDue = (scopeId: string, kind: string, lateDays: number, every = 3) =>
     .where(and(eq(careRule.scopeId, scopeId), eq(careRule.kind, kind)));
 
 describe("tasks", () => {
+  it("a pot with a tray check gives one task for the look, not a second plain Check", async () => {
+    const sys = await tote(roomId, { type: "kratky", name: "Basil jar", layout: { type: "single" } });
+    await makeDue(sys.id, "check", 1, 7);
+    await makeDue(sys.id, "check_trays", 0, 2);
+    const kinds = (await forScope(sys.id, 0)).map((x) => x.kind);
+    expect(kinds).toContain("check_trays");
+    expect(kinds).not.toContain("check");
+  });
+
+  it("the plain Check comes back once the tray check isn't due: it is never lost", async () => {
+    const sys = await tote(roomId, { type: "kratky", name: "Mint jar", layout: { type: "single" } });
+    await makeDue(sys.id, "check", 1, 7);
+    // The tray check was just done: next due in two days, after the Check's day.
+    await t.db
+      .update(careRule)
+      .set({ everyDays: 2, anchorAt: new Date() })
+      .where(and(eq(careRule.scopeId, sys.id), eq(careRule.kind, "check_trays")));
+    const kinds = (await forScope(sys.id, 0)).map((x) => x.kind);
+    expect(kinds).toContain("check");
+    expect(kinds).not.toContain("check_trays");
+  });
+
+  it("a task of a pot with one plant carries the plant's name and the pot type", async () => {
+    const sys = await tote(roomId, { name: "Aloe vera pot", layout: { type: "single" } });
+    await makeDue(sys.id, "top_up", 1);
+    const [one] = await forScope(sys.id, 0);
+    expect(one).toMatchObject({ plant: "Filler", system_type: "dwc", scope: { name: "Aloe vera pot" } });
+  });
+
   it("today lists due and overdue, coming up the next two days", async () => {
     const sys = await tote(roomId, { name: "Tote T1" });
     await makeDue(sys.id, "top_up", 2);

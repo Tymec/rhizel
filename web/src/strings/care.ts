@@ -3,6 +3,13 @@ import { CARE_KIND_WORDS, measuredText } from "@rhizel/shared";
 export const care = {
   care: {
     title: "Care",
+    /** The tray check says what to do for the pot type; a jar or a pot has no tray to look at. */
+    trayCheck: {
+      kratky: "Check under the jar is dry",
+      water_culture: "Check under the jar is dry",
+      hydroculture: "Check under the pot is dry",
+      soil_pot: "Check under the pot is dry",
+    } as Record<string, string>,
     noReminder: "no reminder",
     every: (n: number) => `every ${n} d`,
     everyLearned: (n: number) => `every ~${n} d (learned)`,

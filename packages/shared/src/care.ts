@@ -204,7 +204,7 @@ export type NotWatchedView = {
 };
 export type CareScopeRef = { type: UpkeepScope; id: string };
 /** GET /api/care/status: a plant's own care, then its system's or vessel's. */
-export type ScopeCareView = { scope: CareScopeRef & { name: string }; kinds: CareStatus[] };
+export type ScopeCareView = { scope: CareScopeRef & { name: string; system_type?: SystemType }; kinds: CareStatus[] };
 /** GET /api/readings/latest: the newest value of each metric. */
 export type LatestReading = {
   value: number;
@@ -261,6 +261,10 @@ export type TaskView = {
   source: "rule" | "reading" | "one_off";
   /** Rule tasks: the day it was last done, so a task just done (and back for its next turn) can show as done. */
   last_done?: string | null;
+  /** A pot or vessel with exactly one living plant: that plant's name, so the task reads plant-first. */
+  plant?: string | null;
+  /** A system's type, so wording can follow the pot ("Check under the jar is dry"). */
+  system_type?: SystemType | null;
   /** A plant at this scope is settling in (the first one, for a pot or vessel). */
   settling: { plant: string; day: number; days: number } | null;
 };

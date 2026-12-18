@@ -262,16 +262,27 @@ describe("dry level over MCP", () => {
     }
   }
 
-  it("get_plant shows dry_level with its suggestion; accept sets the stage override", async () => {
+  it("get_plant shows dry_level with its suggestion and the newest soil moisture; accept sets the stage override", async () => {
     const p = await potNode(t, { potType: "soil_pot" });
     expect((await okCall("get_plant", { id: p.plantId! })).plant.dry_level).toMatchObject({
       pct: 30,
       source: "default",
       suggestion: null,
     });
+    expect((await okCall("get_plant", { id: p.plantId! })).plant.soil_moisture).toMatchObject({
+      value: null,
+      at: null,
+    });
     await five(p, [37, 38, 38, 39, 40]);
-    expect((await okCall("get_plant", { id: p.plantId! })).plant.dry_level).toMatchObject({
-      suggestion: { pct: 38 },
+    const got = (await okCall("get_plant", { id: p.plantId! })).plant;
+    expect(got.dry_level).toMatchObject({ suggestion: { pct: 38 } });
+    expect(got.soil_moisture).toEqual({
+      value: 40,
+      unit: "%",
+      at: ago(60 + 1440 + 30).toISOString(),
+      calibrated: true,
+      node_id: p.nodeId,
+      entity_id: "soil_moisture",
     });
     const done = await okCall("answer_dry_level_suggestion", { plant_id: p.plantId, answer: "accept" });
     expect(done.dry_level).toMatchObject({ pct: 38, suggestion: null });

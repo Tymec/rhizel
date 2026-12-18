@@ -445,3 +445,27 @@
     white-space: nowrap;
   }
 }
+
+.soil-moisture-now {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.soil-moisture-bar {
+  position: relative;
+  overflow: visible;
+}
+.soil-moisture-mark {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text);
+  border-radius: var(--r-xs);
+}
+.soil-moisture-cal {
+  margin: 10px 0 0;
+}

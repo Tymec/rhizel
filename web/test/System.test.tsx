@@ -54,6 +54,18 @@ describe("System page", () => {
     );
   });
 
+  it("a small system names the plant in its spot, with a link", async () => {
+    const one = system({ layout: { type: "single" }, sites: [{ id: "s0", site_key: "main", status: "active" }] });
+    api({
+      [`GET /api/systems/${SYS_ID}`]: one,
+      "GET /api/plants": [plant({ placement: { ...placed.placement, site_key: "main" } })],
+    });
+    open();
+    const spots = await screen.findByRole("region", { name: strings.system.spots });
+    const name = await within(spots).findByText("Habanero 1");
+    expect(name.closest("a")).toHaveAttribute("href", `/plants/${placed.id}`);
+  });
+
   it("offers a new plant for that spot", async () => {
     const user = userEvent.setup();
     api({ "GET /api/locations": [ROOM], "GET /api/systems": [S], "GET /api/vessels": [] });

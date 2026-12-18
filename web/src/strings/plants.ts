@@ -161,6 +161,16 @@ export const plants = {
     min: "min",
     max: "max",
     noTargets: "No targets for this stage.",
+    moisture: {
+      title: "Soil moisture",
+      now: (value: string, at: string) => `${value} · ${at}`,
+      noReading: "No reading yet",
+      dryMark: "Dry level",
+      bar: (value: string) => `Soil moisture ${value}`,
+      needsCalibrating: "Needs calibrating",
+      onSchedule: (days: number) => `watering stays on the ${days}-day schedule`,
+      calibrate: "Calibrate",
+    },
     dry: {
       label: "Dry at",
       dryAt: (pct: number) => `Dry at ${pct} %`,

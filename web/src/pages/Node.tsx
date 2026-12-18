@@ -113,7 +113,7 @@ function NodeBody({ id }: { id: string }) {
   );
 }
 
-function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
+function NodeDetail({ n, tz, wide = false }: { n: NodeView; tz: string; wide?: boolean }) {
   const status = statusText(n, tz);
   const [searchParams, setSearchParams] = useSearchParams();
   const [sheet, setSheet] = useState<"adopt" | "bindings" | "verify" | "rename" | "remove" | "password" | null>(null);
@@ -125,7 +125,7 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
   const settings = useSettings().data;
   const toast = useToast();
 
-  // Open calibration sheet automatically when linked via ?calibrate=<entity_id> (from pen_mismatch toast or alert banner)
+  // Open calibration sheet automatically when linked via ?calibrate=<entity_id> (from pen_mismatch toast, alert banner or a plant's moisture card)
   useEffect(() => {
     const target = searchParams.get("calibrate");
     if (!target) return;
@@ -142,6 +142,20 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
       );
     }
   }, [searchParams, n.entities, setSearchParams]);
+
+  // "Set up" in the node list lands here with ?setup=1: open the setup sheet at once.
+  useEffect(() => {
+    if (searchParams.get("setup") === null) return;
+    if (n.status === "waiting") setSheet("adopt");
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("setup");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [searchParams, n.status, setSearchParams]);
 
   const sub = [
     n.id,
@@ -163,6 +177,201 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
   const hasChem = liveEntities.some((e) => e.id === "ph" || e.id === "ec" || e.class === "ph" || e.class === "ec");
   const hasTds = liveEntities.some((e) => e.id === "ec" || e.id === "tds" || e.class === "ec" || e.class === "tds");
 
+  const sensorsBlock = (
+    <>
+      <section aria-label={N.sensors} className="stack-tight">
+        <div className="node-section-head">
+          <h2 className="settings-group-title">{N.sensors}</h2>
+          {n.status === "attached" && (
+            <button type="button" className="link-button node-section-action" onClick={() => setSheet("bindings")}>
+              {P.editBindings}
+            </button>
+          )}
+        </div>
+        <div className="kit-card">
+          {liveEntities.map((e) => {
+            const calAge = calAgeText(e);
+            const unverifiedBinary = e.kind === "binary_sensor" && e.bound && !e.binding?.verified_at;
+            const subParts = [
+              e.bound ? (e.binding?.target_name ?? dayRange(e)) : N.notBound,
+              e.bound && e.binding?.target_name && dayRange(e),
+              calAge,
+            ].filter(Boolean);
+            const chartable = e.kind === "sensor" || e.kind === "binary_sensor";
+            const showCal = isCalibratable(e) && n.status !== "removed";
+            const openChart = () => setChart({ node_id: n.id, entity_id: e.id, label: sensorName(e), unit: e.unit });
+            return (
+              <div key={e.id} className="kit-row node-sensor-wrap">
+                {chartable ? (
+                  <button
+                    type="button"
+                    className="node-sensor-btn"
+                    aria-label={strings.chart.open(sensorName(e))}
+                    onClick={openChart}
+                  >
+                    <span className="kit-row-main">
+                      <span className="kit-row-title">{sensorName(e)}</span>
+                      <span className="kit-row-sub">{subParts.join(" · ")}</span>
+                    </span>
+                  </button>
+                ) : (
+                  <div className="node-sensor-btn">
+                    <span className="kit-row-main">
+                      <span className="kit-row-title">{sensorName(e)}</span>
+                      <span className="kit-row-sub">{subParts.join(" · ")}</span>
+                    </span>
+                  </div>
+                )}
+                {(unverifiedBinary || showCal) && (
+                  <span className="node-sensor-actions">
+                    {unverifiedBinary && (
+                      <button
+                        type="button"
+                        className="node-sensor-chip"
+                        onClick={() => setSheet("verify")}
+                        title={P.unverifiedHint}
+                      >
+                        {P.unverified}
+                      </button>
+                    )}
+                    {showCal && (
+                      <button type="button" className="button-outline node-cal-btn" onClick={() => setCalEntity(e)}>
+                        {P.calibrate}
+                      </button>
+                    )}
+                  </span>
+                )}
+                {chartable ? (
+                  <button
+                    type="button"
+                    className="node-sensor-val-btn tabular node-sensor-val"
+                    aria-hidden="true"
+                    tabIndex={-1}
+                    onClick={openChart}
+                  >
+                    {sensorValue(e)}
+                  </button>
+                ) : (
+                  <b className="tabular node-sensor-val">{sensorValue(e)}</b>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+      <ChartSheet source={chart} sub={nodeName(n)} onClose={() => setChart(null)} />
+    </>
+  );
+  const potBlock = (
+    <>
+      {n.pot && n.status !== "removed" && <PotGroup n={n} next={next} />}
+
+      {!n.pot && n.power === "battery" && n.status !== "removed" && (
+        <section aria-label={N.wakeEvery} className="stack-tight">
+          <h2 className="settings-group-title">{N.wakeEvery}</h2>
+          <WakeEvery id={n.id} value={n.report_s} />
+          {n.config?.pending && <p className="notice-warn small">{next ? N.appliesAtWake(next) : N.appliesSoon}</p>}
+          {n.config?.rejected && <p className="notice-warn small">{N.rejected(n.config.rejected.join(", "))}</p>}
+        </section>
+      )}
+    </>
+  );
+  const settingsBlock = <>{n.status !== "removed" && <NodeSettingsCard n={n} hasChem={hasChem} hasTds={hasTds} />}</>;
+  const calibrationsBlock = (
+    <>
+      {n.calibrations && n.calibrations.length > 0 && (
+        <section aria-label={P.calibrations} className="stack-tight">
+          <div className="node-section-head">
+            <h2 className="settings-group-title">{P.calibrations}</h2>
+            {n.calibrations.length > 5 && (
+              <button
+                type="button"
+                className="link-button node-section-action"
+                onClick={() => setShowAllCal((v) => !v)}
+              >
+                {showAllCal ? P.showLess : P.showAll(n.calibrations.length)}
+              </button>
+            )}
+          </div>
+          <div className="kit-card node-cal-list">
+            {(showAllCal ? n.calibrations : n.calibrations.slice(0, 5)).map((c) => (
+              <div key={c.id} className="node-cal-row">
+                <span className="muted tabular node-cal-date">
+                  {new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(
+                    new Date(c.time),
+                  )}
+                </span>
+                <span className="node-cal-meta tabular">
+                  <b>{sensorName({ id: c.entity_id })}</b> · {P.points(c.points.length)}
+                  {c.slope_pct !== null && ` · ${c.slope_pct.toFixed(1)}%`}
+                  {c.k_factor !== null && ` · K ${c.k_factor.toFixed(2)}`}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </>
+  );
+  const eventsBlock = (
+    <>
+      {n.events.length > 0 && (
+        <section aria-label={N.recent} className="stack-tight">
+          <h2 className="settings-group-title">{N.recent}</h2>
+          <div className="kit-card node-events">
+            {n.events.slice(0, 8).map((e) => (
+              <div key={`${e.time}${e.type}${e.entity_id ?? ""}`} className="node-event">
+                <span className="muted tabular">{clock(e.time, tz)}</span>
+                <span>{N.events[e.type] ?? safetyEventWords(e) ?? N.unknownSensor(e.type)}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </>
+  );
+  const badBlock = <>{n.bad.count > 0 && <BadMessages n={n} tz={tz} />}</>;
+  const actionsBlock = (
+    <>
+      {n.status !== "removed" && (
+        <div className="kit-card">
+          {n.status === "waiting" && (
+            <button type="button" className="kit-row" onClick={() => setSheet("adopt")}>
+              <span className="kit-row-main kit-row-title">{P.setUp}</span>
+              <Icon name="forward" size={16} className="kit-row-chevron" />
+            </button>
+          )}
+          <button type="button" className="kit-row" onClick={() => setSheet("rename")}>
+            <span className="kit-row-main kit-row-title">{N.rename}</span>
+            <Icon name="forward" size={16} className="kit-row-chevron" />
+          </button>
+          {n.status === "attached" && (
+            <button
+              type="button"
+              className="kit-row"
+              disabled={detach.isPending}
+              onClick={() =>
+                detach.mutate(undefined, {
+                  onSuccess: () => toast.show(N.detached),
+                  onError: (err) => toast.show(errorText(err)),
+                })
+              }
+            >
+              <span className="kit-row-main kit-row-title">{N.detach}</span>
+            </button>
+          )}
+          <button type="button" className="kit-row" onClick={() => setSheet("password")}>
+            <span className="kit-row-main kit-row-title">{N.add.newPassword}</span>
+            <Icon name="forward" size={16} className="kit-row-chevron" />
+          </button>
+          <button type="button" className="kit-row danger-text" onClick={() => setSheet("remove")}>
+            <span className="kit-row-main kit-row-title">{N.remove}</span>
+          </button>
+        </div>
+      )}
+      {(n.fw || n.hw) && <p className="muted small">{N.firmware(n.fw, n.hw)}</p>}
+    </>
+  );
   return (
     <>
       <header className="page-head">
@@ -269,187 +478,31 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
 
       {n.status !== "removed" && <AlertBanners nodeId={n.id} />}
 
-      <section aria-label={N.sensors} className="stack-tight">
-        <div className="node-section-head">
-          <h2 className="settings-group-title">{N.sensors}</h2>
-          {n.status === "attached" && (
-            <button type="button" className="link-button node-section-action" onClick={() => setSheet("bindings")}>
-              {P.editBindings}
-            </button>
-          )}
-        </div>
-        <div className="kit-card">
-          {liveEntities.map((e) => {
-            const calAge = calAgeText(e);
-            const unverifiedBinary = e.kind === "binary_sensor" && e.bound && !e.binding?.verified_at;
-            const subParts = [
-              e.bound ? (e.binding?.target_name ?? dayRange(e)) : N.notBound,
-              e.bound && e.binding?.target_name && dayRange(e),
-              calAge,
-            ].filter(Boolean);
-            const chartable = e.kind === "sensor" || e.kind === "binary_sensor";
-            const showCal = isCalibratable(e) && n.status !== "removed";
-            const openChart = () => setChart({ node_id: n.id, entity_id: e.id, label: sensorName(e), unit: e.unit });
-            return (
-              <div key={e.id} className="kit-row node-sensor-wrap">
-                {chartable ? (
-                  <button
-                    type="button"
-                    className="node-sensor-btn"
-                    aria-label={strings.chart.open(sensorName(e))}
-                    onClick={openChart}
-                  >
-                    <span className="kit-row-main">
-                      <span className="kit-row-title">{sensorName(e)}</span>
-                      <span className="kit-row-sub">{subParts.join(" · ")}</span>
-                    </span>
-                  </button>
-                ) : (
-                  <div className="node-sensor-btn">
-                    <span className="kit-row-main">
-                      <span className="kit-row-title">{sensorName(e)}</span>
-                      <span className="kit-row-sub">{subParts.join(" · ")}</span>
-                    </span>
-                  </div>
-                )}
-                {(unverifiedBinary || showCal) && (
-                  <span className="node-sensor-actions">
-                    {unverifiedBinary && (
-                      <button
-                        type="button"
-                        className="node-sensor-chip"
-                        onClick={() => setSheet("verify")}
-                        title={P.unverifiedHint}
-                      >
-                        {P.unverified}
-                      </button>
-                    )}
-                    {showCal && (
-                      <button type="button" className="button-outline node-cal-btn" onClick={() => setCalEntity(e)}>
-                        {P.calibrate}
-                      </button>
-                    )}
-                  </span>
-                )}
-                {chartable ? (
-                  <button
-                    type="button"
-                    className="node-sensor-val-btn tabular node-sensor-val"
-                    aria-hidden="true"
-                    tabIndex={-1}
-                    onClick={openChart}
-                  >
-                    {sensorValue(e)}
-                  </button>
-                ) : (
-                  <b className="tabular node-sensor-val">{sensorValue(e)}</b>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </section>
-      <ChartSheet source={chart} sub={nodeName(n)} onClose={() => setChart(null)} />
-
-      {n.pot && n.status !== "removed" && <PotGroup n={n} next={next} />}
-
-      {!n.pot && n.power === "battery" && n.status !== "removed" && (
-        <section aria-label={N.wakeEvery} className="stack-tight">
-          <h2 className="settings-group-title">{N.wakeEvery}</h2>
-          <WakeEvery id={n.id} value={n.report_s} />
-          {n.config?.pending && <p className="notice-warn small">{next ? N.appliesAtWake(next) : N.appliesSoon}</p>}
-          {n.config?.rejected && <p className="notice-warn small">{N.rejected(n.config.rejected.join(", "))}</p>}
-        </section>
-      )}
-
-      {n.status !== "removed" && <NodeSettingsCard n={n} hasChem={hasChem} hasTds={hasTds} />}
-
-      {n.calibrations && n.calibrations.length > 0 && (
-        <section aria-label={P.calibrations} className="stack-tight">
-          <div className="node-section-head">
-            <h2 className="settings-group-title">{P.calibrations}</h2>
-            {n.calibrations.length > 5 && (
-              <button
-                type="button"
-                className="link-button node-section-action"
-                onClick={() => setShowAllCal((v) => !v)}
-              >
-                {showAllCal ? P.showLess : P.showAll(n.calibrations.length)}
-              </button>
-            )}
+      {wide ? (
+        <div className="node-cols">
+          <div className="node-col stack">
+            {sensorsBlock}
+            {settingsBlock}
+            {eventsBlock}
           </div>
-          <div className="kit-card node-cal-list">
-            {(showAllCal ? n.calibrations : n.calibrations.slice(0, 5)).map((c) => (
-              <div key={c.id} className="node-cal-row">
-                <span className="muted tabular node-cal-date">
-                  {new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(
-                    new Date(c.time),
-                  )}
-                </span>
-                <span className="node-cal-meta tabular">
-                  <b>{sensorName({ id: c.entity_id })}</b> · {P.points(c.points.length)}
-                  {c.slope_pct !== null && ` · ${c.slope_pct.toFixed(1)}%`}
-                  {c.k_factor !== null && ` · K ${c.k_factor.toFixed(2)}`}
-                </span>
-              </div>
-            ))}
+          <div className="node-col stack">
+            {potBlock}
+            {calibrationsBlock}
+            {badBlock}
+            {actionsBlock}
           </div>
-        </section>
-      )}
-
-      {n.events.length > 0 && (
-        <section aria-label={N.recent} className="stack-tight">
-          <h2 className="settings-group-title">{N.recent}</h2>
-          <div className="kit-card node-events">
-            {n.events.slice(0, 8).map((e) => (
-              <div key={`${e.time}${e.type}${e.entity_id ?? ""}`} className="node-event">
-                <span className="muted tabular">{clock(e.time, tz)}</span>
-                <span>{N.events[e.type] ?? safetyEventWords(e) ?? N.unknownSensor(e.type)}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {n.bad.count > 0 && <BadMessages n={n} tz={tz} />}
-
-      {n.status !== "removed" && (
-        <div className="kit-card">
-          {n.status === "waiting" && (
-            <button type="button" className="kit-row" onClick={() => setSheet("adopt")}>
-              <span className="kit-row-main kit-row-title">{P.setUp}</span>
-              <Icon name="forward" size={16} className="kit-row-chevron" />
-            </button>
-          )}
-          <button type="button" className="kit-row" onClick={() => setSheet("rename")}>
-            <span className="kit-row-main kit-row-title">{N.rename}</span>
-            <Icon name="forward" size={16} className="kit-row-chevron" />
-          </button>
-          {n.status === "attached" && (
-            <button
-              type="button"
-              className="kit-row"
-              disabled={detach.isPending}
-              onClick={() =>
-                detach.mutate(undefined, {
-                  onSuccess: () => toast.show(N.detached),
-                  onError: (err) => toast.show(errorText(err)),
-                })
-              }
-            >
-              <span className="kit-row-main kit-row-title">{N.detach}</span>
-            </button>
-          )}
-          <button type="button" className="kit-row" onClick={() => setSheet("password")}>
-            <span className="kit-row-main kit-row-title">{N.add.newPassword}</span>
-            <Icon name="forward" size={16} className="kit-row-chevron" />
-          </button>
-          <button type="button" className="kit-row danger-text" onClick={() => setSheet("remove")}>
-            <span className="kit-row-main kit-row-title">{N.remove}</span>
-          </button>
         </div>
+      ) : (
+        <>
+          {sensorsBlock}
+          {potBlock}
+          {settingsBlock}
+          {calibrationsBlock}
+          {eventsBlock}
+          {badBlock}
+          {actionsBlock}
+        </>
       )}
-      {(n.fw || n.hw) && <p className="muted small">{N.firmware(n.fw, n.hw)}</p>}
 
       {sheet === "adopt" && <AdoptSheet node={n} onClose={() => setSheet(null)} />}
       {sheet === "bindings" && <BindingsSheet node={n} onClose={() => setSheet(null)} />}

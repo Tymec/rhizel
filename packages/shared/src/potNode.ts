@@ -157,6 +157,25 @@ export type PotNodeView = {
   last_attention: LightState | null;
 };
 
+/**
+ * `plant.soil_moisture` (the plant page's readings card): the newest soil moisture reading (ok or uncalibrated; a
+ * warming-up, stale or faulty one is passed over) of the soil pot the plant is in, from the pot node's bound moisture
+ * probe since it came to this pot. `value` is what the server stores (a
+ * percent, `unit` "%"), null when the reading had none; `at` is null before the first reading. `calibrated` is false
+ * when that reading isn't calibrated (or there is none yet): watering then stays on the interval. Null when the
+ * plant isn't in a soil pot with a moisture probe, and in plant lists. `node_id` and `entity_id` name the bound probe
+ * (the card's calibrate link opens that one).
+ */
+export const SoilMoistureViewSchema = z.object({
+  value: z.number().nullable(),
+  unit: z.string(),
+  at: z.string().nullable(),
+  calibrated: z.boolean(),
+  node_id: z.string(),
+  entity_id: z.string(),
+});
+export type SoilMoistureView = z.infer<typeof SoilMoistureViewSchema>;
+
 export type DryLevelView = {
   pct: number;
   source: "plant" | "species" | "default";

@@ -4,6 +4,7 @@ import {
   effectiveProfile,
   type Profile,
   SETTINGS_DEFAULTS,
+  type SoilMoistureView,
   type Species,
   type SpeciesStage,
   SUGGEST_AFTER,
@@ -140,5 +141,47 @@ export async function dryLevelView(db: Executor, plantId: string, suggest = fals
   return {
     ...(await dryLevel(db, plantId)),
     suggestion: suggest && (await suggestionsOn(db)) ? await suggestFor(db, plantId, pot) : null,
+  };
+}
+
+/**
+ * `plant.soil_moisture`: the newest reading of the moisture probe bound to the soil pot the plant is in now (any
+ * plant in it, not only the lead), since the probe came to this pot. Only readings that carry a moisture count:
+ * ok or uncalibrated (calibrated is whether it was ok); a warming-up, stale or faulty one is passed over, so a
+ * passing fault never reads as "Needs calibrating". Null when the plant isn't in a soil pot with a moisture probe.
+ */
+export async function soilMoistureView(db: Executor, plantId: string): Promise<SoilMoistureView | null> {
+  const rows = (await db.execute(sql`
+    SELECT b.node_id, b.entity_id, e.unit, x.value, x.quality, x.time
+    FROM placement pl
+    JOIN site st ON st.id = pl.site_id
+    JOIN system s ON s.id = st.system_id AND s.type = 'soil_pot'
+    JOIN binding b ON b.target_type = 'system' AND b.target_id = s.id AND b.role = 'soil_moisture'
+      AND b.valid_to IS NULL
+    LEFT JOIN entity e ON e.node_id = b.node_id AND e.entity_id = b.entity_id
+    LEFT JOIN LATERAL (
+      SELECT x.value, x.quality, x.time FROM sample x
+      WHERE x.node_id = b.node_id AND x.entity_id = b.entity_id AND x.time >= b.valid_from
+        AND x.quality IN ('ok', 'uncalibrated')
+      ORDER BY x.time DESC LIMIT 1) x ON true
+    WHERE pl.plant_id = ${plantId} AND pl.valid_to IS NULL
+    ORDER BY b.valid_from DESC
+    LIMIT 1`)) as unknown as {
+    node_id: string;
+    entity_id: string;
+    unit: string | null;
+    value: number | null;
+    quality: string | null;
+    time: string | Date | null;
+  }[];
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    value: r.value === null ? null : Number(r.value),
+    unit: r.unit ?? "%",
+    at: r.time ? new Date(r.time).toISOString() : null,
+    calibrated: r.quality === "ok",
+    node_id: r.node_id,
+    entity_id: r.entity_id,
   };
 }

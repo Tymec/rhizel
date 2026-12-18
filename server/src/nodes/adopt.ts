@@ -4,9 +4,7 @@ import {
   entityWords,
   type NodeAdopt,
   type NodeBindings,
-  PASSIVE_POT_TYPES,
   type PotSettings,
-  type PotType,
   portFitsPotType,
 } from "@rhizel/shared";
 import { and, eq, inArray, isNull } from "drizzle-orm";
@@ -19,7 +17,7 @@ import { ConflictError, NotFoundError } from "../errors.js";
 import { listTargets, targetView } from "../notify/channels.js";
 import { listDevices } from "../notify/push.js";
 import { publishConfig, republishRackMasters } from "./config.js";
-import { nodeCopyOf, POT_WORDS, refColumns, resolveTemplate } from "./potView.js";
+import { bindingsPotType, nodeCopyOf, POT_WORDS, refColumns, resolveTemplate } from "./potView.js";
 import type { NodesRuntime } from "./runtime.js";
 import { nodeRef } from "./service.js";
 import { assertFits } from "./templates.js";
@@ -32,22 +30,6 @@ export async function isPushReady(db: Executor, config: Config): Promise<boolean
   const devices = await listDevices(db);
   const services = config.appriseUrl ? targets.filter((t) => t.enabled) : [];
   return [...services, ...devices].some((d) => Boolean(d.status.ok_at) && covers(d.topics, "urgent"));
-}
-
-const POT_TYPES_MIXED = "A pot node's sensors go on pots of one type";
-
-/**
- * The pot type the bindings put a node on: that of the passive pots among `sysIds` (other systems it also reads
- * don't count). Pots of two types are refused: the node's ports and template fit one.
- */
-async function bindingsPotType(tx: Executor, sysIds: string[]): Promise<PotType | null> {
-  if (sysIds.length === 0) return null;
-  const rows = await tx.select({ type: system.type }).from(system).where(inArray(system.id, sysIds));
-  const types = [
-    ...new Set(rows.map((r) => r.type).filter((t) => (PASSIVE_POT_TYPES as readonly string[]).includes(t))),
-  ];
-  if (types.length > 1) throw new ConflictError(POT_TYPES_MIXED);
-  return (types[0] as PotType | undefined) ?? null;
 }
 
 async function applyAdoptOrBindings(

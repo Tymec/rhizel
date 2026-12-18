@@ -20,10 +20,11 @@ export function liveWord(liveness: NodeListItem["liveness"], nextWakeAt: string 
   return N.live[liveness];
 }
 
-/** The list row's second line: "Pot node · asleep · next wake 17:20". */
+/** The list row's second line: "Pot node · Kratky · asleep · next wake 17:20". */
 export function liveLine(n: NodeListItem, tz: string): string {
   return [
     roleWord(n.role),
+    n.pot_type ? strings.nodes.pot.potTypes[n.pot_type] : null,
     liveWord(n.liveness, n.next_wake_at, tz),
     n.system && n.status !== "removed" ? n.system.name : null,
   ]
