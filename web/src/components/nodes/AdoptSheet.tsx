@@ -441,6 +441,7 @@ export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => v
         {step === 3 && (
           <div className="stack">
             <p className="muted small node-sheet-intro">{A.triggerHint}</p>
+            {isPot && <p className="muted small node-sheet-intro">{A.sleepingNode}</p>}
             <div className="kit-card">
               {binaryToVerify.map((e) => {
                 const ok = Boolean(triggered[e.id]);

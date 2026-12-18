@@ -116,6 +116,23 @@ describe("setup step 1: node template", () => {
     });
   });
 
+  it("the trigger step tells a sleeping battery node it answers when it next wakes", async () => {
+    api();
+    open({ ...battery, entities: [ent("level_pot", "water_level", { kind: "binary_sensor", value: false })] });
+    const sheet = await screen.findByRole("dialog");
+    await nameIt(sheet);
+    await pickPot(sheet, hydroId);
+    await userEvent.click(await within(sheet).findByRole("radio", { name: /Hydroculture/ }));
+    await userEvent.click(within(sheet).getByRole("button", { name: A.next }));
+    await userEvent.selectOptions(
+      within(sheet).getByLabelText(strings.nodes.bindings.targetFor("Water level float")),
+      `system:${hydroId}`,
+    );
+    await userEvent.click(within(sheet).getByRole("button", { name: A.saveAndCheck }));
+    expect(await within(sheet).findByText(A.waitingChange)).toBeInTheDocument();
+    expect(within(sheet).getByText(A.sleepingNode)).toBeInTheDocument();
+  });
+
   it("a built-in is sent by its key", async () => {
     const calls = api();
     open(battery);

@@ -387,6 +387,8 @@ export const nodes = {
       triggered: "Triggered ✓",
       waitingSignal: "Waiting for signal…",
       waitingChange: "Waiting for state change…",
+      /** A battery node sleeps between reports, so it can't answer a trigger check at once. */
+      sleepingNode: "The node answers when it next wakes. You can skip this and test later.",
       alreadyVerified: "Already verified",
       waitingMore: "Waiting…",
       verifiedBadge: "Verified",
