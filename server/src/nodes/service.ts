@@ -21,7 +21,7 @@ import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { makeNodePassword } from "../ingest/password.js";
 import { bindableTarget } from "./attach.js";
 import { isRackMaster, publishConfig, republishRackMasters, resendConfig, wantedReportS } from "./config.js";
-import { attachedPotType, POT_WORDS } from "./potView.js";
+import { nodePotType, POT_WORDS } from "./potView.js";
 import type { NodesRuntime } from "./runtime.js";
 import { attachedSystems, listNodes } from "./views.js";
 
@@ -172,7 +172,7 @@ export async function updateNodePot(tx: Executor, id: string, patch: NodePotPatc
   const r = await liveNode(tx, id);
   if (r.power !== "battery") throw new ConflictError("Only battery nodes have pot settings");
   if (patch.ports) {
-    const type = await attachedPotType(tx, (await attachedSystems(tx, [id])).get(id)?.id);
+    const type = await nodePotType(tx, id);
     const ports = patch.ports;
     if (type) {
       for (const side of ["a", "b"] as const)

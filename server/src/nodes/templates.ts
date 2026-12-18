@@ -15,10 +15,10 @@ import { node, nodeConfig, nodeTemplate } from "../db/schema.js";
 import { ConflictError, invalid, isUniqueViolation, NotFoundError } from "../errors.js";
 import { publishConfig, wantedReportS } from "./config.js";
 import {
-  attachedPotType,
   copyChanges,
   isEdited,
   nodeCopy,
+  nodePotType,
   POT_WORDS,
   refColumns,
   resolveTemplate,
@@ -27,7 +27,6 @@ import {
 } from "./potView.js";
 import type { NodesRuntime } from "./runtime.js";
 import { liveNode, nodeRef } from "./service.js";
-import { attachedSystems } from "./views.js";
 
 /** One node that uses a template, with what an update would change in its copy (the "Update 2 nodes?" sheet). */
 export type TemplateNodeDiff = {
@@ -224,8 +223,7 @@ export async function applyTemplate(
   for (const id of ids) {
     const r = await liveNode(tx, id);
     if (r.power !== "battery") throw new ConflictError("Only battery nodes take a template");
-    const potType = await attachedPotType(tx, (await attachedSystems(tx, [id])).get(id)?.id);
-    assertFits(template, potType);
+    assertFits(template, await nodePotType(tx, id));
     rows.push(r);
   }
   for (const r of rows) {

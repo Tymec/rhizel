@@ -260,6 +260,27 @@ describe("templates", () => {
     expect(row).toMatchObject({ templateKey: "soil_pot" });
   });
 
+  it("apply and PATCH pot take the pot type from the node's pot, not from another system it also reads", async () => {
+    const n = await newNode("soil_pot");
+    // A tote whose id sorts after the pot's: the old lookup (one of the node's systems) landed on it.
+    let tote = await h.tote(await h.room());
+    while (tote.id < n.systemId) tote = await h.tote(await h.room());
+    const bindings = [
+      ...n.bindings,
+      { entity_id: "air_temp", target_type: "system", target_id: tote.id, role: "air_temp" },
+    ];
+    await h.ok("POST", `/api/nodes/${n.id}/adopt`, { bindings });
+    await h.ok("POST", "/api/node-templates/apply", { template: { builtin: "soil_pot" }, node_ids: [n.id] });
+    const res = await h.api("POST", "/api/node-templates/apply", { template: { builtin: "kratky" }, node_ids: [n.id] });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.message).toMatch(/This template is for Kratky pots/);
+    const bad = await h.api("PATCH", `/api/nodes/${n.id}/pot`, { ports: { a: "float", b: "none" } });
+    expect(bad.json().error.message).toBe("This port doesn't fit a soil pot");
+    const v = await getNode(n.id);
+    expect(v.pot?.pot_type).toBe("soil_pot");
+    expect(v.pot?.watch.reason).not.toBe("not_pot");
+  });
+
   it("adopting with a template sets the node's copy and ref", async () => {
     const n = await adopted("kratky", { template: { builtin: "kratky" } });
     const v = await getNode(n.id);
