@@ -1,5 +1,14 @@
 import { isRiskyEntity } from "@rhizel/protocol";
-import { covers, entityWords, type NodeAdopt, type NodeBindings } from "@rhizel/shared";
+import {
+  covers,
+  entityWords,
+  type NodeAdopt,
+  type NodeBindings,
+  PASSIVE_POT_TYPES,
+  type PotSettings,
+  type PotType,
+  portFitsPotType,
+} from "@rhizel/shared";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { record } from "../activity/record.js";
 import { clockNow } from "../clock.js";
@@ -10,8 +19,10 @@ import { ConflictError, NotFoundError } from "../errors.js";
 import { listTargets, targetView } from "../notify/channels.js";
 import { listDevices } from "../notify/push.js";
 import { publishConfig, republishRackMasters } from "./config.js";
+import { nodeCopyOf, POT_WORDS, refColumns, resolveTemplate } from "./potView.js";
 import type { NodesRuntime } from "./runtime.js";
 import { nodeRef } from "./service.js";
+import { assertFits } from "./templates.js";
 
 export const POT_FLOAT_ROLE = "A pot float can't be a safety level";
 
@@ -112,6 +123,32 @@ async function applyAdoptOrBindings(
     for (const rid of rackIds) if (!found.has(rid)) throw new NotFoundError("No such rack");
   }
 
+  // A pot node's template or own settings (MG): checked against the pot before anything changes or is sent.
+  const potInput = "template" in input || "pot" in input ? (input as NodeAdopt) : null;
+  let pot: { settings: PotSettings; ref: ReturnType<typeof refColumns> } | null = null;
+  if (potInput && (potInput.template !== undefined || potInput.pot !== undefined)) {
+    if (r.power !== "battery") throw new ConflictError("Only battery nodes take a template");
+    const template = potInput.template ? await resolveTemplate(tx, potInput.template) : null;
+    if (potInput.template && !template) throw new NotFoundError("No such template");
+    const settings = potInput.pot ?? (template ? nodeCopyOf(template) : null);
+    if (settings) {
+      const types = sysIds.length
+        ? await tx.select({ type: system.type }).from(system).where(inArray(system.id, sysIds))
+        : [];
+      const type = types[0]?.type as PotType | undefined;
+      const potType = type && (PASSIVE_POT_TYPES as readonly string[]).includes(type) ? type : null;
+      if (template) assertFits(template, potType);
+      else if (!potType)
+        throw new ConflictError(
+          "Pot settings go on a node attached to a soil, hydroculture, Kratky or water culture pot",
+        );
+      for (const side of ["a", "b"] as const)
+        if (!portFitsPotType(settings.ports[side], potType!))
+          throw new ConflictError(`This port doesn't fit a ${POT_WORDS[potType!]} pot`);
+      pot = { settings, ref: refColumns(potInput.pot ? null : (potInput.template ?? null)) };
+    }
+  }
+
   const now = clockNow();
   const existingOpen = await tx
     .select()
@@ -163,9 +200,23 @@ async function applyAdoptOrBindings(
 
   const nextName = input.name ?? r.name;
   const nextRackId = input.rack_id !== undefined ? input.rack_id : r.rackId;
-  await tx.update(node).set({ status: "attached", name: nextName, rackId: nextRackId }).where(eq(node.id, id));
+  await tx
+    .update(node)
+    .set({
+      status: "attached",
+      name: nextName,
+      rackId: nextRackId,
+      ...(pot && {
+        potPorts: pot.settings.ports,
+        potTrigger: pot.settings.trigger,
+        potButton: pot.settings.button,
+        lightConfig: pot.settings.light,
+        ...pot.ref,
+      }),
+    })
+    .where(eq(node.id, id));
 
-  await publishConfig(tx, rt, id, tz);
+  await publishConfig(tx, rt, id, tz, pot ? { reportS: pot.settings.report_s } : {});
   if (nextRackId !== r.rackId) {
     await republishRackMasters(tx, rt, [r.rackId, nextRackId], tz, id);
   }

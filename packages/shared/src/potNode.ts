@@ -1,48 +1,11 @@
 import { z } from "zod";
 import type { CareKind } from "./care.js";
-import { type LightState, type NodeLightConfig, NodeLightConfigSchema, WAKE_MAX_S, WAKE_MIN_S } from "./nodes.js";
+import type { LightState, NodeLightConfig } from "./nodes.js";
+import { PotSettingsSchema } from "./nodes.js";
+import type { PortKind, Ports, PotButton, PotType, Trigger } from "./potBasics.js";
+import { PASSIVE_POT_TYPES } from "./potBasics.js";
 
-/** The passive pot types a battery pot node can serve (07 §2). */
-export const PASSIVE_POT_TYPES = ["soil_pot", "hydroculture", "kratky", "water_culture"] as const;
-export type PotType = (typeof PASSIVE_POT_TYPES)[number];
-/** A built-in template is named after its pot type. */
-export type BuiltinKey = PotType;
-
-/** What a sensor port is used for; `none` = nothing plugged in. */
-export const PORT_KINDS = ["moisture", "float", "water_temp", "soil_temp", "none"] as const;
-export type PortKind = (typeof PORT_KINDS)[number];
-/** The entity a port kind publishes. */
-export const PORT_ENTITY: Record<Exclude<PortKind, "none">, string> = {
-  moisture: "soil_moisture",
-  float: "level_pot",
-  water_temp: "water_temp",
-  soil_temp: "soil_temp",
-};
-
-/** What a short press of the node's button does. */
-export const POT_BUTTONS = ["watered", "fed", "misted", "checked", "nothing"] as const;
-export type PotButton = (typeof POT_BUTTONS)[number];
-
-/** When a reading makes a task due: never (`off`), at once, or after the float has been down a few days. */
-export const TriggerSchema = z.discriminatedUnion("mode", [
-  z.object({ mode: z.literal("off") }),
-  z.object({ mode: z.literal("now") }),
-  z.object({ mode: z.literal("after_days"), days: z.number().int().min(1).max(14) }),
-]);
-export type Trigger = z.infer<typeof TriggerSchema>;
-
-export const PortsSchema = z.object({ a: z.enum(PORT_KINDS), b: z.enum(PORT_KINDS) });
-export type Ports = z.infer<typeof PortsSchema>;
-
-export const PotSettingsSchema = z.object({
-  ports: PortsSchema,
-  trigger: TriggerSchema,
-  button: z.enum(POT_BUTTONS),
-  report_s: z.number().int().min(WAKE_MIN_S).max(WAKE_MAX_S),
-  /** null = follow the global status-light settings. */
-  light: NodeLightConfigSchema.nullable(),
-});
-export type PotSettings = z.infer<typeof PotSettingsSchema>;
+export * from "./potBasics.js";
 
 const PORT_FITS: Record<Exclude<PortKind, "none">, (t: PotType) => boolean> = {
   moisture: (t) => t === "soil_pot",
@@ -79,8 +42,6 @@ export type TemplateInput = z.infer<typeof TemplateInputSchema>;
 /** A change; a patch carrying both a pot type and ports is checked the same way, the server checks the merged result. */
 export const TemplatePatchSchema = TemplateFieldsSchema.partial().superRefine(checkPorts);
 export type TemplatePatch = z.infer<typeof TemplatePatchSchema>;
-
-export type TemplateRef = { builtin: BuiltinKey } | { id: string };
 
 export type TemplateView = {
   /** The built-in key, or the template's id. */

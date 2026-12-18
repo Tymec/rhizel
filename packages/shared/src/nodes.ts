@@ -11,6 +11,7 @@ import {
 import { z } from "zod";
 import { aliasesField } from "./aliases.js";
 import { HHMM } from "./notify.js";
+import { POT_BUTTONS, PortsSchema, TemplateRefSchema, TriggerSchema } from "./potBasics.js";
 import type { PotNodeView } from "./potNode.js";
 
 export { isRiskyEntity, LIGHT_STATES, type LightState, LightStateSchema, type StatusLightColors };
@@ -47,6 +48,25 @@ export const NodeLightConfigSchema = z.object({
 });
 export type NodeLightConfig = z.infer<typeof NodeLightConfigSchema>;
 
+/** The settings a pot node carries: what a template holds apart from its name, icon and pot type. */
+export const PotSettingsSchema = z.object({
+  ports: PortsSchema,
+  trigger: TriggerSchema,
+  button: z.enum(POT_BUTTONS),
+  report_s: z.number().int().min(WAKE_MIN_S).max(WAKE_MAX_S),
+  /** null = follow the global status-light settings. */
+  light: NodeLightConfigSchema.nullable(),
+});
+export type PotSettings = z.infer<typeof PotSettingsSchema>;
+
+/** A pot node's own settings, changed one at a time (the wake interval and light go through `NodeUpdate`). */
+export const NodePotPatchSchema = z.object({
+  trigger: TriggerSchema.optional(),
+  button: z.enum(POT_BUTTONS).optional(),
+  ports: PortsSchema.optional(),
+});
+export type NodePotPatch = z.infer<typeof NodePotPatchSchema>;
+
 export const NODE_STATUSES = ["waiting", "attached", "removed"] as const;
 export type NodeStatus = (typeof NODE_STATUSES)[number];
 /** What the node last said about itself. */
@@ -58,6 +78,14 @@ export type SimKind = (typeof SIM_KINDS)[number];
 
 export const NodeIdSchema = z.string().regex(NODE_ID_RE, { message: "Looks like rz-unit-a1b2c3" });
 export const NodeCreateSchema = z.object({ id: NodeIdSchema });
+
+/** Apply a template (built-in or the grower's own) to nodes. */
+export const ApplyTemplateSchema = z.object({
+  template: TemplateRefSchema,
+  node_ids: z.array(NodeIdSchema).min(1).max(50),
+});
+export type ApplyTemplate = z.infer<typeof ApplyTemplateSchema>;
+
 export const NodeUpdateSchema = z.object({
   name: z.string().trim().min(1).max(60).optional(),
   report_s: z.number().int().min(WAKE_MIN_S).max(WAKE_MAX_S).optional(),
@@ -65,6 +93,9 @@ export const NodeUpdateSchema = z.object({
   chem_s: z.number().int().min(CHEM_MIN_S).max(CHEM_MAX_S).nullable().optional(),
   tds_factor: z.number().min(TDS_FACTOR_MIN).max(TDS_FACTOR_MAX).nullable().optional(),
   light_config: NodeLightConfigSchema.nullable().optional(),
+  pot_trigger: TriggerSchema.optional(),
+  pot_button: z.enum(POT_BUTTONS).optional(),
+  pot_ports: PortsSchema.optional(),
   ...aliasesField,
 });
 export type NodeUpdate = z.infer<typeof NodeUpdateSchema>;
@@ -83,6 +114,10 @@ export const NodeAdoptSchema = z.object({
   name: z.string().trim().min(1).max(60).optional(),
   rack_id: z.uuid().nullable().optional(),
   bindings: z.array(BindingInputSchema),
+  /** A pot node's template: its settings are copied to the node, which keeps the reference. */
+  template: TemplateRefSchema.nullable().optional(),
+  /** This node's own settings ("Custom"), instead of the template's. */
+  pot: PotSettingsSchema.optional(),
 });
 export type NodeAdopt = z.infer<typeof NodeAdoptSchema>;
 

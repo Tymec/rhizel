@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { isRiskyEntity, topic } from "@rhizel/protocol";
 import {
   type AttachRefusal,
@@ -5,10 +6,12 @@ import {
   makeSetupCode,
   type NodeAttach,
   type NodeCreatedView,
+  type NodePotPatch,
   type NodeUpdate,
+  portFitsPotType,
 } from "@rhizel/shared";
 import { and, eq, isNull } from "drizzle-orm";
-import { record } from "../activity/record.js";
+import { changes, record } from "../activity/record.js";
 import { aliasChanges, aliasPatch } from "../aliases.js";
 import { clockNow } from "../clock.js";
 import type { Executor } from "../db/client.js";
@@ -17,6 +20,7 @@ import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { makeNodePassword } from "../ingest/password.js";
 import { bindableTarget } from "./attach.js";
 import { isRackMaster, publishConfig, republishRackMasters, resendConfig, wantedReportS } from "./config.js";
+import { attachedPotType, POT_WORDS } from "./potView.js";
 import type { NodesRuntime } from "./runtime.js";
 import { attachedSystems, listNodes } from "./views.js";
 
@@ -31,7 +35,7 @@ export function requireRuntime(rt: NodesRuntime | null): NodesRuntime {
 export const nodeRef = (r: Pick<NodeRow, "id" | "name">) => ({ type: "node", id: r.id, label: r.name ?? r.id });
 
 /** The node, locked for this change; removed ones count as missing. */
-async function liveNode(tx: Executor, id: string): Promise<NodeRow> {
+export async function liveNode(tx: Executor, id: string): Promise<NodeRow> {
   const [r] = await tx.select().from(node).where(eq(node.id, id)).for("update");
   if (!r || r.status === "removed") throw new NotFoundError("No such node");
   return r;
@@ -104,6 +108,12 @@ export async function removeNode(tx: Executor, rt: NodesRuntime, id: string, tz?
 /** Rename, rack placement, wake/chemistry intervals, TDS factor and status-light settings. */
 export async function updateNode(tx: Executor, rt: NodesRuntime, id: string, patch: NodeUpdate, tz: string) {
   const r = await liveNode(tx, id);
+  const pot: NodePotPatch = {
+    ...(patch.pot_trigger !== undefined && { trigger: patch.pot_trigger }),
+    ...(patch.pot_button !== undefined && { button: patch.pot_button }),
+    ...(patch.pot_ports !== undefined && { ports: patch.pot_ports }),
+  };
+  if (Object.keys(pot).length > 0) await updateNodePot(tx, id, pot);
   if (patch.report_s !== undefined && r.power !== "battery") throw new ConflictError("Only battery nodes sleep");
   if (patch.rack_id !== undefined && patch.rack_id !== null) {
     const [rk] = await tx.select({ id: rack.id }).from(rack).where(eq(rack.id, patch.rack_id));
@@ -150,6 +160,39 @@ export async function updateNode(tx: Executor, rt: NodesRuntime, id: string, pat
   if (rackChanged) {
     await republishRackMasters(tx, rt, [r.rackId, patch.rack_id], tz, id);
   }
+}
+
+/**
+ * A pot node's own settings: what a reading makes due, what the button does, what is on its ports. The button
+ * applies at once (the server decides what a press means). The node's template reference stays; the node then
+ * counts as edited while its copy differs.
+ */
+export async function updateNodePot(tx: Executor, id: string, patch: NodePotPatch): Promise<void> {
+  const r = await liveNode(tx, id);
+  if (r.power !== "battery") throw new ConflictError("Only battery nodes have pot settings");
+  if (patch.ports) {
+    const type = await attachedPotType(tx, (await attachedSystems(tx, [id])).get(id)?.id);
+    if (type)
+      for (const side of ["a", "b"] as const)
+        if (!portFitsPotType(patch.ports[side], type))
+          throw new ConflictError(`This port doesn't fit a ${POT_WORDS[type]} pot`);
+  }
+  const before = { trigger: r.potTrigger, button: r.potButton, ports: r.potPorts };
+  const after = {
+    trigger: patch.trigger ?? r.potTrigger,
+    button: patch.button ?? r.potButton,
+    ports: patch.ports ?? r.potPorts,
+  };
+  if (isDeepStrictEqual(before, after)) return;
+  await tx
+    .update(node)
+    .set({ potTrigger: after.trigger, potButton: after.button, potPorts: after.ports })
+    .where(eq(node.id, id));
+  await record(tx, {
+    action: "node.pot",
+    target: nodeRef(r),
+    data: { changes: changes(before, after, ["trigger", "button", "ports"]) },
+  });
 }
 
 const ATTACH_REFUSED: Record<AttachRefusal, string> = {

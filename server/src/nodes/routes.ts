@@ -7,6 +7,7 @@ import {
   NodeBindingsSchema,
   NodeCreateSchema,
   NodeIdSchema,
+  NodePotPatchSchema,
   NodeUpdateSchema,
   TestLightNodeSchema,
   VerifyBindingsSchema,
@@ -33,6 +34,7 @@ import {
   removeNode,
   requireRuntime,
   updateNode,
+  updateNodePot,
 } from "./service.js";
 import { systemNodeCards } from "./values.js";
 import { getNode, listNodes } from "./views.js";
@@ -73,6 +75,10 @@ export const nodeRoutes: FastifyPluginAsyncZod = async (app) => {
     const rt = requireRuntime(app.nodes);
     const tz = await timezoneFor(app.db, app.config);
     await app.db.transaction((tx) => updateNode(tx, rt, req.params.id, req.body, tz));
+    return view(req.params.id);
+  });
+  app.patch("/api/nodes/:id/pot", { schema: { params: Params, body: NodePotPatchSchema } }, async (req) => {
+    await app.db.transaction((tx) => updateNodePot(tx, req.params.id, req.body));
     return view(req.params.id);
   });
   app.post("/api/nodes/:id/attach", { schema: { params: Params, body: NodeAttachSchema } }, async (req) => {

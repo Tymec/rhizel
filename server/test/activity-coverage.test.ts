@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { activity, alert, journalEntry } from "../src/db/schema.js";
 import { syncBuiltinSpecies } from "../src/species/sync.js";
 import { makeTestApp, SPECIES_DATA_DIR, type TestApp } from "./helpers.js";
-import { nodeId, seedMeta, unitMeta } from "./nodeHelpers.js";
+import { nodeId, potMeta, seedMeta, unitMeta } from "./nodeHelpers.js";
 
 /**
  * Every route that changes data must leave the activity entries listed here (MB design §5.3, §7).
@@ -874,6 +874,66 @@ CASES["POST /api/nodes/:id/verify-bindings"] = {
   url: (i) => `/api/nodes/${i.id}/verify-bindings`,
   body: { entities: ["level_low"] },
   expect: ["node.verify"],
+};
+
+// Node templates and a pot node's settings (MG).
+const tplBody = (name: string) => ({
+  name,
+  icon: "🪴",
+  pot_type: "soil_pot",
+  ports: { a: "moisture", b: "none" },
+  trigger: { mode: "now" },
+  button: "watered",
+  report_s: 10_800,
+  light: null,
+});
+const aTemplate = async () => ({ id: (await api("POST", "/api/node-templates", tplBody(uniq("Tpl")))).id as string });
+/** A battery pot node that has connected once; `onPot` also adopts it onto a new soil pot. */
+const addedPotNode = async (onPot = false) => {
+  const id = nodeId("pot", 0xe10000);
+  await api("POST", "/api/nodes", { id });
+  await seedMeta(t, potMeta(id));
+  if (onPot) {
+    const sys = await api("POST", "/api/systems", {
+      location_id: await room(),
+      type: "soil_pot",
+      name: uniq("Pot"),
+      container: { shape: "round", dims_mm: { top_d: 200, h: 200 }, volume_l: 5 },
+      layout: { type: "single" },
+    });
+    await api("POST", `/api/nodes/${id}/adopt`, {
+      bindings: [{ entity_id: "soil_moisture", target_type: "system", target_id: sys.id, role: "soil_moisture" }],
+    });
+  }
+  return id;
+};
+CASES["POST /api/node-templates"] = {
+  url: "/api/node-templates",
+  body: () => tplBody(uniq("Tpl")),
+  expect: ["node_template.create"],
+};
+CASES["PATCH /api/node-templates/:id"] = {
+  setup: aTemplate,
+  url: (i) => `/api/node-templates/${i.id}`,
+  body: { button: "fed" },
+  expect: ["node_template.update"],
+};
+CASES["DELETE /api/node-templates/:id"] = {
+  setup: aTemplate,
+  url: (i) => `/api/node-templates/${i.id}`,
+  expect: ["node_template.delete"],
+};
+CASES["POST /api/node-templates/apply"] = {
+  setup: async () => ({ node: await addedPotNode(true) }),
+  url: "/api/node-templates/apply",
+  body: (i) => ({ template: { builtin: "soil_pot" }, node_ids: [i.node] }),
+  expect: ["node.apply_template"],
+};
+CASES["PATCH /api/nodes/:id/pot"] = {
+  setup: async () => ({ id: await addedPotNode() }),
+  url: (i) => `/api/nodes/${i.id}/pot`,
+  body: { button: "fed" },
+  expect: ["node.pot"],
 };
 
 const product = async () => ({

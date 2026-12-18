@@ -33,6 +33,7 @@ import { createSessionStore, type SessionStore } from "./mcp/sessions.js";
 import { LightSync } from "./nodes/light.js";
 import { nodeRoutes } from "./nodes/routes.js";
 import type { NodesRuntime } from "./nodes/runtime.js";
+import { templateRoutes } from "./nodes/templateRoutes.js";
 import { notifyAlert, notifySensorTask } from "./notify/alerts.js";
 import { notifyRoutes } from "./notify/routes.js";
 import { photoRoutes } from "./photos/routes.js";
@@ -212,6 +213,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   await app.register(activityRoutes);
   await app.register(keyRoutes);
   await app.register(nodeRoutes);
+  await app.register(templateRoutes);
   await app.register(simRoutes);
   if (devClock) await app.register(devClockRoutes(devClock));
   await app.register(feedbackRoutes);

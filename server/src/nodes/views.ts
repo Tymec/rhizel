@@ -27,6 +27,7 @@ import {
 import { NotFoundError } from "../errors.js";
 import { computeNodeAttention, resolveQuietHours } from "./light.js";
 import { liveness } from "./liveness.js";
+import { potNodeView } from "./potView.js";
 
 type NodeRow = typeof node.$inferSelect;
 
@@ -267,6 +268,6 @@ export async function getNode(db: Executor, missing: Set<string>, id: string, no
     risky: ents.some((e) => !e.goneAt && isRiskyEntity({ kind: e.kind, class: e.class ?? undefined })),
     safety: r.safety ?? null,
     safety_at: iso(r.safetyAt),
-    pot: null,
+    pot: await potNodeView(db, r, cfg?.desired, systems.get(id)?.id, now),
   };
 }
