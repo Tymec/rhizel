@@ -30,10 +30,11 @@ Rhizel listens to a topic, takes one value out of it and treats it like any othe
 **Non-goals**
 - Control: switching or dimming anything (a later milestone; never a water pump, D9, and never a plug the rack node
   controls, D8).
-- Auto-discovery (Home Assistant discovery, Zigbee2MQTT's device list, topic browsing). Mapped by hand.
+- Auto-discovery (Home Assistant discovery, Zigbee2MQTT's device list). Mapped by hand; the topic browser (below)
+  only lists what it hears and never makes a device.
 - A Home Assistant integration (that is MD, the other direction). Home Assistant is never required.
-- Soil moisture, water level, pH, EC or water temperature from external devices (see Decisions, D3).
-- Care tasks from external readings (see "Questions for the owner").
+- Water level, pH, EC or water temperature from external devices (see Decisions, D3).
+- Care tasks from external readings other than a soil pot's soil moisture (below).
 
 **Anti-goals**
 - **An external reading as a safety input.** External values never reach an interlock, a cap, the safety engine, the
@@ -117,7 +118,7 @@ ext_device                                 -- one topic
 ext_mapping                                -- one reading taken out of a device's messages
   id uuid PK, device_id uuid FK → ext_device ON DELETE CASCADE
   path text NOT NULL DEFAULT ''            -- '' = the whole payload; else a.b[0]["c:d"] (below)
-  metric text NOT NULL                     -- lux | air_c | rh | probe_c | watts | on
+  metric text NOT NULL                     -- lux | air_c | rh | probe_c | watts | on | soil_moisture
   target_type text NULL, target_id uuid NULL    -- area|system|vessel|plant|equipment; both null = not placed
   scale real NOT NULL DEFAULT 1, "offset" real NOT NULL DEFAULT 0
   alert_min real NULL, alert_max real NULL      -- only air_c, rh, probe_c, watts
@@ -234,7 +235,11 @@ MCP, restore) and once more in ingest.
   login <instance>` marks it as this instance's.
 - **Reconcile** (at start and hourly, beside node logins): each `ext_login` gets its role's ACLs set to exactly its
   prefixes; a missing client is flagged "Needs a new password" (after a restore onto a new broker, or a lost broker
-  volume); a broker client with this instance's textname and no row is deleted.
+  volume); a broker client with this instance's textname and no row is deleted. A client marked with **another**
+  instance's textname is flagged `held_elsewhere` (a restore onto a new Rhizel sharing the old broker): a new
+  password for it answers 409 `held_elsewhere` unless the request says `take_over: true`; then the client gets this
+  instance's textname and role (the other instance's role is taken off it, never deleted). A broker login Rhizel
+  didn't make is never touched.
 - **Deleting** a login deletes its role and client (the broker drops its connection). Devices stay; they go quiet.
 - The page shows the broker address nodes use (`NODE_MQTT_HOST:NODE_MQTT_PORT`), and in a fold, a short setup note
   for Zigbee2MQTT (`mqtt.user` / `mqtt.password`), Tasmota (MQTT user, password, topic), Shelly (MQTT settings) and a
@@ -354,12 +359,37 @@ device's.
   not recorded (as node samples). The activity coverage test grows with them.
 - Live: `GET /api/events` gains `ext_value` (throttled to 1/s per reading) and `external_device` (status changes).
 
+## Soil moisture from a device
+
+`soil_moisture` (0–100 %, no limits, no calibration) is read on a soil pot, or on a plant potted in one (it counts
+for that pot); any other target is refused. A **fresh** value decides the pot's watering as a pot node's probe does:
+under the lead plant's dry level it opens the pot's Water task, due today, under the Sensor check actor (the reason
+says `via: "device"` and the device's name); back above the dry level plus the recovery margin it closes it. While
+fresh, the pot counts as watched, so the interval Water task stays hidden, and `care` shows the watch with
+`source: "device"`. A **stale** or switched-off device decides nothing: the interval runs again and no task opens.
+A pot node that is watching the pot wins over a device. The lead plant shows its `dry_level` (no learned suggestion).
+
+It is care only: never an interlock, cap, leak or level check, node health or anything in 06 (WS-DET-10). Care reads
+it through a neutral hook (`env/soilHooks.ts`) that the external code fills in, so the import-graph test still holds:
+nothing under `safety/`, `nodes/`, `ingest/` or the rules engine reaches `external/` or the device tables.
+
+## Topic browser
+
+`POST /api/external/browse` `{login_id | prefix, wait_s}` (1–30 s, default 10) listens under a login's prefixes, or
+one prefix, on a short-lived connection of its own (so its wide subscription never reaches the device ingest) and
+lists each topic heard: its newest message's time, whether retained, size, values (at most 30; none over 16 KiB or
+not JSON) and the device already reading it. Bounded and in memory only: one browse at a time (429), at most 200
+topics per prefix (`truncated`). It stores and creates nothing. The prefix follows a login's rules (never `rhizel`,
+`$…`, a wildcard, `%` or a trailing `/`), and topics a device may not read are never listed.
+
 ## MCP (same milestone)
 
-New (five):
+New (six):
 - `list_external_devices` — devices with readings, targets, latest values, `stale`, errors. Read-only.
 - `test_external_topic` — `topic`, optional `path`, `metric`, `scale`, `offset`: the newest message (waits up to 10 s)
   and, with a path, the value it gives. Read-only. Same topic rules.
+- `browse_external_topics` — `prefix`, optional `wait_s`: the topics heard under it (the topic browser). Read-only.
+  Takes a prefix only: logins stay app-only.
 - `add_external_device` — name, topic, aliases, stale_after_min, readings `[{ path, metric, target_type, target_id,
   scale, offset, alert_min, alert_max }]`.
 - `update_external_device` — any of the above, `enabled`; readings as a whole list (ids keep). Removing readings
@@ -424,7 +454,7 @@ Never: broker logins (app-only, like keys); anything that switches a device.
 |---|---|---|
 | D1 | Values in their own hypertable `ext_sample` (+ 5 min / 1 h rollups), not `sample` or `env_reading` | The separation is the safety guard; Timescale retention fits the volume; hand readings keep their meaning. |
 | D2 | A device = one topic with several readings; logins are a separate list per publisher | Matches Zigbee2MQTT and bridges (one login, many devices) and one sensor sending several values; MQTT can't tell who published, so a device-login tie would be a false promise. |
-| D3 | Metrics in this milestone: lux, air °C, humidity, heater probe °C, watts, on/off | The roadmap's list plus humidity (every climate sensor sends it). No soil moisture, water level, pH, EC or water °C: those drive care tasks and water alerts tied to nodes, reservoirs and calibration, and water level is safety-adjacent. Later, by its own design. |
+| D3 | Metrics in this milestone: lux, air °C, humidity, heater probe °C, watts, on/off, and soil moisture on a soil pot | The roadmap's list plus humidity (every climate sensor sends it), and soil moisture so a soil sensor can make "water when dry" due through the MG dry level (care only, never safety). No water level, pH, EC or water °C: those drive water alerts tied to nodes, reservoirs and calibration, and water level is safety-adjacent. Later, by its own design. |
 | D4 | Targets: area, system, vessel, plant (lux, air, humidity); equipment (probe, watts, on/off) | The same targets as hand readings (`env_reading`), so `latestEnv`/`envSeries` serve both. Never a node, entity, reservoir or rack. |
 | D5 | Exact topics only, no wildcards; JSON path a small own-properties subset | Safety and predictability; Zigbee2MQTT, Tasmota, Shelly, ESPHome and statestream all publish one topic per device or entity. |
 | D6 | Retained messages are shown, not stored or counted as fresh | They have no time and can be days old; counting them would hide a dead sensor after every restart. |
@@ -475,9 +505,6 @@ field;
 ## Questions for the owner
 
 None block the build; each has a default above.
-1. **Care tasks from external readings?** The roadmap allows them. Default: not in MQ (limits raise warnings only).
-   Recommendation: add soil moisture as a metric in a later step so a Zigbee soil sensor can make "water when dry"
-   due through the MG dry level, once a design checks how it meets the pot logic.
-2. **Topic browser?** A "Listen under this login's prefix for 10 s and list the topics seen" helper would make
-   setup easier, but it's a step toward discovery, which the roadmap leaves out at first. Default: not in MQ;
-   recommendation: add in MK if setup proves fiddly.
+1. **Care tasks from external readings?** Decided: soil moisture on a soil pot only, in MQ ("Soil moisture from a
+   device"); other readings raise warnings only.
+2. **Topic browser?** Decided: in MQ, bounded and storing nothing ("Topic browser").
