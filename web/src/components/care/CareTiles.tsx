@@ -11,7 +11,7 @@ import { errorText } from "../SaveForm";
 import { Tile } from "../Tile";
 import { useToast } from "../Toast";
 import { CareSheet, type CareValues } from "./CareSheet";
-import { CARE_ICON, careSub, isOneTap, kindLabel, tileStatus, useToday } from "./careWords";
+import { CARE_ICON, careLabel, careSub, isOneTap, kindLabel, tileStatus, useToday } from "./careWords";
 
 type Target = { scope: Scope; place: string; kind: CareKind; text?: string | null };
 
@@ -162,7 +162,7 @@ export function CareTiles({
               <Tile
                 key={`${g.scope.id}:${k.rule_id ?? k.kind}`}
                 icon={CARE_ICON[k.kind]}
-                label={kindLabel(k.kind, k.text)}
+                label={careLabel(k)}
                 sub={careSub(k, today)}
                 status={tileStatus(k)}
                 onClick={() => log({ scope: g.scope, place: g.scope.name, kind: k.kind, text: k.text })}

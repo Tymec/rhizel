@@ -1,12 +1,12 @@
 import { daysBetween, dueText, type TaskView, todayIn } from "@rhizel/shared";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import { useSettings, useTaskAction, useTasks, useUndoCare } from "../api/careQueries";
+import { useNotWatched, useSettings, useTaskAction, useTasks, useUndoCare } from "../api/careQueries";
 import { useUnseenAlerts } from "../api/sensorQueries";
 import { useWelcome } from "../api/startQueries";
 import { PhoneSafetyLink } from "../components/BottomNav";
 import { CareSheet } from "../components/care/CareSheet";
-import { CARE_ICON, isOneTap, kindLabel } from "../components/care/careWords";
+import { CARE_ICON, isOneTap, kindLabel, notWatchingWhy } from "../components/care/careWords";
 import { UpkeepLogSheet } from "../components/care/UpkeepLogSheet";
 import { useOpenUsage } from "../components/gear/UsageHost";
 import { useOffersUsage } from "../components/gear/UsageSection";
@@ -177,6 +177,7 @@ export function Today() {
             ))}
           </div>
         ))}
+      <NotWatchedLines />
       <AddPlantSheet open={adding} onClose={() => setAdding(false)} />
       {logging?.scope.type === "equipment" && (
         <UpkeepLogSheet
@@ -389,6 +390,21 @@ function TaskRow({
           </button>
         </div>
       </Sheet>
+    </div>
+  );
+}
+
+/** A pot whose node isn't watching and that has no schedule: one quiet line at the foot, never a task or an alert. */
+function NotWatchedLines() {
+  const pots = useNotWatched().data ?? [];
+  if (!pots.length) return null;
+  return (
+    <div className="stack-tight">
+      {pots.map((p) => (
+        <p key={p.system_id} className="muted small">
+          {strings.today.notWatched(p.name, notWatchingWhy(p))}
+        </p>
+      ))}
     </div>
   );
 }

@@ -1,4 +1,13 @@
-import { type CareKind, type CareStatus, daysBetween, dueText, ONE_TAP_KINDS, relTime, todayIn } from "@rhizel/shared";
+import {
+  type CareKind,
+  type CareStatus,
+  daysBetween,
+  dueText,
+  ONE_TAP_KINDS,
+  relTime,
+  todayIn,
+  type WatchView,
+} from "@rhizel/shared";
 import { useSettings } from "../../api/careQueries";
 import { strings } from "../../strings";
 import type { IconName } from "../icons";
@@ -54,6 +63,23 @@ export function useDaysSince(): (day: string) => number {
 export const shortDay = (day: string) =>
   new Date(day.length === 10 ? noon(day) : day).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
+/** "today", "yesterday", "Tue" within the week, else "23 Dec": when a node was last heard, for "since ...". */
+export function sinceText(iso: string, now = new Date()): string {
+  const rel = relTime(iso, now);
+  if (rel === "today" || rel === "yesterday") return rel;
+  return /^\d+ d ago$/.test(rel) ? new Date(iso).toLocaleDateString("en-GB", { weekday: "short" }) : shortDay(iso);
+}
+
+/** Why a pot's node isn't watching, as the start of a sentence: "Peace lily node is offline since Tue". */
+export function notWatchingWhy(w: Pick<WatchView, "node_name" | "reason" | "since">): string {
+  const W = strings.care.watch;
+  const node = w.node_name ?? W.nodeFallback;
+  if (w.reason === "uncalibrated") return W.uncalibrated(node);
+  if (w.reason === "unverified") return W.unverified(node);
+  if (w.reason === "trigger_off") return W.triggerOff(node);
+  return W.offline(node, w.since ? sinceText(w.since) : null);
+}
+
 /** Why a reminder is paused (care modifiers). */
 function pausedText(p: NonNullable<CareStatus["paused"]>): string {
   if (p.reason === "settling") return strings.settling.pausedSettling(p.until ? shortDay(p.until) : null);
@@ -65,10 +91,24 @@ function pausedText(p: NonNullable<CareStatus["paused"]>): string {
 
 /** The tile's second line (UI design §6.3, §7): paused / late / due soon / last done / no reminder, after a hint. */
 export function careSub(k: CareStatus, today: string): string {
+  const w = k.watch;
+  // A pot node with nothing to fall back on: say so and ask the grower to look themselves.
+  if (w?.state === "not_watched") return `${notWatchingWhy(w)}. ${strings.care.watch.checkYourself}`;
   if (k.paused) return pausedText(k.paused);
   const base = careSubBase(k, today);
-  return k.hint ? `${k.hint} · ${base}` : base;
+  const line = k.hint ? `${k.hint} · ${base}` : base;
+  if (!w) return line;
+  if (w.state === "watched")
+    return `${line} · ${strings.care.watch.watchedBy(w.node_name ?? strings.care.watch.nodeFallback)}`;
+  // On the schedule instead: the interval says what runs while the node can't.
+  return k.every_days ? `${line} · ${strings.care.watch.onSchedule(k.every_days, notWatchingWhy(w))}` : line;
 }
+
+/** The tile's name: "Top up: not watched" when no node and no schedule watches it. */
+export const careLabel = (k: CareStatus) =>
+  k.watch?.state === "not_watched"
+    ? strings.care.watch.notWatched(kindLabel(k.kind, k.text))
+    : kindLabel(k.kind, k.text);
 
 function careSubBase(k: CareStatus, today: string): string {
   if (k.state === "none")

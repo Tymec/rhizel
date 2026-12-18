@@ -7,6 +7,19 @@ export const care = {
     every: (n: number) => `every ${n} d`,
     everyLearned: (n: number) => `every ~${n} d (learned)`,
     save: (_kind: string) => "Save",
+    /** What watches a pot's care kind: its node's readings, the schedule instead, or nothing (pot node design). */
+    watch: {
+      nodeFallback: "The pot node",
+      watchedBy: (node: string) => `watched by ${node}`,
+      notWatched: (kind: string) => `${kind}: not watched`,
+      /** Why a node isn't watching; the sentence goes on in the schedule line or the hint. */
+      offline: (node: string, since: string | null) => `${node} is offline${since ? ` since ${since}` : ""}`,
+      uncalibrated: (node: string) => `${node}'s moisture probe isn't calibrated yet`,
+      unverified: (node: string) => `${node}'s float hasn't passed its check yet`,
+      triggerOff: (node: string) => `${node} isn't set to make tasks yet`,
+      onSchedule: (days: number, why: string) => `Every ${days} d while ${why}`,
+      checkYourself: "Check the water gauge yourself.",
+    },
     toast: (kind: string, place: string) => `${kind} · ${place}`,
     penMismatch: (metric: string, hand: number, node: number) =>
       `Pen and node disagree on ${metric} (${hand} vs ${node}). Consider calibrating`,
@@ -62,6 +75,8 @@ export const care = {
     allDone: "All done for today",
     nothingSoon: "Nothing in the next two days.",
     done: (what: string) => `Done: ${what}`,
+    /** One quiet line per pot whose node isn't watching and that has no schedule to fall back on. */
+    notWatched: (pot: string, why: string) => `${pot} isn't watched: ${why}.`,
     more: "More options",
     doneToday: "Done today",
     snooze: (d: number) => (d === 1 ? "Snooze 1 day" : `Snooze ${d} days`),

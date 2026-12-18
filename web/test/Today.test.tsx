@@ -112,6 +112,34 @@ describe("Today", () => {
     expect(await screen.findByRole("link", { name: strings.safety.nav })).toHaveAttribute("href", "/safety");
   });
 
+  it("Today shows one quiet line per not-watched pot and no task", async () => {
+    setup(
+      {
+        "GET /api/care/not-watched": [
+          {
+            system_id: SYS_ID,
+            name: "Peace lily",
+            room: "Living room",
+            node_id: "n1",
+            node_name: "Peace lily node",
+            reason: "offline",
+            since: new Date(Date.now() - 2 * 86_400_000).toISOString(),
+          },
+        ],
+      },
+      [],
+    );
+    const line = await screen.findByText(/Peace lily isn't watched: Peace lily node is offline since /);
+    expect(line.closest("button")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Done:/ })).toBeNull();
+  });
+
+  it("an empty not-watched list shows nothing", async () => {
+    setup({ "GET /api/care/not-watched": [] });
+    await screen.findByText(/Top up/);
+    expect(screen.queryByText(/isn't watched/)).toBeNull();
+  });
+
   it("today lists to do and coming up", async () => {
     setup();
     const todo = await screen.findByRole("region", { name: strings.today.todo });
