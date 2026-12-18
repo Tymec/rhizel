@@ -97,6 +97,19 @@ describe("the command against a running Rhizel", () => {
     expect(out.at(-1)).toBe("No simulated nodes. Add one: pnpm sim add unit");
   });
 
+  it("add pot takes a pot type, and its node reads like that pot", async () => {
+    const out: string[] = [];
+    const say = (s: string) => out.push(s);
+    await runCommand(["add", "pot", "kratky"], api, say);
+    const id = /rz-pot-[0-9a-f]{6}/.exec(out.join("\n"))![0];
+    const sim = (await api.list()).find((s) => s.id === id)!;
+    expect(sim.pot_type).toBe("kratky");
+    expect(sim.entities).toContain("level_pot");
+    await expect(runCommand(["add", "pot", "bonsai"], api, say)).rejects.toThrow("usage: pnpm sim add");
+    await expect(runCommand(["add", "unit", "kratky"], api, say)).rejects.toThrow("usage: pnpm sim add");
+    await runCommand(["remove", id], api, say);
+  });
+
   it("explains a mistake instead of throwing a stack", async () => {
     const out: string[] = [];
     await expect(runCommand(["set", "rz-unit-ffffff", "ph"], api, (s) => out.push(s))).rejects.toThrow(

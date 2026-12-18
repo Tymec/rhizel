@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PASSIVE_POT_TYPES, type PotType } from "@rhizel/shared";
 import { makeApi, type SimApi, type SimView } from "./api.js";
 import { type Action, bodyFor, parseScenario, parseValue, runScenario } from "./scenario.js";
 
@@ -10,7 +11,7 @@ Set RHIZEL_URL (e.g. https://rhizel.example.internal) and RHIZEL_KEY (an assista
 made in Settings › Assistants with developer mode on).
 
   pnpm sim list
-  pnpm sim add unit|pot
+  pnpm sim add unit|pot [soil_pot|hydroculture|kratky|water_culture]
   pnpm sim remove <node>
   pnpm sim set <node> <entity> <value> [--for 10m] [--quality fault]
   pnpm sim drift <node> <entity> <per-hour>
@@ -75,8 +76,11 @@ export async function runCommand(argv: string[], api: SimApi, say: (s: string) =
       return say(sims.length ? sims.map(describe).join("\n") : "No simulated nodes. Add one: pnpm sim add unit");
     }
     case "add": {
-      if (rest[0] !== "unit" && rest[0] !== "pot") throw new Error("usage: pnpm sim add unit|pot");
-      return say(`Added ${(await api.add(rest[0])).id}. Attach it to a test system in the app.`);
+      const usage = `usage: pnpm sim add unit|pot [${PASSIVE_POT_TYPES.join("|")}]`;
+      if (rest[0] !== "unit" && rest[0] !== "pot") throw new Error(usage);
+      const potType = rest[1] as PotType | undefined;
+      if (potType !== undefined && (rest[0] !== "pot" || !PASSIVE_POT_TYPES.includes(potType))) throw new Error(usage);
+      return say(`Added ${(await api.add(rest[0], potType)).id}. Attach it to a test system in the app.`);
     }
     case "remove":
       if (!rest[0]) throw new Error("usage: pnpm sim remove <node>");

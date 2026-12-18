@@ -1,7 +1,10 @@
+import type { PotType } from "@rhizel/shared";
+
 /** The developer API of a running Rhizel, as the fault script uses it (an assistant key with the `dev` scope). */
 export type SimView = {
   id: string;
   kind: "unit" | "pot";
+  pot_type?: PotType;
   running: boolean;
   entities: string[];
   overrides: Record<string, { value?: number | boolean; quality?: string; drop?: true; until: number }>;
@@ -11,7 +14,7 @@ export type SimView = {
 
 export type SimApi = {
   list(): Promise<SimView[]>;
-  add(kind: "unit" | "pot"): Promise<SimView>;
+  add(kind: "unit" | "pot", potType?: PotType): Promise<SimView>;
   remove(node: string): Promise<void>;
   call(node: string, action: string, body: object): Promise<SimView>;
 };
@@ -36,7 +39,8 @@ export function makeApi(baseUrl: string, key: string, fetchImpl: typeof fetch = 
   };
   return {
     list: async () => (await request("GET", "/api/dev/sims")) as SimView[],
-    add: async (kind) => (await request("POST", "/api/dev/sims", { kind })) as SimView,
+    add: async (kind, potType) =>
+      (await request("POST", "/api/dev/sims", { kind, ...(potType && { pot_type: potType }) })) as SimView,
     remove: async (node) => void (await request("DELETE", `/api/dev/sims/${node}`)),
     call: async (node, action, body) => (await request("POST", `/api/dev/sims/${node}/${action}`, body)) as SimView,
   };

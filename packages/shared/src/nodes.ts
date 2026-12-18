@@ -11,7 +11,7 @@ import {
 import { z } from "zod";
 import { aliasesField } from "./aliases.js";
 import { HHMM } from "./notify.js";
-import { POT_BUTTONS, PortsSchema, TemplateRefSchema, TriggerSchema } from "./potBasics.js";
+import { PASSIVE_POT_TYPES, POT_BUTTONS, PortsSchema, TemplateRefSchema, TriggerSchema } from "./potBasics.js";
 import type { PotNodeView } from "./potNode.js";
 
 export { isRiskyEntity, LIGHT_STATES, type LightState, LightStateSchema, type StatusLightColors };
@@ -237,7 +237,11 @@ export function attachRefusal(
   if (!system.hasReservoir && node.classes.some((c) => c !== null && CHEMISTRY_CLASSES.has(c))) return "no_water";
   return null;
 }
-export const SimCreateSchema = z.object({ kind: z.enum(SIM_KINDS) });
+export const SimCreateSchema = z.object({
+  kind: z.enum(SIM_KINDS),
+  /** Pot nodes only; soil when left out. */
+  pot_type: z.enum(PASSIVE_POT_TYPES).optional(),
+});
 
 export type NodeListItem = {
   id: string;

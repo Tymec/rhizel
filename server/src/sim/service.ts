@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { topic } from "@rhizel/protocol";
-import type { SimKind } from "@rhizel/shared";
+import type { PotType, SimKind } from "@rhizel/shared";
 import { eq } from "drizzle-orm";
 import { record } from "../activity/record.js";
 import type { Db } from "../db/client.js";
@@ -23,12 +23,14 @@ import { publishConfig, republishRackMasters } from "../nodes/config.js";
 import type { NodesRuntime } from "../nodes/runtime.js";
 import { nodeRef } from "../nodes/service.js";
 import { instanceId } from "../settings/service.js";
-import { initialState, type SimState, simMeta } from "./models.js";
+import { initialState, potTypeOf, type SimState, simMeta } from "./models.js";
 import type { SimRunner, SimSafetyTrigger } from "./runner.js";
 
 export type SimView = {
   id: string;
   kind: SimKind;
+  /** Pot nodes: the pot type it simulates. */
+  pot_type?: PotType;
   running: boolean;
   entities: string[];
   overrides: SimState["overrides"];
@@ -39,6 +41,7 @@ export type SimView = {
 const view = (id: string, s: SimState, running: boolean): SimView => ({
   id,
   kind: s.kind,
+  ...(s.kind === "pot" && { pot_type: potTypeOf(s) }),
   running,
   entities: simMeta(id, s).entities.map((e) => e.id),
   overrides: s.overrides,
@@ -58,12 +61,19 @@ async function simRow(db: Db, id: string) {
 }
 
 /** A simulated unit, pot, rack, or bus_member node with a real broker login, started at once (design §7). */
-export async function createSim(db: Db, rt: NodesRuntime, runner: SimRunner, kind: SimKind, tz: string) {
+export async function createSim(
+  db: Db,
+  rt: NodesRuntime,
+  runner: SimRunner,
+  kind: SimKind,
+  tz: string,
+  potType?: PotType,
+) {
   const prefix = kind === "bus_member" ? "circ" : kind;
   const role = kind === "bus_member" ? "circulator" : kind;
   const id = `rz-${prefix}-${randomBytes(3).toString("hex")}`;
   const password = makeNodePassword();
-  const state = initialState(kind, password, new Date());
+  const state = initialState(kind, password, new Date(), potType);
   await rt.broker.createNode(id, password, { simulatedBy: await instanceId(db) });
   await db.transaction(async (tx) => {
     await tx.insert(node).values({
@@ -75,7 +85,11 @@ export async function createSim(db: Db, rt: NodesRuntime, runner: SimRunner, kin
       credential: "app",
       credentialAt: new Date(),
     });
-    await record(tx, { action: "sim.create", target: nodeRef({ id, name: null }), data: { kind } });
+    await record(tx, {
+      action: "sim.create",
+      target: nodeRef({ id, name: null }),
+      data: { kind, ...(kind === "pot" && { pot_type: state.pot_type }) },
+    });
     await publishConfig(tx, rt, id, tz);
   });
   await runner.start(id);
