@@ -240,7 +240,9 @@ describe("pots nobody is watching over MCP", () => {
 });
 
 describe("dry level over MCP", () => {
-  const ago = (min: number) => new Date(Math.floor((Date.now() - min * 60_000) / 1000) * 1000);
+  /** From one moment per file, so a time written and the same time expected never fall either side of a second. */
+  const BASE = Math.floor(Date.now() / 1000) * 1000;
+  const ago = (min: number) => new Date(BASE - min * 60_000);
   async function five(p: Awaited<ReturnType<typeof potNode>>, values: number[]) {
     // The probe has been on this pot for a month (only its readings since then count).
     await t.db.execute(sql`UPDATE binding SET valid_from = now() - interval '30 days' WHERE node_id = ${p.nodeId}`);
@@ -283,6 +285,10 @@ describe("dry level over MCP", () => {
       calibrated: true,
       node_id: p.nodeId,
       entity_id: "soil_moisture",
+      source: "node",
+      device_id: null,
+      device_name: null,
+      stale: false,
     });
     const done = await okCall("answer_dry_level_suggestion", { plant_id: p.plantId, answer: "accept" });
     expect(done.dry_level).toMatchObject({ pct: 38, suggestion: null });

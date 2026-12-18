@@ -1,5 +1,6 @@
 import type { AreaView, Rack } from "@rhizel/shared";
 import { AreaKindIcon } from "../../components/areas/AreaKindIcon";
+import { ValueChips } from "../../components/external/ValueChips";
 import { HeatedBadge } from "../../components/HeatedBadge";
 import { Card, EmptyBox, Row } from "../../components/kit";
 import { useLogLight } from "../../components/light/useLogLight";
@@ -135,6 +136,7 @@ export function AreaGroups({ groups, racks, onEditArea, selection }: Props) {
               <AreaKindIcon kind={area.kind} />
               <h2>{area.name}</h2>
               <span className="muted small tabular">{strings.areas.things(systems.length + vessels.length)}</span>
+              <ValueChips type="area" id={area.id} name={area.name} className="area-h-chips" />
             </span>
             {selection ? (
               systems.length + vessels.length > 0 && (

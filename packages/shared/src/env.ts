@@ -51,6 +51,11 @@ export type EnvReadingView = {
   note: string | null;
   /** Lux readings: the lights reaching the target when it was read. */
   lights: LampState[];
+  /** Where the value came from (MQ): a hand reading, or an external device's (then `id` is its reading's). */
+  source?: "hand" | "device";
+  /** Device values: its device is off or quiet past its staleness time. */
+  stale?: boolean;
+  device_name?: string | null;
 };
 
 export const ENV_MESSAGES = {
@@ -71,14 +76,21 @@ export const LightQuerySchema = z.object({
 });
 export type LightQuery = z.infer<typeof LightQuerySchema>;
 
-export type AreaLux = { value: number; time: string };
+export type AreaLux = {
+  value: number;
+  time: string;
+  /** Where it came from (MQ); device values say whether they're stale and which device sent them. */
+  source?: "hand" | "device";
+  stale?: boolean;
+  device_name?: string | null;
+};
 export type LightVerdict = "low" | "in_range" | "high";
 /** A plant's light: the newest reading that reaches it, against its range. */
 export type LightView = {
   lux: number;
   from: { type: "plant" | "system" | "vessel" | "area"; id: string; name: string };
   time: string;
-  /** Older than STALE_LIGHT_DAYS: shown with its date, no verdict. */
+  /** Older than STALE_LIGHT_DAYS, or a device value its device has gone quiet on: shown with its date, no verdict. */
   stale: boolean;
   range: Range | null;
   range_from: "stage" | "override" | "light" | null;
@@ -89,6 +101,9 @@ export type LightView = {
   dli_verdict: LightVerdict | null;
   /** The lights reaching it now differ from those when it was read. */
   changed_since: boolean;
+  /** Where the lux came from (MQ): a hand reading or an external device (named). */
+  source?: "hand" | "device";
+  device_name?: string | null;
 };
 
 /** A plant's light, or just the latest lux of a space (no verdict: what it holds can differ). */

@@ -29,6 +29,8 @@ export function TextField({
   focusFirst?: boolean;
   /** Shown after the box ("W", "h/day"). */
   unit?: string;
+  /** On the input itself (a topic or a path in monospace). */
+  className?: string;
 }) {
   const id = useId();
   const { focusFirst, ...attrs } = rest;

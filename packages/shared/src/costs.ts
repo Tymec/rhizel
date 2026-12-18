@@ -220,6 +220,9 @@ export type CostSummary = {
     hours_per_day: number;
     kwh: number;
     minor: number;
+    /** Days in range counted by its plug (MQ), and the ones of those its plug covered under half of. */
+    metered_days: number;
+    estimated_days: number;
   }[];
   not_counted: {
     equipment_id: string;

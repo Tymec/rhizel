@@ -56,12 +56,16 @@ describe("ingest through the broker", () => {
 
   it("reports connected, then down when the broker connection drops, and the app keeps answering", async () => {
     expect(ingest.status()).toBe("connected");
-    expect((await t.app.inject({ method: "GET", url: "/api/health" })).json()).toEqual({ ok: true, mqtt: "connected" });
+    expect((await t.app.inject({ method: "GET", url: "/api/health" })).json()).toMatchObject({
+      ok: true,
+      mqtt: "connected",
+    });
     t.app.nodes!.client.end(true);
     expect(await until(async () => ingest.status() === "down")).toBe(true);
     expect(await until(async () => seen.some((e) => e.type === "broker" && !e.up))).toBe(true);
     const health = await t.app.inject({ method: "GET", url: "/api/health" });
     expect(health.statusCode).toBe(200);
-    expect(health.json()).toEqual({ ok: true, mqtt: "down" });
+    // The external connection is its own field (MQ); this test app doesn't start it.
+    expect(health.json()).toMatchObject({ ok: true, mqtt: "down" });
   });
 });

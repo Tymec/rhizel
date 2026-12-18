@@ -21,6 +21,7 @@ import { useSingleFlight } from "../../api/singleFlight";
 import { AreaKindIcon } from "../../components/areas/AreaKindIcon";
 import { CARE_ICON, careLabel, careSub, kindLabel, tileStatus, useToday } from "../../components/care/careWords";
 import { ReadingsCard } from "../../components/care/ReadingsCard";
+import { agoText } from "../../components/external/externalWords";
 import { Icon } from "../../components/icons";
 import { Card, Row } from "../../components/kit";
 import { LidMap, occupantsBySite } from "../../components/LidMap";
@@ -239,8 +240,9 @@ export function PlantMoreCare({
 }
 
 /**
- * A soil-pot plant's readings: the pot node's newest moisture with its time, a bar marked at the dry level, and,
- * while the probe isn't calibrated, why watering stays on the schedule with a link to calibrate it.
+ * A soil-pot plant's readings: the newest moisture with its time, a bar marked at the dry level, and, while the pot
+ * node's probe isn't calibrated, why watering stays on the schedule with a link to calibrate it. A device's reading
+ * (MQ) says which device it is from and, once quiet, that watering is on the schedule; it is never calibrated here.
  */
 export function SoilMoistureCard({ p }: { p: PlantView }) {
   const m = p.soil_moisture;
@@ -251,9 +253,18 @@ export function SoilMoistureCard({ p }: { p: PlantView }) {
   const days = (status.data ?? []).flatMap((g) => g.kinds).find((k) => k.kind === "water")?.every_days ?? null;
   const pct = m.unit === "%";
   const value = m.value === null ? null : pct ? strings.plant.dry.value(Math.round(m.value)) : `${m.value} ${m.unit}`;
-  // Today's reading says its time; an older one (the node went quiet) says how long ago.
+  // Today's reading says its time; an older one (the node went quiet, or a quiet device's) says how long ago.
   const clock = m.at ? localClock(new Date(m.at), tz) : null;
-  const at = !m.at || !clock ? null : daysBetween(clock.date, todayIn(tz)) <= 0 ? clock.time : relTime(m.at);
+  // A quiet device's reading says how long ago in hours too: it is never shown as the time of a fresh one.
+  const at =
+    !m.at || !clock
+      ? null
+      : m.stale
+        ? agoText(m.at)
+        : daysBetween(clock.date, todayIn(tz)) <= 0
+          ? clock.time
+          : relTime(m.at);
+  const schedule = days !== null ? M.onSchedule(days) : null;
   const dry = p.dry_level?.pct ?? null;
   return (
     <section className="stack-tight" aria-label={M.title}>
@@ -271,12 +282,22 @@ export function SoilMoistureCard({ p }: { p: PlantView }) {
             {dry !== null && <i className="soil-moisture-mark" title={M.dryMark} style={{ left: `${dry}%` }} />}
           </div>
         )}
-        {!m.calibrated && (
+        {m.source === "device" ? (
           <p className="muted small soil-moisture-cal">
-            {[M.needsCalibrating, days !== null ? M.onSchedule(days) : null].filter(Boolean).join(" · ")}
-            {" · "}
-            <Link to={`/nodes/${m.node_id}?calibrate=${encodeURIComponent(m.entity_id)}`}>{M.calibrate}</Link>
+            {[M.fromDevice(m.device_name ?? ""), m.stale ? M.quiet : null, m.stale ? schedule : null]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
+        ) : (
+          m.calibrated === false &&
+          m.node_id !== null &&
+          m.entity_id !== null && (
+            <p className="muted small soil-moisture-cal">
+              {[M.needsCalibrating, schedule].filter(Boolean).join(" · ")}
+              {" · "}
+              <Link to={`/nodes/${m.node_id}?calibrate=${encodeURIComponent(m.entity_id)}`}>{M.calibrate}</Link>
+            </p>
+          )
         )}
       </Card>
     </section>

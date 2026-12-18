@@ -5,7 +5,8 @@ import type { Config } from "../config.js";
 import { costSummary } from "../costs/summary.js";
 import type { Db } from "../db/client.js";
 import { photo } from "../db/schema.js";
-import { latestLuxFor, listEnvReadings } from "../env/readings.js";
+import { listEnvReadings } from "../env/readings.js";
+import { latestLuxForAny } from "../external/read.js";
 import { photoView } from "../photos/service.js";
 import { timezoneFor } from "../settings/service.js";
 import { deleteCountsOf, getEquipment } from "./equipment.js";
@@ -25,7 +26,7 @@ export async function equipmentDetail(db: Db, config: Config, id: string): Promi
       ...view.reaches.areas.flatMap((a) => [{ type: "area" as const, id: a.id }, ...a.items]),
       ...view.reaches.items,
     ].map((t) => ({ type: t.type, id: t.id }));
-    readings = await latestLuxFor(db, reached);
+    readings = await latestLuxForAny(db, reached);
   }
   const tz = await timezoneFor(db, config);
   const photos = (
@@ -47,6 +48,7 @@ export async function equipmentDetail(db: Db, config: Config, id: string): Promi
     photos: photos.map((p) => p.view),
     month_cost_minor: month?.minor ?? null,
     month_kwh: month?.kwh ?? null,
+    month_metered: month?.metered_days ? { days: month.metered_days, estimated_days: month.estimated_days } : null,
     readings,
     delete_counts: await deleteCountsOf(db, id),
   };

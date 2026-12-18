@@ -150,7 +150,7 @@ describe("gear state", () => {
         201,
       );
     const list = await ok("GET", `/api/equipment?location_id=${h.location_id}`);
-    expect(list[0].latest_probe).toEqual({ value: 25.5, time: "2026-03-02T10:00:00.000Z" });
+    expect(list[0].latest_probe).toEqual({ value: 25.5, time: "2026-03-02T10:00:00.000Z", source: "hand" });
     const l = await make({});
     expect(l.latest_probe).toBeNull();
   });

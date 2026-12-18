@@ -19,6 +19,13 @@ export function ThisMonthCard({ e }: { e: EquipmentDetail }) {
       </div>
       <Card pad>
         {perDay !== null && <b>{P.perDay(Math.round(perDay * 100) / 100)}</b>}
+        {e.month_metered && (
+          <p className="muted small">
+            {e.month_metered.estimated_days > 0
+              ? strings.external.plug.month.someEstimated(e.month_metered.estimated_days, e.month_metered.days)
+              : strings.external.plug.month.allMetered}
+          </p>
+        )}
         <p className="muted small">
           {P.soFar(Math.round(e.month_kwh * 10) / 10, formatMoney(e.month_cost_minor, currency))}
         </p>

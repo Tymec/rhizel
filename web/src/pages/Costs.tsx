@@ -302,6 +302,13 @@ function Electricity({ s, money, wide }: { s: Sum; money: Money; wide: boolean }
             <span>
               <span className="cost-name">{e.name}</span>
               <span className="muted small">{c.equipmentLine(e.room ?? c.noRoom, e.watts, e.hours_per_day)}</span>
+              {e.metered_days > 0 && (
+                <span className="muted small">
+                  {e.estimated_days > 0
+                    ? strings.external.plug.month.someEstimated(e.estimated_days, e.metered_days)
+                    : strings.external.plug.month.allMetered}
+                </span>
+              )}
             </span>
             <strong className="tabular">{priced ? money(e.minor) : c.kwhOnly(kwhText(e.kwh))}</strong>
           </div>

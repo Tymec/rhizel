@@ -3,6 +3,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ChartView } from "../src/components/sensors/ChartView";
+import { strings } from "../src/strings";
 import { mockApi, renderAt } from "./render";
 
 type Axis = { values?: (u: unknown, splits: number[]) => string[] };
@@ -81,5 +82,12 @@ describe("chart", () => {
       url: "/",
     });
     expect(await screen.findByText("No values in this range yet.")).toBeInTheDocument();
+  });
+
+  it("says so when one value can't make a line yet", async () => {
+    mockApi({ [`GET /api/systems/${SYS}/series`]: series({ points: [[T0, 63]], manual: [], stats: null }) });
+    renderAt(<ChartView source={{ system_id: SYS, metric: "water_c" }} />, { path: "/", url: "/" });
+    expect(await screen.findByText(strings.chart.onlyOne)).toBeInTheDocument();
+    expect(made).toHaveLength(0);
   });
 });

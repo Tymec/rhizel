@@ -16,6 +16,10 @@ import {
   EQUIPMENT_KINDS,
   EQUIPMENT_POWER,
   EQUIPMENT_STATUSES,
+  EXT_LIMIT_METRICS,
+  EXT_METRIC_INFO,
+  EXT_METRICS,
+  EXT_TARGET_TYPES,
   FEEDBACK_CATEGORIES,
   FEEDBACK_STATUSES,
   type FeedbackContext,
@@ -1246,6 +1250,166 @@ export const envReading = pgTable(
     index("env_reading_target_idx").on(t.targetType, t.targetId, t.metric, t.time),
   ],
 );
+
+/** The external metrics grouped by the targets they may go on (one group per distinct target list). */
+const EXT_PAIRS = [
+  ...EXT_METRICS.reduce((acc, m) => {
+    const key = [...EXT_METRIC_INFO[m].targets].join(",");
+    acc.set(key, [...(acc.get(key) ?? []), m]);
+    return acc;
+  }, new Map<string, string[]>()),
+].map(([targets, metrics]) => ({ metrics, targets: targets.split(",") }));
+
+/**
+ * A broker login for an external publisher (MQ): a Zigbee2MQTT bridge, a plug, a bridge from another broker. It
+ * may write and read under its prefixes only (the broker's ACL); Rhizel keeps no copy of its password.
+ */
+export const extLogin = pgTable(
+  "ext_login",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    username: text("username").notNull().unique(),
+    prefixes: text("prefixes").array().notNull(),
+    createdAt: createdAt(),
+    passwordSetAt: ts("password_set_at"),
+    /**
+     * The broker holds this username for another Rhizel on the same broker (set by reconcile): a new password needs
+     * the grower's yes to take it over. The broker is the truth: reconcile sets it again after a restore.
+     */
+    heldElsewhere: boolean("held_elsewhere").notNull().default(false),
+  },
+  (t) => [
+    check("ext_login_username_check", sql`${t.username} ~ '^ext-[a-z0-9-]{1,40}$'`),
+    check("ext_login_prefixes_check", sql`cardinality(${t.prefixes}) between 1 and 4`),
+  ],
+);
+
+/**
+ * An external device (MQ): one exact MQTT topic of the grower's own. Never under `rhizel/` (checked here as well as
+ * in every write path: a hand-edited backup can't bring one in). External values are never a safety input (06
+ * WS-DET-10).
+ */
+export const extDevice = pgTable(
+  "ext_device",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    aliases: aliasesCol(),
+    topic: text("topic").notNull().unique(),
+    enabled: boolean("enabled").notNull().default(true),
+    staleAfterS: integer("stale_after_s").notNull().default(7200),
+    onWords: text("on_words").array().notNull().default(sql`'{on,true,1,open}'::text[]`),
+    offWords: text("off_words").array().notNull().default(sql`'{off,false,0,closed}'::text[]`),
+    /** The newest message, cut to 2 KiB, for the test view (retained ones too). */
+    lastPayload: text("last_payload"),
+    /** The newest live (not retained) message. */
+    lastAt: ts("last_at"),
+    badCount: integer("bad_count").notNull().default(0),
+    lastError: text("last_error"),
+    lastErrorAt: ts("last_error_at"),
+    createdAt: createdAt(),
+    updatedAt: ts("updated_at").notNull().defaultNow().$defaultFn(appNow),
+  },
+  (t) => [
+    aliasCap("ext_device", t),
+    check("ext_device_stale_check", sql`${t.staleAfterS} between 300 and 604800`),
+    check(
+      "ext_device_topic_check",
+      sql`octet_length(${t.topic}) between 1 and 200 and strpos(${t.topic}, '+') = 0 and strpos(${t.topic}, '#') = 0
+        and left(${t.topic}, 1) not in ('$', '/')
+        and lower(split_part(${t.topic}, '/', 1)) <> 'rhizel'`,
+    ),
+  ],
+);
+
+/**
+ * One reading taken out of a device's messages: a path to a metric on a place or a piece of equipment. Both target
+ * columns null: not placed (nothing is stored). No foreign key on `targetId` (as `env_reading`).
+ */
+export const extMapping = pgTable(
+  "ext_mapping",
+  {
+    id: id(),
+    deviceId: uuid("device_id")
+      .notNull()
+      .references(() => extDevice.id, { onDelete: "cascade" }),
+    path: text("path").notNull().default(""),
+    metric: text("metric").notNull(),
+    targetType: text("target_type"),
+    targetId: uuid("target_id"),
+    scale: real("scale").notNull().default(1),
+    offset: real("offset").notNull().default(0),
+    alertMin: real("alert_min"),
+    alertMax: real("alert_max"),
+    lastValue: real("last_value"),
+    lastAt: ts("last_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("ext_mapping_device_path_metric_uq").on(t.deviceId, t.path, t.metric),
+    check("ext_mapping_metric_check", oneOf(t.metric, EXT_METRICS)),
+    check("ext_mapping_target_type_check", oneOf(t.targetType, EXT_TARGET_TYPES)),
+    check("ext_mapping_target_both_check", sql`(${t.targetType} is null) = (${t.targetId} is null)`),
+    check(
+      "ext_mapping_pairing_check",
+      sql`${t.targetType} is null or ${sql.join(
+        EXT_PAIRS.map((g) => sql`(${oneOf(t.metric, g.metrics)} and ${oneOf(t.targetType, g.targets)})`),
+        sql` or `,
+      )}`,
+    ),
+    check(
+      "ext_mapping_limits_check",
+      sql`(${t.alertMin} is null and ${t.alertMax} is null) or ${oneOf(t.metric, EXT_LIMIT_METRICS)}`,
+    ),
+    index("ext_mapping_target_idx").on(t.targetType, t.targetId),
+  ],
+);
+
+/**
+ * External values (MQ), a Timescale hypertable kept 30 days. Each row carries its target: moving a reading keeps
+ * the old values with the old place. Separate from `sample` on purpose: nothing that reads node values (the safety
+ * rules, node health) can see these.
+ */
+export const extSample = pgTable(
+  "ext_sample",
+  {
+    time: ts("time").notNull(),
+    mappingId: uuid("mapping_id").notNull(),
+    targetType: text("target_type").notNull(),
+    targetId: uuid("target_id").notNull(),
+    metric: text("metric").notNull(),
+    value: real("value").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.mappingId, t.time] }),
+    index("ext_sample_target_idx").on(t.targetType, t.targetId, t.metric, t.time.desc()),
+  ],
+);
+
+const extRollup = (name: string) =>
+  pgTable(
+    name,
+    {
+      bucket: ts("bucket").notNull(),
+      mappingId: uuid("mapping_id").notNull(),
+      targetType: text("target_type").notNull(),
+      targetId: uuid("target_id").notNull(),
+      metric: text("metric").notNull(),
+      avg: doublePrecision("avg").notNull(),
+      min: doublePrecision("min").notNull(),
+      max: doublePrecision("max").notNull(),
+      n: integer("n").notNull(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.mappingId, t.targetType, t.targetId, t.metric, t.bucket] }),
+      index(`${name}_target_idx`).on(t.targetType, t.targetId, t.metric, t.bucket),
+    ],
+  );
+/** 5-minute averages of external values, kept a year. */
+export const extSample5m = extRollup("ext_sample_5m");
+/** Hourly averages of external values, kept forever. */
+export const extSample1h = extRollup("ext_sample_1h");
 
 export const product = pgTable(
   "product",

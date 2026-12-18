@@ -19,6 +19,7 @@ export const sensors = {
     average: "Average",
     highest: "Highest",
     empty: "No values in this range yet.",
+    onlyOne: "One value in this range so far. The line starts with the next one.",
     plantsLike: (lo: number, hi: number, unit: string) =>
       `Your plants like ${one(lo)}–${one(hi)}${unit ? ` ${unit}` : ""}`,
     limits: "Alert limits",

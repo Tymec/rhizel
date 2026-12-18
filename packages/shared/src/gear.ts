@@ -231,6 +231,7 @@ export const EQUIPMENT_MESSAGES = {
   levelNeedsWatts: (watts: number, level: number) =>
     `Is ${watts} W what it uses now, at ${level} %? Send watts as its full power too.`,
   toolPower: "A tool draws no power: leave watts and hours out",
+  meteredNeedsPlug: "Counting by its plug needs a watts reading from a device on this equipment first",
   toolReach: "A tool doesn't reach plants, systems or rooms",
   levelWrongKind: "Only lights and fans have a level",
   scheduleWrongKind: "Only lights have on and off times",
@@ -363,15 +364,17 @@ export type EquipmentView = {
   used_watts: number | null;
   /** Readings kept on it (a heater's probe checks); they go with it when it is deleted. */
   reading_count: number;
-  /** Heaters: the newest hand probe reading. */
-  latest_probe: { value: number; time: string } | null;
+  /** Heaters: the newest probe value, a hand reading or a device's (MQ; `stale`: its device has gone quiet). */
+  latest_probe: { value: number; time: string; source: import("./external.js").EnvSource; stale?: boolean } | null;
+  /** Its plug (MQ): watts and on/off from device readings placed on it; null without one. */
+  plug: import("./external.js").PlugView | null;
   aliases: string[];
   /** Its upkeep: rules, the next due day and the last log; null when it has no rules and no log. */
   upkeep: EquipmentUpkeep | null;
   /** The newest photo's thumbnail. */
   photo_thumb: string | null;
 };
-/** The heater that warms something now (for the Heated badge): its set point and the newest hand probe reading. */
+/** The heater that warms something now (for the Heated badge): its set point and the newest probe value (hand or device). */
 export type HeatedBy = {
   equipment_id: string;
   name: string;
@@ -398,6 +401,8 @@ export type EquipmentDetail = EquipmentView & {
   /** This month's electricity, in minor units of the app's currency; null when it has no cost. */
   month_cost_minor: number | null;
   month_kwh: number | null;
+  /** This month's days counted by its plug (MQ) and how many of them fell back to the estimate; null with none. */
+  month_metered: { days: number; estimated_days: number } | null;
   readings: import("./env.js").EnvReadingView[];
   recent_log: (MaintenanceEntry & { photos: Photo[] })[];
   photos: Photo[];

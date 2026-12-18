@@ -21,6 +21,7 @@ import { strings } from "../../strings";
 import { useToday } from "../care/careWords";
 import { PriceBox, priceOk, useEditPrice, useSaveNewPrice } from "../costs/PriceField";
 import { DateField } from "../DateField";
+import { useDeviceReadings } from "../external/useDeviceReadings";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../fields";
 import { OtherNames } from "../OtherNames";
 import { errorText, SaveForm } from "../SaveForm";
@@ -47,7 +48,7 @@ import { useRoomThings } from "./useRoomThings";
 
 const S = strings.gear.equipment;
 
-type Power = "fixed" | "none";
+type Power = "fixed" | "none" | "metered";
 type Values = {
   name: string;
   kind: EquipmentKind;
@@ -97,7 +98,7 @@ const fromEquipment = (
 ): Values => ({
   name: e?.name ?? "",
   kind: e?.kind ?? "light",
-  power: e?.power === "none" ? "none" : "fixed",
+  power: e?.power === "none" ? "none" : e?.power === "metered" ? "metered" : "fixed",
   watts: str(e?.watts),
   hours: str(e?.hours_per_day),
   room: e?.location_id ?? room,
@@ -191,8 +192,8 @@ function EquipmentForm({
             name: v.name.trim(),
             kind: v.kind,
             power,
-            ...(power === "fixed" && watts !== null ? { watts } : {}),
-            ...(power === "fixed" && hours !== null && !scheduled(v) ? { hours_per_day: hours } : {}),
+            ...(power !== "none" && watts !== null ? { watts } : {}),
+            ...(power !== "none" && hours !== null && !scheduled(v) ? { hours_per_day: hours } : {}),
             ...levelBody(v.kind, power === "none" ? { ...v.lv, measured: "" } : v.lv, null),
             ...(v.wholeRoom && !tool ? { whole_room: true } : { serves }),
             ...(beside.length > 0 ? { beside } : {}),
@@ -208,7 +209,7 @@ function EquipmentForm({
         const toTool = tool && (initial.kind !== "tool" || initial.wholeRoom || initial.serves.length > 0);
         const reachChanged =
           toTool || v.wholeRoom !== initial.wholeRoom || (!v.wholeRoom && !sameSet(v.serves, initial.serves));
-        const ask = power === "fixed" && needsQuestion(v.kind, v.lv, initial.lv, equipment, watts ?? undefined, true);
+        const ask = power !== "none" && needsQuestion(v.kind, v.lv, initial.lv, equipment, watts ?? undefined, true);
         const state = levelBody(v.kind, power === "none" ? { ...v.lv, measured: "" } : v.lv, initial.lv);
         const body: EquipmentPatch = {
           ...(v.room !== initial.room ? { location_id: v.room } : {}),
@@ -285,7 +286,10 @@ function Fields({
   const roomName = rooms.data?.find((r) => r.id === v.room)?.name ?? roomNameFallback;
   const watts = num(v.watts);
   const tool = isTool(v);
-  const powered = powerOf(v) === "fixed";
+  const powered = powerOf(v) !== "none";
+  const plugWatts = useDeviceReadings("equipment", equipment?.id ?? "", Boolean(equipment)).find(
+    (p) => p.reading.metric === "watts",
+  );
   const question = powered && needsQuestion(v.kind, v.lv, initial.lv, equipment, watts, true);
   // What the cost sum used: the watts at the level, times the hours the schedule or the field gives.
   const usedW = usedWattsPreview({
@@ -389,6 +393,7 @@ function Fields({
         />
       )}
       {costNote && <p className="muted small">{costNote}</p>}
+      {v.power === "metered" && !tool && <p className="muted small">{strings.external.plug.power.estimateHint}</p>}
       {!tool && (
         <ReachPicker
           roomName={roomName}
@@ -460,6 +465,9 @@ function Fields({
               value={v.power}
               options={[
                 { value: "fixed", label: S.powerFixed },
+                ...(plugWatts || v.power === "metered"
+                  ? [{ value: "metered" as const, label: strings.external.plug.power.metered }]
+                  : []),
                 { value: "none", label: S.powerNone },
               ]}
               onChange={(power) => set({ ...v, power })}

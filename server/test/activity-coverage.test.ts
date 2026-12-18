@@ -1193,6 +1193,53 @@ CASES["DELETE /api/species/:id/prices/:priceId"] = {
   expect: ["market_price.delete"],
 };
 
+const extTopic = () => `covtest/${randomUUID().slice(0, 8)}`;
+const extDevice = async () =>
+  (await api("POST", "/api/external/devices", { name: uniq("Sensor"), topic: extTopic() })).id as string;
+const extLogin = async () =>
+  (
+    (await api("POST", "/api/external/logins", { name: uniq("Plugs"), prefixes: [extTopic()] })) as {
+      login: { id: string };
+    }
+  ).login.id;
+CASES["POST /api/external/devices"] = {
+  url: "/api/external/devices",
+  body: () => ({ name: uniq("Sensor"), topic: extTopic() }),
+  expect: ["external_device.create"],
+};
+CASES["PATCH /api/external/devices/:id"] = {
+  setup: async () => ({ id: await extDevice() }),
+  url: (i) => `/api/external/devices/${i.id}`,
+  body: { name: "Renamed sensor" },
+  expect: ["external_device.update"],
+};
+CASES["DELETE /api/external/devices/:id"] = {
+  setup: async () => ({ id: await extDevice() }),
+  url: (i) => `/api/external/devices/${i.id}`,
+  expect: ["external_device.delete"],
+};
+CASES["POST /api/external/logins"] = {
+  url: "/api/external/logins",
+  body: () => ({ name: uniq("Plugs"), prefixes: [extTopic()] }),
+  expect: ["external_login.create"],
+};
+CASES["PATCH /api/external/logins/:id"] = {
+  setup: async () => ({ id: await extLogin() }),
+  url: (i) => `/api/external/logins/${i.id}`,
+  body: { name: "Renamed login" },
+  expect: ["external_login.update"],
+};
+CASES["POST /api/external/logins/:id/password"] = {
+  setup: async () => ({ id: await extLogin() }),
+  url: (i) => `/api/external/logins/${i.id}/password`,
+  expect: ["external_login.password"],
+};
+CASES["DELETE /api/external/logins/:id"] = {
+  setup: async () => ({ id: await extLogin() }),
+  url: (i) => `/api/external/logins/${i.id}`,
+  expect: ["external_login.delete"],
+};
+
 /** Changes nothing the log is about (MB design §5.3). */
 const NOT_LOGGED = new Set([
   // The grower closed "What's new": UI state, not a change.
@@ -1231,6 +1278,10 @@ const NOT_LOGGED = new Set([
   // The MCP transport itself; each write tool logs its own entries (mcp-write.test.ts).
   "POST /mcp",
   "DELETE /mcp",
+  // The external devices' test view and topic browser: listen to topics or read a message, change nothing.
+  "POST /api/external/peek",
+  "POST /api/external/browse",
+  "POST /api/external/preview",
 ]);
 
 const ids = async () => new Set((await t.db.select({ id: activity.id }).from(activity)).map((r) => r.id));

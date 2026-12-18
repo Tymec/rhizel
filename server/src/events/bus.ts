@@ -11,7 +11,22 @@ export type BusEvent =
   | { type: "node"; nodeId: string; conn: string; at: Date }
   | { type: "safety"; nodeId: string; rackId: string | null; safety: SafetyPayload; at: Date }
   | { type: "broker"; up: boolean; at: Date }
-  | { type: "live"; event: LiveEvent };
+  | { type: "live"; event: LiveEvent }
+  /**
+   * An external device's value stored (MQ). A different type from `sample` on purpose: nothing that reads node
+   * values (the rules engine, safety, node health) ever sees one. Only `external/` listens.
+   */
+  | {
+      type: "ext_value";
+      mappingId: string;
+      deviceId: string;
+      target: { type: string; id: string };
+      metric: string;
+      value: number;
+      at: Date;
+    }
+  /** External devices or readings changed (made, edited, removed): the ingest and the range check read them again. */
+  | { type: "external_device"; deviceId: string | null };
 
 type Listener = (e: BusEvent) => void;
 

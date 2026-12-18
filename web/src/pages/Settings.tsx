@@ -4,6 +4,7 @@ import { createContext, Fragment, type ReactNode, useContext } from "react";
 import { Link } from "react-router";
 import { useAbout } from "../api/aboutQueries";
 import { useSettings } from "../api/careQueries";
+import { useExternal } from "../api/externalQueries";
 import { useNotify } from "../api/notifyQueries";
 import { Icon, type IconName } from "../components/icons";
 import { PageTitle, TopBar } from "../components/kit";
@@ -18,6 +19,7 @@ import { AboutGroup, buildVersion, Changelog, newerRelease, VersionDot } from ".
 import { Assistants } from "./settings/Assistants";
 import { Data } from "./settings/Data";
 import { Developer } from "./settings/Developer";
+import { ExternalDevices } from "./settings/ExternalDevices";
 import { EXTRA_PAGES, ExtraOffNotice, Extras, ExtrasCard, extraOfSection } from "./settings/Extras";
 import { General } from "./settings/General";
 import { Money } from "./settings/Money";
@@ -30,6 +32,7 @@ export type SettingsSection =
   | "species"
   | "assistants"
   | "nodes"
+  | "devices"
   | "data"
   | "developer"
   | "money"
@@ -53,7 +56,29 @@ const EXTRA_ICONS: Partial<Record<keyof typeof EXTRA_PAGES, IconName>> = {
   nodes: "node",
   assistants: "key",
 };
-const ALL_KEYS: SettingsSection[] = [...SECTIONS.map((s) => s.key), "money", "nodes", "assistants"];
+const ALL_KEYS: SettingsSection[] = [...SECTIONS.map((s) => s.key), "money", "nodes", "devices", "assistants"];
+
+/** External devices sit under Nodes: on while the Sensor nodes extra is on and the broker is set up. */
+function useDevicesLink(): boolean {
+  const extras = useExtras();
+  const ext = useExternal(shown(extras, "nodes"));
+  return shown(extras, "nodes") && ext.data?.broker.configured === true;
+}
+
+function DevicesSideLink({ current, collapsed }: { current: boolean; collapsed: boolean }) {
+  const title = strings.settings.sections.devices;
+  return (
+    <Link
+      to="/settings/devices"
+      className="side-nav-item settings-sub-item"
+      aria-current={current ? "page" : undefined}
+      title={collapsed ? title : undefined}
+    >
+      <Icon name="node" size={16} />
+      <span className="side-nav-label">{title}</span>
+    </Link>
+  );
+}
 
 /** True when Shell is already rendering the Linear-style SettingsSideNav in the main sidebar slot. */
 export const SettingsNavInShell = createContext(false);
@@ -79,6 +104,7 @@ export function SettingsSideNav({ current }: { current: SettingsSection }) {
   const visible = SECTIONS.filter((x) => x.key !== "developer" || devMode || current === "developer");
   // Their own settings pages, one click away under Extras while the extra is on.
   const subItems = EXTRAS.filter((e) => shown(extras, e) && EXTRA_PAGES[e]);
+  const devicesOn = useDevicesLink();
   return (
     <aside className={collapsed ? "side-nav settings-sidebar side-nav-collapsed" : "side-nav settings-sidebar"}>
       <div className="settings-side-head">
@@ -110,7 +136,7 @@ export function SettingsSideNav({ current }: { current: SettingsSection }) {
               <Icon name={icon} size={19} />
               <span className="side-nav-label">{strings.settings.sections[key]}</span>
             </Link>
-            {key === "extras" && subItems.length > 0 && (
+            {key === "extras" && (subItems.length > 0 || devicesOn) && (
               <div className="settings-sub-items">
                 {subItems.map((e) => (
                   <Link
@@ -123,6 +149,7 @@ export function SettingsSideNav({ current }: { current: SettingsSection }) {
                     <span className="side-nav-label">{strings.extras.rows[e].title}</span>
                   </Link>
                 ))}
+                {devicesOn && <DevicesSideLink current={current === "devices"} collapsed={collapsed} />}
               </div>
             )}
           </Fragment>
@@ -202,6 +229,8 @@ function Section({ name }: { name: SettingsSection }) {
       <Assistants />
     ) : name === "nodes" ? (
       <Nodes />
+    ) : name === "devices" ? (
+      <ExternalDevices />
     ) : name === "developer" ? (
       <Developer />
     ) : name === "money" ? (
@@ -267,6 +296,26 @@ export function SectionPage({
   );
 }
 
+/** Phone: a row under Extras for the external devices page (broker set up, Sensor nodes on). */
+function DevicesCard() {
+  const on = useDevicesLink();
+  if (!on) return null;
+  return (
+    <nav aria-label={strings.settings.sections.devices} className="kit-card">
+      <Link to="/settings/devices" className="kit-row settings-link">
+        <span className="settings-link-icon">
+          <Icon name="node" size={20} />
+        </span>
+        <span className="kit-row-main">
+          <span className="kit-row-title ellipsis">{strings.settings.sections.devices}</span>
+          <span className="kit-row-sub ellipsis">{strings.settings.hints.devices}</span>
+        </span>
+        <Icon name="forward" size={18} />
+      </Link>
+    </nav>
+  );
+}
+
 function SectionList({ current }: { current?: SettingsSection }) {
   const notify = useNotify();
   const settings = useSettings();
@@ -323,6 +372,7 @@ function SectionList({ current }: { current?: SettingsSection }) {
         {before.map(row)}
       </nav>
       <ExtrasCard />
+      <DevicesCard />
       <nav aria-label={strings.settings.sections.about} className="kit-card">
         {after.map(row)}
       </nav>

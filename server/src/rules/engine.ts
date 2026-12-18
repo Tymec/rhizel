@@ -473,7 +473,8 @@ export class RulesEngine {
       .from(alert)
       .where(and(isNull(alert.closedAt), inArray(alert.kind, [...VALUE_KINDS])));
     for (const a of open) {
-      if (a.scopeType === "node") continue;
+      // External readings' warnings are external/limits.ts's own (MQ): never closed (or opened) here.
+      if (a.scopeType === "node" || a.scopeType === "external") continue;
       const roles =
         a.kind === "level_critical"
           ? ["level_critical"]

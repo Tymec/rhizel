@@ -14,6 +14,8 @@ export const API_ERROR_CODES = [
   "storage",
   /** A part of the stack isn't set up (the MQTT broker). */
   "unavailable",
+  /** 409: another Rhizel on the same broker holds this external login; ask, then send `take_over: true` (MQ). */
+  "held_elsewhere",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 

@@ -47,6 +47,7 @@ import {
   task,
   vessel,
 } from "../db/schema.js";
+import { deviceSoil, deviceWatchView } from "../env/soilHooks.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { potWatch } from "../nodes/watch.js";
 import { leadPlant } from "../plants/dryLevel.js";
@@ -565,7 +566,7 @@ async function openReadingDue(db: Executor, systemId: string, kind: CareKind, to
 }
 
 /**
- * A kind a node watches: the node decides when, so an open reading task makes it due now and, without one, the
+ * A kind a node (or a device's soil moisture) watches: it decides when, so an open reading task makes it due now and, without one, the
  * interval's due date is not promised (it is only the fallback while the node isn't watching).
  */
 function watchedKind(k: CareStatus, watch: WatchView, openDue: string | null): CareStatus {
@@ -585,11 +586,13 @@ export async function careStatus(
   const today = todayIn(tz, now);
   const groups: ScopeCareView[] = [];
   const scopes = await careScopes(db, type, id);
-  const watch = scopes.some((s) => s.type === "system") ? await potWatch(db, now) : new Map<string, WatchView>();
+  const systems = scopes.filter((s) => s.type === "system").map((s) => s.id);
+  const watch = systems.length > 0 ? await potWatch(db, now) : new Map<string, WatchView>();
+  const soil = await deviceSoil(db, now, systems);
   for (const scope of scopes) {
     const { kinds } = await scopeCare(db, scope, tz, today, now);
     const info = await assertScope(db, scope.type, scope.id);
-    const w = scope.type === "system" ? watch.get(scope.id) : undefined;
+    const w = scope.type === "system" ? deviceWatchView(watch.get(scope.id), soil.get(scope.id)) : undefined;
     const open = w?.state === "watched" ? await openReadingDue(db, scope.id, w.kind, today) : null;
     groups.push({
       scope: { ...scope, name: info.name, ...(info.systemType && { system_type: info.systemType }) },

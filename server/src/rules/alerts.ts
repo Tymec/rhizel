@@ -20,7 +20,17 @@ export type AlertChange = "opened" | "raised" | "lowered" | "closed";
 export type AlertKey = { scopeType: AlertScope; scopeId: string; kind: AlertKind; metric: string | null };
 export type AlertWant = { severity: AlertSeverity; value: number | null; limit: number | null; test: boolean } | null;
 
-type ScopeInfo = { name: string; systemIds: string[]; ownerSystemId: string | null; test: boolean };
+export type ScopeInfo = { name: string; systemIds: string[]; ownerSystemId: string | null; test: boolean };
+
+type ScopeResolver = (db: Executor, id: string) => Promise<ScopeInfo>;
+/**
+ * Scopes whose names live in a module this one must not import (MQ: `external`, whose module the rules engine may
+ * never reach). The module registers its own at start; until then such an alert shows as "A sensor".
+ */
+const resolvers = new Map<AlertScope, ScopeResolver>();
+export function registerScopeInfo(type: AlertScope, fn: ScopeResolver): void {
+  resolvers.set(type, fn);
+}
 
 /** Systems that drink from a reservoir: its own and those whose spots point at it. */
 async function reservoirSystems(db: Executor, reservoirId: string): Promise<{ owner: string; ids: string[] }> {
@@ -36,6 +46,9 @@ async function reservoirSystems(db: Executor, reservoirId: string): Promise<{ ow
 
 /** The name an alert shows under, the systems it shows on, and whether it's test data. */
 export async function scopeInfo(db: Executor, type: AlertScope, id: string): Promise<ScopeInfo> {
+  const resolver = resolvers.get(type);
+  if (resolver) return resolver(db, id);
+  if (type === "external") return { name: "A sensor", systemIds: [], ownerSystemId: null, test: false };
   if (type === "system") {
     const [s] = await db.select({ name: system.name, isTest: system.isTest }).from(system).where(eq(system.id, id));
     return { name: s?.name ?? "A system", systemIds: s ? [id] : [], ownerSystemId: s ? id : null, test: !!s?.isTest };

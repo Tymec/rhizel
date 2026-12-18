@@ -24,6 +24,7 @@ export async function mcpRoutes(app: FastifyInstance): Promise<void> {
       nodes: () => app.nodes,
       photoTickets: app.photoTickets,
       bus: app.bus,
+      external: () => app.external.ingest,
     });
     const transport: StreamableHTTPServerTransport = new StreamableHTTPServerTransport({
       sessionIdGenerator: () => randomUUID(),

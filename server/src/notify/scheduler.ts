@@ -5,6 +5,7 @@ import type { BackupLock } from "../backup/lock.js";
 import { clockNow } from "../clock.js";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
+import { rollUpExternal } from "../external/rollups.js";
 import { rollUp } from "../ingest/rollups.js";
 import { reconcile } from "../nodes/reconcile.js";
 import type { NodesRuntime } from "../nodes/runtime.js";
@@ -25,6 +26,7 @@ type Deps = {
   /** The sensor check (M5a): swept every tick. */
   rules?: () => { sweep(now: Date): Promise<void> } | null;
   rollUpImpl?: typeof rollUp;
+  rollUpExternalImpl?: typeof rollUpExternal;
   reconcileImpl?: typeof reconcile;
 };
 
@@ -46,6 +48,7 @@ export function makeTick(deps: Deps): (now: Date, opts?: TickOptions) => Promise
   let lastRollUp: number | null = null;
   let lastReconcile: number | null = null;
   const roll = deps.rollUpImpl ?? rollUp;
+  const rollExternal = deps.rollUpExternalImpl ?? rollUpExternal;
   const check = deps.reconcileImpl ?? reconcile;
   /** Milliseconds since `last`; never run, or a clock set back (dev/clock.ts), counts as long ago. */
   const since = (now: Date, last: number | null) =>
@@ -89,6 +92,8 @@ export function makeTick(deps: Deps): (now: Date, opts?: TickOptions) => Promise
       if (since(now, lastRollUp) >= 5 * 60_000 - 1_000) {
         lastRollUp = now.getTime();
         await roll(deps.db, now).catch((err: Error) => deps.log.warn({ err }, "node value rollup failed"));
+        // Apart from the node rollup: one failing never holds up the other.
+        await rollExternal(deps.db, now).catch((err: Error) => deps.log.warn({ err }, "external value rollup failed"));
       }
       const rt = deps.nodes?.();
       if (rt && since(now, lastReconcile) >= 3_600_000 - 1_000) {

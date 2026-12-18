@@ -10,3 +10,8 @@ export function makeNodePassword(): string {
   const four = () => Array.from({ length: 4 }, pick).join("");
   return `${four()}-${four()}`;
 }
+
+/** A broker login for external devices: typed once into a device's settings, so it can be long (about 119 bits). */
+export function makeLoginPassword(): string {
+  return Array.from({ length: 24 }, () => NODE_PASSWORD_ALPHABET[randomInt(NODE_PASSWORD_ALPHABET.length)]).join("");
+}

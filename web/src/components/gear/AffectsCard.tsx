@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useSettings } from "../../api/careQueries";
 import { useLight } from "../../api/envQueries";
 import { useAffects } from "../../api/gearQueries";
-import { lightLine, luxText, readingAgo } from "../../lightLine";
+import { deviceSource, lightLine, luxText, readingAgo } from "../../lightLine";
 import { strings } from "../../strings";
 import { Icon } from "../icons";
 import { Card, Row } from "../kit";
@@ -104,7 +104,11 @@ export function AffectsCard({
         {lux && (
           <Row
             title={strings.light.title}
-            sub={<span className="light-muted">{`${luxText(lux.value)} · ${readingAgo(lux.time)}`}</span>}
+            sub={
+              <span className="light-muted">
+                {[luxText(lux.value), deviceSource(lux), readingAgo(lux.time)].filter(Boolean).join(" · ")}
+              </span>
+            }
             onClick={() => readings.list({ thing: { type, id, name: name ?? strings.light.title } })}
             chevron
           />

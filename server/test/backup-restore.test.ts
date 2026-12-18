@@ -9,7 +9,7 @@ import { BACKUP_TABLES, collectData } from "../src/backup/data.js";
 import { readBackup, restoreBackup } from "../src/backup/restore.js";
 import { createOneOffTask } from "../src/care/tasks.js";
 import { migrationJournal } from "../src/db/migrate.js";
-import { activity, alert, feedback, setting } from "../src/db/schema.js";
+import { activity, alert, extLogin, extSample, extSample1h, feedback, setting } from "../src/db/schema.js";
 import { addPhoto, readTarGz, seedSecrets, sink, writeTarGz } from "./backupHelpers.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
@@ -210,6 +210,36 @@ async function seedEverything() {
     createOneOffTask(src.db, { scope_type: "equipment", scope_id: pen.id, kind: "check", due: "2026-12-30" }),
   );
   await addPhoto(src, pen.id, "pen", "equipment");
+  // External devices (MQ): a broker login (no password kept), a device with a light and a watts reading, and values.
+  await src.db.insert(extLogin).values({ name: "Bridge", username: "ext-bridge", prefixes: ["zigbee2mqtt"] });
+  const device = await post("/api/external/devices", {
+    name: "Desk plug",
+    topic: "zigbee2mqtt/desk_plug",
+    readings: [
+      { path: "illuminance", metric: "lux", target_type: "plant", target_id: mother.id },
+      { path: "power", metric: "watts", target_type: "equipment", target_id: heater.id },
+    ],
+  });
+  const lux = device.readings.find((r: { metric: string }) => r.metric === "lux");
+  await src.db.insert(extSample).values({
+    time: new Date(Date.now() - 3_600_000),
+    mappingId: lux.id,
+    targetType: "plant",
+    targetId: mother.id,
+    metric: "lux",
+    value: 12000,
+  });
+  await src.db.insert(extSample1h).values({
+    bucket: new Date("2026-11-01T10:00:00Z"),
+    mappingId: lux.id,
+    targetType: "plant",
+    targetId: mother.id,
+    metric: "lux",
+    avg: 11000,
+    min: 9000,
+    max: 13000,
+    n: 12,
+  });
   // Other names: one list on every table that has them.
   await src.db.execute(sql`
     DO $$ DECLARE r record; BEGIN
@@ -301,7 +331,7 @@ describe("restore", () => {
     for (const name of Object.keys(BACKUP_TABLES)) expect([name, data[name]!.length > 0]).toEqual([name, true]);
   });
 
-  it("the seed has a tool with a rule, a log, a task and a photo, and other names on twelve tables", async () => {
+  it("the seed has a tool with a rule, a log, a task and a photo, and other names on thirteen tables", async () => {
     const data = await collectData(src.db);
     const pen = data.equipment!.find((r) => r.name === "pH pen")!;
     for (const [table, col] of [
@@ -318,10 +348,10 @@ describe("restore", () => {
     const cols = (await src.db.execute(
       sql`SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'aliases'`,
     )) as unknown as { table_name: string }[];
-    expect(cols).toHaveLength(12);
-    // Every one of the twelve is in the backup, with its list.
+    expect(cols).toHaveLength(13);
+    // Every one of the thirteen is in the backup, with its list.
     const backed = Object.entries(data).filter(([, rows]) => rows.some((r) => "aliases" in r));
-    expect(backed.length).toBe(12);
+    expect(backed.length).toBe(13);
     for (const [name, rows] of backed)
       expect([name, rows.every((r) => r.aliases?.toString() === "alpha,beta")]).toEqual([name, true]);
   });
@@ -515,9 +545,9 @@ describe("restore", () => {
       if (name === "activity") {
         const ids = new Set(got.activity!.map((r) => r.id));
         expect(want.activity!.filter((r) => !ids.has(r.id))).toEqual([]);
-      } else if (name === "samples_hourly") {
+      } else if (name === "samples_hourly" || name === "ext_samples_hourly") {
         // The restore rolls the raw values up again, which can add hours the source hadn't rolled up yet.
-        for (const row of want.samples_hourly!) expect(got.samples_hourly).toContainEqual(row);
+        for (const row of want[name]!) expect(got[name]).toContainEqual(row);
       } else expect([name, got[name]]).toEqual([name, want[name]]);
     }
     const [pepper] = (await dst.db.execute(

@@ -64,8 +64,20 @@ describe("costSummary", () => {
         hours_per_day: 16,
         kwh: 21.632,
         minor: 2380,
+        metered_days: 0,
+        estimated_days: 0,
       },
-      { equipment_id: f.led, name: "LED", room: "Grow tent", watts: 45, hours_per_day: 16, kwh: 18.72, minor: 2059 },
+      {
+        equipment_id: f.led,
+        name: "LED",
+        room: "Grow tent",
+        watts: 45,
+        hours_per_day: 16,
+        kwh: 18.72,
+        minor: 2059,
+        metered_days: 0,
+        estimated_days: 0,
+      },
     ]);
     expect(s.electricity.reduce((a, r) => a + r.minor, 0)).toBe(s.electricity_minor);
     expect(s.not_counted).toEqual([]);

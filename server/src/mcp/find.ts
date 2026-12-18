@@ -6,6 +6,7 @@ import {
   area,
   batchCount,
   equipment,
+  extDevice,
   location,
   node,
   placement,
@@ -34,6 +35,7 @@ export const FIND_KINDS = [
   "node",
   "product",
   "equipment",
+  "device",
   "purchase",
 ] as const;
 export type FindKind = (typeof FIND_KINDS)[number];
@@ -48,7 +50,7 @@ export type FindMatch = {
   where: string;
   /** Vessels: what's in it ("Basil 'Genovese' sown 2 Dec, 14 up · 2 plants"). */
   contents?: string;
-  /** Set when it isn't in use any more: an ended plant, a retired system, vessel or equipment, a finished product. */
+  /** Set when it isn't in use any more: an ended plant, a retired system, vessel or equipment, a finished product, a device turned off. */
   status?: string;
   /** Set when it was found by one of its aliases (and no real name matched as well): that alias. */
   matched?: string;
@@ -291,6 +293,17 @@ async function candidates(db: Executor, kinds: Set<FindKind>): Promise<Candidate
         ...(e.status !== "active" && { status: e.status }),
       });
   }
+  if (kinds.has("device"))
+    for (const d of await db.select().from(extDevice))
+      out.push({
+        id: d.id,
+        kind: "device",
+        name: d.name,
+        where: d.topic,
+        names: [d.name],
+        aliases: d.aliases,
+        ...(!d.enabled && { status: "off" }),
+      });
   if (kinds.has("purchase")) {
     const lines = await db
       .select({ purchaseId: purchaseLine.purchaseId, what: purchaseLine.what, linkType: purchaseLine.linkType })

@@ -64,10 +64,24 @@ const probe = (over: Record<string, unknown> = {}) => ({
   unit: "%",
   at: "2026-12-18T11:30:00Z",
   calibrated: true,
+  source: "node",
   node_id: "n-1",
   entity_id: "soil_moisture",
+  device_id: null,
+  device_name: null,
+  stale: false,
   ...over,
 });
+const fromDevice = (over: Record<string, unknown> = {}) =>
+  probe({
+    calibrated: null,
+    source: "device",
+    node_id: null,
+    entity_id: null,
+    device_id: "d-1",
+    device_name: "Balcony soil sensor",
+    ...over,
+  });
 
 describe("a soil-pot plant's moisture card", () => {
   it("shows the newest reading with its time and the dry level", async () => {
@@ -106,6 +120,31 @@ describe("a soil-pot plant's moisture card", () => {
       "href",
       "/nodes/n-1?calibrate=soil_moisture",
     );
+  });
+
+  it("names the device a reading comes from, with no calibration line", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-18T15:00:00Z"));
+    api({ moisture: fromDevice() });
+    open();
+    const card = await screen.findByRole("region", { name: M.title });
+    expect(card).toHaveTextContent("38 % · 11:30");
+    expect(card).toHaveTextContent(M.fromDevice("Balcony soil sensor"));
+    expect(within(card).queryByText(M.quiet, { exact: false })).toBeNull();
+    expect(within(card).queryByText(M.needsCalibrating, { exact: false })).toBeNull();
+    expect(within(card).queryByRole("link", { name: M.calibrate })).toBeNull();
+  });
+
+  it("shows a quiet device's reading as an older one, never as fresh", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-18T15:00:00Z"));
+    api({ moisture: fromDevice({ stale: true }) });
+    open();
+    const card = await screen.findByRole("region", { name: M.title });
+    expect(card).not.toHaveTextContent("38 % · 11:30");
+    expect(card).toHaveTextContent(/38 % · \d+ h ago/);
+    expect(card).toHaveTextContent(`${M.fromDevice("Balcony soil sensor")} · ${M.quiet}`);
+    expect(within(card).queryByRole("link", { name: M.calibrate })).toBeNull();
   });
 
   it("has no card for a plant without a probe", async () => {

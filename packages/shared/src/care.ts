@@ -183,6 +183,9 @@ export type CareStatus = {
 /**
  * Is a pot node deciding a care kind? `schedule`: not now, the interval runs instead (soil, Kratky); `not_watched`:
  * not now and the type has no interval (hydroculture, water culture). `since`: last heard, when offline.
+ * `source` "device": an external device's soil moisture decides a soil pot's watering instead (MQ); `node_id` and
+ * `node_name` are then the device's id and name, and `reason` is only ever "offline" (quiet past its stale time,
+ * `since` its last value). Absent: a pot node.
  */
 export type WatchView = {
   state: "watched" | "schedule" | "not_watched";
@@ -191,6 +194,7 @@ export type WatchView = {
   node_name: string | null;
   reason: "offline" | "uncalibrated" | "unverified" | "trigger_off" | null;
   since: string | null;
+  source?: "node" | "device";
 };
 /** GET /api/care/not-watched: pots with a living plant whose node isn't watching and that have no interval. */
 export type NotWatchedView = {

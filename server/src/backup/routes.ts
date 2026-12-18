@@ -174,10 +174,15 @@ export const backupRoutes: FastifyPluginAsyncZod = async (app) => {
     }
   });
 
-  /** Node logins are checked at once (a new broker has none), and simulated nodes start again. */
+  /**
+   * Node and device logins are checked at once (a new broker has none), the external connection reads the restored
+   * devices, and simulated nodes start again.
+   */
   async function afterRestore() {
+    app.bus.emit({ type: "external_device", deviceId: null });
     try {
       if (app.nodes) await reconcile(db, app.nodes);
+      await app.external.reconcileLogins();
       if ((await getSettings(db, config)).developer_mode) await app.sims.startAll();
     } catch (err) {
       app.log.warn({ err: String(err) }, "after the restore");

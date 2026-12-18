@@ -1,0 +1,5 @@
+ALTER TABLE "ext_mapping" DROP CONSTRAINT "ext_mapping_metric_check";--> statement-breakpoint
+ALTER TABLE "ext_mapping" DROP CONSTRAINT "ext_mapping_pairing_check";--> statement-breakpoint
+ALTER TABLE "ext_login" ADD COLUMN "held_elsewhere" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "ext_mapping" ADD CONSTRAINT "ext_mapping_metric_check" CHECK ("ext_mapping"."metric" in ('lux', 'air_c', 'rh', 'probe_c', 'watts', 'on', 'soil_moisture'));--> statement-breakpoint
+ALTER TABLE "ext_mapping" ADD CONSTRAINT "ext_mapping_pairing_check" CHECK ("ext_mapping"."target_type" is null or ("ext_mapping"."metric" in ('lux', 'air_c', 'rh') and "ext_mapping"."target_type" in ('area', 'system', 'vessel', 'plant')) or ("ext_mapping"."metric" in ('probe_c', 'watts', 'on') and "ext_mapping"."target_type" in ('equipment')) or ("ext_mapping"."metric" in ('soil_moisture') and "ext_mapping"."target_type" in ('system', 'plant')));

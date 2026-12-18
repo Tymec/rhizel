@@ -15,7 +15,8 @@ const rows = async <T>(q: ReturnType<typeof sql>) => (await t.db.execute(q)) as 
 describe("migration 0016", () => {
   it("makes sample and its rollups Timescale hypertables", async () => {
     const tables = await rows<{ hypertable_name: string }>(
-      sql`SELECT hypertable_name FROM timescaledb_information.hypertables ORDER BY 1`,
+      // Device samples (0032) are hypertables too; external-migration.test.ts checks those.
+      sql`SELECT hypertable_name FROM timescaledb_information.hypertables WHERE hypertable_name NOT LIKE 'ext%' ORDER BY 1`,
     );
     expect(tables.map((r) => r.hypertable_name)).toEqual(["sample", "sample_1h", "sample_5m"]);
   });

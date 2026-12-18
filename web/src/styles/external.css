@@ -1,0 +1,390 @@
+/* Settings › External devices */
+.ext-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ext-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ext-head .settings-intro {
+  margin: 0;
+  flex: 1 1 220px;
+}
+.ext-cols {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+}
+@media (min-width: 900px) {
+  .ext-cols {
+    grid-template-columns: 3fr 2fr;
+    align-items: start;
+  }
+}
+.ext-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.ext-empty {
+  border: 1px dashed var(--line);
+  border-radius: var(--r-md);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-start;
+}
+.ext-empty p {
+  margin: 0;
+}
+.ext-nobroker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+.ext-nobroker p {
+  margin: 0;
+}
+.ext-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+  background: currentColor;
+}
+.ext-dot-ok {
+  color: var(--accent);
+}
+.ext-dot-warn {
+  color: var(--warn);
+}
+.ext-dot-never {
+  background: transparent;
+  border: 1.5px dashed var(--muted);
+}
+.ext-dot-off {
+  background: transparent;
+  border: 1.5px solid var(--muted);
+}
+.ext-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+}
+.ext-age {
+  color: var(--muted);
+  font-size: var(--fs-md);
+  white-space: nowrap;
+}
+.ext-warn {
+  color: var(--warn);
+}
+.ext-note {
+  margin: 0;
+}
+.ext-note-wide {
+  display: none;
+}
+@media (min-width: 900px) {
+  .ext-note-wide {
+    display: block;
+  }
+}
+.ext-device-form {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+@media (min-width: 900px) {
+  .ext-device-form {
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+}
+.ext-last {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+.ext-last-head {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  justify-content: space-between;
+  width: 100%;
+}
+.ext-payload {
+  margin: 0;
+  padding: 8px 12px;
+  background: var(--surface-2);
+  border-radius: var(--r-sm);
+  font-family: ui-monospace, monospace;
+  font-size: var(--fs-sm);
+  overflow: auto;
+  max-height: 160px;
+  width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ext-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ext-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+.ext-grid li + li {
+  border-top: 1px solid var(--line);
+}
+.ext-leaf {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6rem 6rem;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.ext-leaf-val {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ext-leaf-act {
+  color: var(--accent);
+  font-size: var(--fs-md);
+}
+.ext-prefix {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+.ext-prefix .field {
+  flex: 1;
+}
+.ext-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 0;
+}
+.ext-facts dt {
+  color: var(--muted);
+}
+.ext-facts dd {
+  margin: 0;
+}
+.ext-prefix-line {
+  display: block;
+}
+.ext-shows {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 12px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+.ext-shows[data-state="error"] b {
+  color: var(--warn);
+}
+.ext-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ext-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+  border: 1px solid transparent;
+}
+.ext-chip-stale {
+  color: var(--muted);
+  border: 1px dashed var(--muted);
+  background: transparent;
+}
+.ext-chip {
+  min-height: 28px;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+.env-source {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 12px;
+}
+.env-source-row {
+  text-decoration: none;
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+/* The chips drop under the area's name when the row is too narrow, so the name never wraps for them. */
+.area-h:has(> .area-h-chips) {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.area-h:has(> .area-h-chips) > h2 {
+  flex: none;
+  max-width: 100%;
+}
+.area-h-chips {
+  margin-left: 4px;
+}
+.section-h:has(> .area-h > .area-h-chips) > :not(.area-h) {
+  flex: none;
+}
+.section-h:has(> .area-h > .area-h-chips) .link-button {
+  white-space: nowrap;
+}
+.ext-chip {
+  position: relative;
+}
+.ext-chip::after {
+  content: "";
+  position: absolute;
+  inset: -8px -4px;
+}
+
+/* Topic browser (MQ): login chips, then the topics heard as rows that pick one. */
+.ext-browse-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ext-browse-chips .chip-button {
+  min-height: 36px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (pointer: coarse), (max-width: 899px) {
+  .ext-browse-chips .chip-button {
+    min-height: var(--tap);
+  }
+}
+.ext-browse-listen {
+  justify-self: start;
+}
+@media (max-width: 899px) {
+  .ext-browse-listen {
+    justify-self: stretch;
+  }
+}
+.ext-topic {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 8px 12px;
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.ext-topic:disabled {
+  cursor: default;
+}
+.ext-topic:disabled code {
+  color: var(--muted);
+}
+.ext-topic:not(:disabled):hover {
+  background: var(--surface-2);
+}
+.ext-topic-main {
+  flex: 1 1 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ext-topic-main code {
+  font-family: ui-monospace, monospace;
+  font-size: var(--fs-sm);
+}
+.ext-topic-mark {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.ext-browse-open {
+  justify-self: start;
+}
+
+/* The reading sheet's kinds: a plain group, not a framed fieldset. */
+.ext-metrics {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.ext-metrics > legend {
+  padding: 0;
+  margin-bottom: 8px;
+}
+
+/* A reading row on the device sheet: its last value right-aligned before the chevron. */
+.ext-row-val {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--fs-md);
+  white-space: nowrap;
+}
+/* Listen is a small button under the message, not a full-width one. */
+.ext-listen {
+  width: auto;
+  min-height: 36px;
+  padding: 4px 14px;
+}
+@media (pointer: coarse) {
+  .ext-listen {
+    min-height: var(--tap);
+  }
+}
+.ext-mono {
+  font-family: ui-monospace, monospace;
+}
+/* Lines in the external sheets space by the stack's gap only, not a paragraph's own margins too. */
+:is(.ext-body, .ext-device-form) p {
+  margin: 0;
+}

@@ -16,6 +16,7 @@ import { area, envReading, equipment, equipmentServes, plant, seedBatch, system,
 import { HttpError, NotFoundError } from "../errors.js";
 import { hhmm } from "../gear/energy.js";
 import { affectsOf } from "../gear/reach.js";
+import { countHooked, removeHooked } from "./targetHooks.js";
 
 const bad = (message: string) => new HttpError(400, "invalid_input", message);
 /** A reading may be a little ahead of the server's clock (a phone's), not further. */
@@ -271,22 +272,23 @@ export async function envSeries(
   return rows.map((r) => ({ id: r.id, time: r.time.toISOString(), value: r.value }));
 }
 
-/** A target is being deleted: its readings go in the same transaction. */
+/** A target is being deleted: its readings (hand and device values) go in the same transaction. */
 export async function deleteEnvReadingsFor(tx: Executor, type: EnvTarget, ids: string[]): Promise<void> {
   if (ids.length === 0) return;
   await tx.delete(envReading).where(and(eq(envReading.targetType, type), inArray(envReading.targetId, ids)));
+  await removeHooked(tx, type, ids);
 }
 
-/** How many readings a target has, for the delete question. */
+/** How many readings a target has (hand and device values), for the delete question. */
 export async function countEnvReadings(db: Executor, type: EnvTarget, id: string): Promise<number> {
   const [r] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(envReading)
     .where(and(eq(envReading.targetType, type), eq(envReading.targetId, id)));
-  return r?.n ?? 0;
+  return (r?.n ?? 0) + ((await countHooked(db, type, [id])).get(id) ?? 0);
 }
 
-/** Readings per target, for many targets in one query (targets with none are absent). */
+/** Readings per target (hand and device values), for many targets (targets with none are absent). */
 export async function countEnvReadingsMany(db: Executor, type: EnvTarget, ids: string[]): Promise<Map<string, number>> {
   if (ids.length === 0) return new Map();
   const rows = await db
@@ -294,5 +296,7 @@ export async function countEnvReadingsMany(db: Executor, type: EnvTarget, ids: s
     .from(envReading)
     .where(and(eq(envReading.targetType, type), inArray(envReading.targetId, ids)))
     .groupBy(envReading.targetId);
-  return new Map(rows.map((r) => [r.id, r.n]));
+  const out = new Map(rows.map((r) => [r.id, r.n]));
+  for (const [id, n] of await countHooked(db, type, ids)) out.set(id, (out.get(id) ?? 0) + n);
+  return out;
 }

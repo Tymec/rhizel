@@ -20,7 +20,9 @@ afterAll(async () => {
 });
 
 type Pot = Awaited<ReturnType<typeof potNode>>;
-const ago = (min: number) => new Date(Math.floor((Date.now() - min * 60_000) / 1000) * 1000);
+/** From one moment per file, so a time written and the same time expected never fall either side of a second. */
+const BASE = Math.floor(Date.now() / 1000) * 1000;
+const ago = (min: number) => new Date(BASE - min * 60_000);
 
 /** A reading at `readMin` minutes ago, then a watering at `waterMin` minutes ago. */
 async function watered(p: Pot, value: number, waterMin: number, readMin = waterMin + 30, quality = "ok") {
@@ -88,6 +90,10 @@ describe("soil moisture", () => {
       calibrated: false,
       node_id: p.nodeId,
       entity_id: "soil_moisture",
+      source: "node",
+      device_id: null,
+      device_name: null,
+      stale: false,
     });
     // From before the probe was on this pot: doesn't count.
     await t.db
@@ -104,6 +110,10 @@ describe("soil moisture", () => {
       calibrated: true,
       node_id: p.nodeId,
       entity_id: "soil_moisture",
+      source: "node",
+      device_id: null,
+      device_name: null,
+      stale: false,
     });
     await t.db
       .insert(sample)
