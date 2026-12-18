@@ -39,6 +39,7 @@ import {
   sensorValue,
   statusText,
 } from "../components/nodes/nodeWords";
+import { PotGroup } from "../components/nodes/PotGroup";
 import { WakeEvery } from "../components/nodes/WakeEvery";
 import { OtherNames } from "../components/OtherNames";
 import { errorText, loadErrorText } from "../components/SaveForm";
@@ -149,7 +150,7 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
   ].filter((x): x is string => Boolean(x));
   const next = clock(n.next_wake_at, tz);
   const colors = settings?.status_light_colors ?? SETTINGS_DEFAULTS.status_light_colors;
-  const lightState: LightState = n.light_state ?? "ok";
+  const lightState: LightState = n.pot?.last_attention ?? n.light_state ?? "ok";
   const lightHex = colors[lightState];
   const liveEntities = n.entities.filter((e) => !e.gone);
   const hasChem = liveEntities.some((e) => e.id === "ph" || e.id === "ec" || e.class === "ph" || e.class === "ec");
@@ -339,7 +340,9 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
       </section>
       <ChartSheet source={chart} sub={n.name ?? n.id} onClose={() => setChart(null)} />
 
-      {n.power === "battery" && n.status !== "removed" && (
+      {n.pot && n.status !== "removed" && <PotGroup n={n} next={next} />}
+
+      {!n.pot && n.power === "battery" && n.status !== "removed" && (
         <section aria-label={N.wakeEvery} className="stack-tight">
           <h2 className="settings-group-title">{N.wakeEvery}</h2>
           <WakeEvery id={n.id} value={n.report_s} />
