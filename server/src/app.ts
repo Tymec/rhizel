@@ -23,6 +23,9 @@ import { HttpError, registerErrorHandling } from "./errors.js";
 import { EventBus } from "./events/bus.js";
 import { eventsRoutes } from "./events/routes.js";
 import { exportRoutes } from "./export/routes.js";
+import type { ExternalIngest } from "./external/ingest.js";
+import { ExtLimits } from "./external/limits.js";
+import { registerExternal } from "./external/register.js";
 import { feedbackRoutes } from "./feedback/routes.js";
 import { gearRoutes } from "./gear/routes.js";
 import { keyRoutes } from "./keys/routes.js";
@@ -75,6 +78,11 @@ declare module "fastify" {
     lights: LightSync;
     /** The development clock (RHIZEL_DEV_CLOCK=1), null when off; main.ts attaches the scheduler to it. */
     devClock: DevClock | null;
+    /**
+     * External MQTT devices (MQ): their limit check, and their own broker connection once main.ts has started it
+     * (null without MQTT_URL or while the broker is away). Never a safety input (06 WS-DET-10).
+     */
+    external: { limits: ExtLimits; ingest: ExternalIngest | null };
   }
 }
 
@@ -151,6 +159,21 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
     }),
   );
   app.addHook("onClose", async () => app.rules.stop());
+  registerExternal();
+  app.decorate("external", {
+    limits: new ExtLimits({
+      db: deps.db,
+      bus: app.bus,
+      log: app.log,
+      notify: (a, change) => notifyAlert(deps.db, config, a, change, clockNow()),
+    }),
+    ingest: null,
+  });
+  app.external.limits.listen();
+  app.addHook("onClose", async () => {
+    app.external.limits.stop();
+    await app.external.limits.settled();
+  });
   app.decorate("lights", new LightSync());
   app.addHook("onClose", async () => app.sims.close());
   app.addHook("onRoute", (r) => {
