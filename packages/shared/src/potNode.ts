@@ -7,16 +7,18 @@ import { PASSIVE_POT_TYPES } from "./potBasics.js";
 
 export * from "./potBasics.js";
 
-const PORT_FITS: Record<Exclude<PortKind, "none">, (t: PotType) => boolean> = {
-  moisture: (t) => t === "soil_pot",
-  float: (t) => t !== "soil_pot",
-  soil_temp: (t) => t === "soil_pot",
-  water_temp: (t) => t !== "soil_pot",
-};
-
 /** Does this port kind make sense on this pot type? `none` fits everywhere. */
 export function portFitsPotType(kind: PortKind, t: PotType): boolean {
-  return kind === "none" || PORT_FITS[kind](t);
+  switch (kind) {
+    case "moisture":
+    case "soil_temp":
+      return t === "soil_pot";
+    case "float":
+    case "water_temp":
+      return t !== "soil_pot";
+    default:
+      return true;
+  }
 }
 
 function checkPorts(v: { pot_type?: PotType; ports?: Ports }, ctx: z.RefinementCtx): void {
