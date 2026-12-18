@@ -3,6 +3,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { clockNow } from "../clock.js";
 import { timezoneFor } from "../settings/service.js";
+import { withHeldPublishes } from "./runtime.js";
 import { requireRuntime } from "./service.js";
 import { applyTemplate, createTemplate, deleteTemplate, listTemplates, updateTemplate } from "./templates.js";
 import { getNodes } from "./views.js";
@@ -26,7 +27,9 @@ export const templateRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post("/api/node-templates/apply", { schema: { body: ApplyTemplateSchema } }, async (req) => {
     const rt = requireRuntime(app.nodes);
     const tz = await timezoneFor(app.db, app.config);
-    await app.db.transaction((tx) => applyTemplate(tx, rt, req.body.node_ids, req.body.template, tz));
+    await withHeldPublishes(app.db, rt, (tx, held) =>
+      applyTemplate(tx, held, req.body.node_ids, req.body.template, tz),
+    );
     const missing = app.nodes?.missingLogins ?? new Set<string>();
     return { nodes: await getNodes(app.db, app.config, missing, req.body.node_ids, clockNow()) };
   });

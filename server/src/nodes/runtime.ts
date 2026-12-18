@@ -1,6 +1,7 @@
 import { SERVER_STATUS_TOPIC } from "@rhizel/protocol";
 import type { MqttClient } from "mqtt";
 import type { MqttConfig } from "../config.js";
+import type { Db, Tx } from "../db/client.js";
 import { HttpError } from "../errors.js";
 import { type BrokerAdmin, createBrokerAdmin, ensureBrokerRoles, SERVER_USER } from "../ingest/broker.js";
 import { connectMqtt } from "../ingest/mqtt.js";
@@ -70,4 +71,36 @@ export async function startNodesRuntime(
       await client.endAsync();
     },
   };
+}
+
+/**
+ * Runs `work` in one transaction with its MQTT publishes held until the commit, so a node never gets config the
+ * database then rolls back. A broker that is down still refuses at once (nothing is written). A publish failing
+ * after the commit is thrown once every held one was tried: the change is saved, and repeating the request (or the
+ * broker coming back, which resends every config) sends it again.
+ */
+export async function withHeldPublishes<T>(
+  db: Db,
+  rt: NodesRuntime,
+  work: (tx: Tx, rt: NodesRuntime) => Promise<T>,
+): Promise<T> {
+  const held: Parameters<NodesRuntime["publish"]>[] = [];
+  const holding: NodesRuntime = {
+    ...rt,
+    publish: async (...args) => {
+      if (!rt.client.connected) throw new HttpError(503, "unavailable", BROKER_DOWN);
+      held.push(args);
+    },
+  };
+  const out = await db.transaction((tx) => work(tx, holding));
+  let failed: unknown;
+  for (const args of held) {
+    try {
+      await rt.publish(...args);
+    } catch (err) {
+      failed ??= err;
+    }
+  }
+  if (failed !== undefined) throw failed;
+  return out;
 }

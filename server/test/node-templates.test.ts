@@ -186,6 +186,40 @@ describe("templates", () => {
     expect(await actions()).toContain("node.apply_template");
   });
 
+  it("apply publishes the config only once it is committed, and nothing when it is refused", async () => {
+    const tpl = await makeTemplate({ report_s: 7200 });
+    const soil = await adopted("soil_pot");
+    const kratky = await adopted("kratky");
+    const rt = t.app.nodes!;
+    const real = rt.publish;
+    const seen: { node: string; rev: number; committed: number | undefined }[] = [];
+    rt.publish = async (topic, payload, opts) => {
+      const m = /^rhizel\/([^/]+)\/config\/desired$/.exec(topic);
+      if (m) {
+        // Read on another connection: only what is committed shows.
+        const [row] = await t.db.select().from(nodeConfig).where(eq(nodeConfig.nodeId, m[1]!));
+        seen.push({ node: m[1]!, rev: JSON.parse(payload).rev, committed: row?.rev });
+      }
+      return real(topic, payload, opts);
+    };
+    try {
+      await h.ok("POST", "/api/node-templates/apply", { template: { id: tpl.id }, node_ids: [soil.id] });
+      expect(seen).toHaveLength(1);
+      expect(seen[0]).toMatchObject({ node: soil.id });
+      expect(seen[0]!.committed).toBe(seen[0]!.rev);
+      seen.length = 0;
+      // The soil node sorts first or second: either way the refused request sends nothing.
+      const res = await h.api("POST", "/api/node-templates/apply", {
+        template: { id: tpl.id },
+        node_ids: [soil.id, kratky.id],
+      });
+      expect(res.statusCode).toBe(409);
+      expect(seen).toHaveLength(0);
+    } finally {
+      rt.publish = real;
+    }
+  });
+
   it("apply refuses a node on another pot type, and changes none", async () => {
     const tpl = await makeTemplate();
     const soil = await adopted("soil_pot");

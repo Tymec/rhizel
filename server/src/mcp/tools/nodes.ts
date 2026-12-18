@@ -28,6 +28,7 @@ import { ConflictError, HttpError, NotFoundError } from "../../errors.js";
 import { isPushReady, updateNodeBindings } from "../../nodes/adopt.js";
 import { listCalibrations } from "../../nodes/calibration.js";
 import { identifyNode, testNodeLight } from "../../nodes/light.js";
+import { withHeldPublishes } from "../../nodes/runtime.js";
 import { attachNode, detachNode, requireRuntime, updateNode } from "../../nodes/service.js";
 import { applyTemplate, createTemplate, listTemplates, updateTemplate } from "../../nodes/templates.js";
 import { getNode, listNodes } from "../../nodes/views.js";
@@ -255,9 +256,10 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
       run(async () => {
         const rt = requireRuntime(nodes());
         const tz = await timezoneFor(db, config);
-        await db.transaction(async (tx) => {
-          if (apply_template) await applyTemplate(tx, rt, [node_id], apply_template, tz);
-          await updateNode(tx, rt, node_id, { name, report_s, aliases, pot_trigger, pot_button, pot_ports }, tz);
+        // Published once committed: applyTemplate's config never reaches a node if updateNode then refuses.
+        await withHeldPublishes(db, rt, async (tx, held) => {
+          if (apply_template) await applyTemplate(tx, held, [node_id], apply_template, tz);
+          await updateNode(tx, held, node_id, { name, report_s, aliases, pot_trigger, pot_button, pot_ports }, tz);
         });
         return view(node_id);
       }),
@@ -327,9 +329,9 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
         if (light_config?.quiet_mode === "custom" && (!light_config.quiet_from || !light_config.quiet_to)) {
           throw new HttpError(400, "invalid_input", "Custom quiet hours require both quiet_from and quiet_to (HH:MM).");
         }
-        await db.transaction(async (tx) => {
-          if (template) await applyTemplate(tx, rt, targets, template, tz);
-          await updateNode(tx, rt, node_id, { rack_id, chem_s, tds_factor, light_config }, tz);
+        await withHeldPublishes(db, rt, async (tx, held) => {
+          if (template) await applyTemplate(tx, held, targets, template, tz);
+          await updateNode(tx, held, node_id, { rack_id, chem_s, tds_factor, light_config }, tz);
         });
         return view(node_id);
       }),
