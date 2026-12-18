@@ -4,7 +4,6 @@ import {
   EXT_STALE_RANGE_S,
   type PlugView,
   parseLocalTime,
-  todayIn,
 } from "@rhizel/shared";
 import { sql } from "drizzle-orm";
 import type { Executor } from "../db/client.js";
@@ -50,6 +49,27 @@ function midnights(tz: string): (day: string) => number {
 }
 
 /**
+ * The local day a time falls on. Making a formatter is far slower than using one (`todayIn` makes one a call, and a
+ * year of 5-minute buckets is 105,000 calls: seconds on the event loop), so one formatter per walk, and a time inside
+ * the day asked last needs no formatting at all.
+ */
+function dayOfFn(tz: string, midnight: (day: string) => number): (ms: number) => string {
+  let fmt: Intl.DateTimeFormat;
+  try {
+    fmt = new Intl.DateTimeFormat("en-CA", { timeZone: tz });
+  } catch {
+    fmt = new Intl.DateTimeFormat("en-CA");
+  }
+  let last: { day: string; start: number; end: number } | null = null;
+  return (ms) => {
+    if (last && ms >= last.start && ms < last.end) return last.day;
+    const day = fmt.format(new Date(ms));
+    last = { day, start: midnight(day), end: midnight(addDays(day, 1)) };
+    return day;
+  };
+}
+
+/**
  * Energy per equipment per local day from watts averages (pure, for tests). Each bucket's average holds until the
  * next bucket of the same reading, for at most the device's stale time (never less than the bucket), never past
  * now; several readings on one equipment add up, and their held time is merged so it never counts twice.
@@ -57,6 +77,7 @@ function midnights(tz: string): (day: string) => number {
 export function meteredFrom(buckets: WattsBucket[], tz: string, now: Date): Metered {
   const nowMs = now.getTime();
   const midnight = midnights(tz);
+  const dayOf = dayOfFn(tz, midnight);
   const series = new Map<string, WattsBucket[]>();
   for (const b of buckets) {
     const k = `${b.equipmentId}|${b.mappingId}`;
@@ -78,7 +99,7 @@ export function meteredFrom(buckets: WattsBucket[], tz: string, now: Date): Mete
       const end = Math.min(next, b.t + Math.max(b.staleMs, b.width), nowMs);
       // Split the held time over local days.
       let from = b.t;
-      let day = todayIn(tz, new Date(from));
+      let day = dayOf(from);
       while (from < end) {
         const dayEnd = midnight(addDays(day, 1));
         const to = Math.min(end, dayEnd);

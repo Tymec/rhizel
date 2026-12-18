@@ -238,6 +238,36 @@ describe("metered energy", () => {
     expect(d.hours).toBeCloseTo(10 / 60, 9);
   });
 
+  it("a year of 5-minute averages formats days, not buckets (no stall on the event loop)", () => {
+    const start = Date.parse("2025-12-01T00:00:00Z");
+    const buckets = Array.from({ length: 105_120 }, (_, i) => ({
+      equipmentId: "e",
+      mappingId: "m",
+      t: start + i * 300_000,
+      width: 300_000,
+      watts: 60,
+      staleMs: 7_200_000,
+    }));
+    const Real = Intl.DateTimeFormat;
+    let made = 0;
+    const Counting = function (this: unknown, ...args: ConstructorParameters<typeof Intl.DateTimeFormat>) {
+      made++;
+      return new Real(...args);
+    } as unknown as typeof Intl.DateTimeFormat;
+    Object.assign(Counting, Real);
+    Intl.DateTimeFormat = Counting;
+    try {
+      const got = meteredFrom(buckets, "Europe/Warsaw", new Date(start + 105_120 * 300_000));
+      expect(got.get("e")!.size).toBe(366); // UTC midnight is 01:00 in Warsaw: one more local day
+      // Across a DST change too: every day holds 24 hours (23 or 25 on the change days) of 60 W.
+      for (const d of got.get("e")!.values()) expect(d.kwh).toBeCloseTo((60 * d.hours) / 1000, 6);
+    } finally {
+      Intl.DateTimeFormat = Real;
+    }
+    // A formatter per bucket made this take seconds; per day (local midnights) is fine.
+    expect(made).toBeLessThan(5_000);
+  });
+
   it("the cost summary counts metered and estimated days", async () => {
     const tz = await timezoneFor(t.db, t.app.config);
     const day = addDays(todayIn(tz, REAL_NOW), -3);
