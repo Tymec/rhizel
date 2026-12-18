@@ -155,6 +155,26 @@ describe("external devices API", () => {
     expect(twice.statusCode).toBe(400);
   });
 
+  it("swaps two readings' paths in one change", async () => {
+    const d = await device("swap", {
+      readings: [
+        { path: "a", metric: "lux" },
+        { path: "b", metric: "lux" },
+      ],
+    });
+    const [a, b] = d.readings;
+    const next = (await ok("PATCH", `/api/external/devices/${d.id}`, {
+      readings: [
+        { id: a!.id, path: "b", metric: "lux" },
+        { id: b!.id, path: "a", metric: "lux" },
+      ],
+    })) as ExtDeviceView;
+    expect(next.readings.map((r) => [r.id, r.path])).toEqual([
+      [a!.id, "b"],
+      [b!.id, "a"],
+    ]);
+  });
+
   it("checks each reading's place: it must exist, suit the metric and not be a tool", async () => {
     const gone = await api("POST", "/api/external/devices", {
       name: "gone",

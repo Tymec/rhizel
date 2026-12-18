@@ -288,6 +288,17 @@ export async function updateDevice(db: Db, id: string, patch: ExtDevicePatch, bu
               removed.map((m) => m.id),
             ),
           );
+        // Two readings swapping paths (or metrics) would meet the (device, path, metric) key half way: the ones that
+        // change step aside to a placeholder path first (never a real path: those can't start with "#").
+        const moving = readings.filter((r) => {
+          const before = r.id ? now.find((m) => m.id === r.id) : undefined;
+          return before && (before.path !== r.path || before.metric !== r.metric);
+        });
+        for (const r of moving)
+          await tx
+            .update(extMapping)
+            .set({ path: `#moving:${r.id}` })
+            .where(eq(extMapping.id, r.id!));
         let changed = 0;
         for (const r of readings.filter((x) => x.id)) {
           const before = now.find((m) => m.id === r.id)!;
