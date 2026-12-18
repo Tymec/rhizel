@@ -1,6 +1,7 @@
 import { topic } from "@rhizel/protocol";
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { useClock } from "../src/clock.js";
 import { activity, maintenance, node, nodeEvent } from "../src/db/schema.js";
 import { type Ingest, startIngest } from "../src/ingest/client.js";
 import type { SimState } from "../src/sim/models.js";
@@ -62,6 +63,19 @@ describe("the button", () => {
     const [log] = await waterLogs(systemId);
     expect(log).toMatchObject({ source: "node" });
     expect(Math.abs(log!.time.getTime() - Date.now())).toBeLessThan(15_000);
+  });
+
+  it("a press is stamped with the app's clock, so it follows the development clock", async () => {
+    const { id } = await soilPot();
+    await dev("POST", `/api/dev/sims/${id}/offline`, {});
+    const ahead = Date.now() + 3 * 86_400_000;
+    const restore = useClock({ now: () => new Date(ahead) });
+    try {
+      await dev("POST", `/api/dev/sims/${id}/press`, {});
+    } finally {
+      restore();
+    }
+    expect((await simOf(id)).buffer!.presses).toEqual([Math.floor(ahead / 1000)]);
   });
 
   it("only a pot node has a button", async () => {

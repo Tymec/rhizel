@@ -25,7 +25,7 @@ The app's own pickers still offer only test systems to a simulated node; use the
 
 - **Soil pot:** moisture (drying about 8 points a day, `water` on its system wets it), soil temperature, air, light, battery.
 - **Hydroculture, Kratky, water culture:** the float `level_pot` (the level drops about 6 % of the pot a day; the float reads dry below 15 % on hydroculture and 40 % on the others), water temperature (not on hydroculture), air, light, battery. A `top_up` on its system refills it.
-- **Button:** `POST /api/dev/sims/:id/press` (or `pnpm sim press <node>`, or a `press` step in a scenario) presses it: the node wakes at once and publishes `button_press` with the press time before its readings, so the pot logs what the node's button action says.
+- **Button:** `POST /api/dev/sims/:id/press` (or `pnpm sim press <node>`, or a `press` step in a scenario) presses it: the node wakes at once and publishes `button_press` with the press time (read from the app's clock, so the development clock moves it too) before its readings, so the pot logs what the node's button action says.
 - **A wake** publishes any press and readings kept from earlier wakes (under the time they were taken), then fresh readings, reads its config, then waits up to 2 s for the server's `set_attention` answer (stored in its state, answered with `cmd_result`) before it says it sleeps. With no answer it sleeps after 2 s.
 - **Offline** (`offline` fault): a wake that can't reach the server keeps its readings (at most 200, the oldest go first) and any press, and sends them at the next wake that does.
 

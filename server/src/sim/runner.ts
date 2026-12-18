@@ -3,6 +3,7 @@ import { type CalibrationPointView, CHEM_DEFAULT_S, isFloorSentinel, isT2Probe, 
 import { and, eq, ne, sql } from "drizzle-orm";
 import type { MqttClient } from "mqtt";
 import { type CareLogged, careListeners } from "../care/events.js";
+import { clockMs } from "../clock.js";
 import type { Db } from "../db/client.js";
 import { node } from "../db/schema.js";
 import type { IngestLog } from "../ingest/bad.js";
@@ -218,7 +219,7 @@ export class SimRunner {
     if (sim.state.kind !== "pot") throw new Error("Only a pot node has a button");
     await this.serial(sim, async () => {
       const buffer = sim.state.buffer ?? { readings: [], presses: [] };
-      sim.state = { ...sim.state, buffer: { ...buffer, presses: [...buffer.presses, Math.floor(Date.now() / 1000)] } };
+      sim.state = { ...sim.state, buffer: { ...buffer, presses: [...buffer.presses, Math.floor(clockMs() / 1000)] } };
       await this.save(sim);
       await this.potWake(sim);
     });
