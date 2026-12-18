@@ -2,7 +2,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { alert, binding, node } from "../src/db/schema.js";
 import { EventBus } from "../src/events/bus.js";
-import { levelWatched } from "../src/nodes/watch.js";
+import { watchedKinds } from "../src/nodes/watch.js";
 import { RulesEngine } from "../src/rules/engine.js";
 import { checkHealth, type HealthState } from "../src/rules/health.js";
 import { careApi } from "./careHelpers.js";
@@ -114,10 +114,10 @@ describe("node offline", () => {
       role: "level_low",
       validFrom: at(-600),
     });
-    expect(await levelWatched(t.db, at(360))).toContain(sys.id);
+    expect((await watchedKinds(t.db, at(360))).get(sys.id)?.has("top_up")).toBe(true);
     await run(up(-600), 420);
     expect(await open(nid, "node_offline")).toHaveLength(1);
-    expect(await levelWatched(t.db, at(420))).not.toContain(sys.id);
+    expect((await watchedKinds(t.db, at(420))).get(sys.id)?.has("top_up") ?? false).toBe(false);
   });
 });
 

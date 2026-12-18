@@ -21,6 +21,7 @@ import {
   todayIn,
   type UpkeepScope,
   type VesselKind,
+  type WatchView,
   type WaterRisk,
   waterRisk,
 } from "@rhizel/shared";
@@ -46,6 +47,7 @@ import {
   vessel,
 } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
+import { potWatch } from "../nodes/watch.js";
 import { leadPlant } from "../plants/dryLevel.js";
 import { isActive, recoveriesOf } from "../plants/recovery.js";
 import { timezoneFor } from "../settings/service.js";
@@ -552,10 +554,16 @@ export async function careStatus(
   const tz = await timezoneFor(db, config);
   const today = todayIn(tz, now);
   const groups: ScopeCareView[] = [];
-  for (const scope of await careScopes(db, type, id)) {
+  const scopes = await careScopes(db, type, id);
+  const watch = scopes.some((s) => s.type === "system") ? await potWatch(db, now) : new Map<string, WatchView>();
+  for (const scope of scopes) {
     const { kinds } = await scopeCare(db, scope, tz, today, now);
     const info = await assertScope(db, scope.type, scope.id);
-    groups.push({ scope: { ...scope, name: info.name }, kinds });
+    const w = scope.type === "system" ? watch.get(scope.id) : undefined;
+    groups.push({
+      scope: { ...scope, name: info.name },
+      kinds: w ? kinds.map((k) => (k.kind === w.kind ? { ...k, watch: w } : k)) : kinds,
+    });
   }
   return groups;
 }
