@@ -128,8 +128,8 @@ export function CareTiles({
   const soil = Boolean(home?.kinds.some((k) => k.kind === "water"));
   // A pot with one plant is named after the plant in toasts and sheets; the pot is secondary.
   const alive = (sharing.data ?? []).filter((p) => p.status === "alive");
-  const placeOf = (sc: { type: string; name: string }) =>
-    home && sc.type === "system" && alive.length === 1 ? alive[0]!.name : sc.name;
+  const placeOf = (sc: { type: string; id: string; name: string }) =>
+    home && sc.type === "system" && sc.id === home.scope.id && alive.length === 1 ? alive[0]!.name : sc.name;
   const groups = (status.data ?? [])
     .map((g) => ({ ...g, kinds: g.kinds.filter((k) => (only ? only(k.kind, g.scope) : true)) }))
     .filter((g) => g.kinds.length > 0);
