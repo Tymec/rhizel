@@ -121,6 +121,17 @@ describe("pot float roles", () => {
     for (const m of [0, 15, 30]) await feed(p.nid, "level_pot", 0, m);
     expect(await openAlerts(p.sysId)).toHaveLength(0);
   });
+
+  for (const role of ["level_low", "level_critical"] as const) {
+    it(`a legacy level_pot binding with role ${role} (from before the refusal) still opens no alert`, async () => {
+      const p = await adopted("kratky");
+      // Straight into the table, past the routes' 409: only the engine's own guard stands in the way.
+      await t.db.execute(sql`UPDATE binding SET role = ${role}
+        WHERE node_id = ${p.nid} AND entity_id = 'level_pot' AND valid_to IS NULL`);
+      for (const m of [0, 15, 30]) await feed(p.nid, "level_pot", 0, m);
+      expect(await openAlerts(p.sysId)).toHaveLength(0);
+    });
+  }
 });
 
 describe("water temperature on passive pots", () => {
