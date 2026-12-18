@@ -126,6 +126,10 @@ export function CareTiles({
   const sharing = usePlants(home ? { system_id: home.scope.id } : {}, Boolean(home));
   // Only a soil pot is watered by hand: it has no reservoir, so its tiles are headed "Pot care".
   const soil = Boolean(home?.kinds.some((k) => k.kind === "water"));
+  // A pot with one plant is named after the plant in toasts and sheets; the pot is secondary.
+  const alive = (sharing.data ?? []).filter((p) => p.status === "alive");
+  const placeOf = (sc: { type: string; name: string }) =>
+    home && sc.type === "system" && alive.length === 1 ? alive[0]!.name : sc.name;
   const groups = (status.data ?? [])
     .map((g) => ({ ...g, kinds: g.kinds.filter((k) => (only ? only(k.kind, g.scope) : true)) }))
     .filter((g) => g.kinds.length > 0);
@@ -162,10 +166,10 @@ export function CareTiles({
               <Tile
                 key={`${g.scope.id}:${k.rule_id ?? k.kind}`}
                 icon={CARE_ICON[k.kind]}
-                label={careLabel(k)}
+                label={careLabel(k, g.scope.system_type)}
                 sub={careSub(k, today)}
                 status={tileStatus(k)}
-                onClick={() => log({ scope: g.scope, place: g.scope.name, kind: k.kind, text: k.text })}
+                onClick={() => log({ scope: g.scope, place: placeOf(g.scope), kind: k.kind, text: k.text })}
               />
             ))}
           </div>

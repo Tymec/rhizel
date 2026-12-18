@@ -204,7 +204,7 @@ export type NotWatchedView = {
 };
 export type CareScopeRef = { type: UpkeepScope; id: string };
 /** GET /api/care/status: a plant's own care, then its system's or vessel's. */
-export type ScopeCareView = { scope: CareScopeRef & { name: string }; kinds: CareStatus[] };
+export type ScopeCareView = { scope: CareScopeRef & { name: string; system_type?: SystemType }; kinds: CareStatus[] };
 /** GET /api/readings/latest: the newest value of each metric. */
 export type LatestReading = {
   value: number;

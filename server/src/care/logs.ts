@@ -50,12 +50,19 @@ export type ScopeInfo = ScopeRef & { name: string; room: string; live: boolean; 
 export async function assertScope(tx: Executor, type: UpkeepScope, id: string): Promise<ScopeInfo> {
   if (type === "system") {
     const [row] = await tx
-      .select({ name: system.name, status: system.status, room: location.name })
+      .select({ name: system.name, status: system.status, room: location.name, type: system.type })
       .from(system)
       .innerJoin(location, eq(location.id, system.locationId))
       .where(eq(system.id, id));
     if (!row) throw new NotFoundError("No such system");
-    return { type, id, name: row.name, room: row.room, live: row.status !== "retired" };
+    return {
+      type,
+      id,
+      name: row.name,
+      room: row.room,
+      live: row.status !== "retired",
+      systemType: row.type as SystemType,
+    };
   }
   if (type === "equipment") {
     const [row] = await tx

@@ -592,7 +592,7 @@ export async function careStatus(
     const w = scope.type === "system" ? watch.get(scope.id) : undefined;
     const open = w?.state === "watched" ? await openReadingDue(db, scope.id, w.kind, today) : null;
     groups.push({
-      scope: { ...scope, name: info.name },
+      scope: { ...scope, name: info.name, ...(info.systemType && { system_type: info.systemType }) },
       kinds: w ? kinds.map((k) => (k.kind === w.kind ? watchedKind(k, w, open) : k)) : kinds,
     });
   }
