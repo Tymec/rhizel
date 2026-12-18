@@ -1,6 +1,7 @@
 import {
   type CareKind,
   effectiveProfile,
+  localClock,
   type PlantView,
   READING_METRICS,
   relTime,
@@ -232,6 +233,49 @@ export function PlantMoreCare({
       </section>
       {children}
     </div>
+  );
+}
+
+/**
+ * A soil-pot plant's readings: the pot node's newest moisture with its time, a bar marked at the dry level, and,
+ * while the probe isn't calibrated, why watering stays on the schedule with a link to calibrate it.
+ */
+export function SoilMoistureCard({ p }: { p: PlantView }) {
+  const m = p.soil_moisture;
+  const tz = useSettings().data?.timezone ?? "UTC";
+  const status = useCareStatus({ type: "plant", id: p.id });
+  if (!m) return null;
+  const M = strings.plant.moisture;
+  const days = (status.data ?? []).flatMap((g) => g.kinds).find((k) => k.kind === "water")?.every_days ?? null;
+  const pct = m.unit === "%";
+  const value = m.value === null ? null : pct ? strings.plant.dry.value(Math.round(m.value)) : `${m.value} ${m.unit}`;
+  const at = m.at ? localClock(new Date(m.at), tz).time : null;
+  const dry = p.dry_level?.pct ?? null;
+  return (
+    <section className="stack-tight" aria-label={M.title}>
+      <div className="section-h">
+        <h2>{M.title}</h2>
+      </div>
+      <Card pad className="soil-moisture">
+        <div className="soil-moisture-now">
+          <b className="tabular">{value ? (at ? M.now(value, at) : value) : M.noReading}</b>
+          {dry !== null && <span className="muted small">{strings.plant.dry.dryAt(dry)}</span>}
+        </div>
+        {pct && m.value !== null && (
+          <div className="bar soil-moisture-bar" role="img" aria-label={M.title}>
+            <span style={{ width: `${Math.max(0, Math.min(100, m.value))}%` }} />
+            {dry !== null && <i className="soil-moisture-mark" title={M.dryMark} style={{ left: `${dry}%` }} />}
+          </div>
+        )}
+        {!m.calibrated && (
+          <p className="muted small soil-moisture-cal">
+            {[M.needsCalibrating, days !== null ? M.onSchedule(days) : null].filter(Boolean).join(" · ")}
+            {" · "}
+            <Link to={`/nodes/${m.node_id}?calibrate=moisture`}>{M.calibrate}</Link>
+          </p>
+        )}
+      </Card>
+    </section>
   );
 }
 

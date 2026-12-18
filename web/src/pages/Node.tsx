@@ -130,7 +130,10 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
   useEffect(() => {
     const target = searchParams.get("calibrate");
     if (!target) return;
-    const found = n.entities.find((e) => !e.gone && e.id === target && isCalibratable(e));
+    // A kind ("moisture", from a plant's page) opens the first probe of that kind; an entity id opens that one.
+    const found =
+      n.entities.find((e) => !e.gone && e.id === target && isCalibratable(e)) ??
+      n.entities.find((e) => !e.gone && calibrationKind(e) === target);
     if (found) {
       setCalEntity(found);
       setSearchParams(

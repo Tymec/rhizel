@@ -270,6 +270,17 @@ describe("node page", () => {
     expect(within(sheet).getByRole("button", { name: /Save & check/ })).toBeDisabled();
   });
 
+  it("opens the moisture probe's calibration when linked by kind from a plant page", async () => {
+    const view = {
+      ...potView,
+      liveness: "online" as const,
+      entities: [{ ...potView.entities[0]!, id: "soil_moisture", class: "moisture", unit: "%", bound: true }],
+    };
+    mockApi({ [`GET /api/nodes/${potView.id}`]: view, "GET /api/settings": { timezone: "UTC" } });
+    renderAt(<Node />, { path: "/nodes/:id", url: `/nodes/${potView.id}?calibrate=moisture` });
+    expect(await screen.findByRole("dialog")).toHaveTextContent(/Calibrate/);
+  });
+
   it("calibrates a pH probe through start, 2-point capture and commit", async () => {
     const view = {
       ...potView,
