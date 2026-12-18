@@ -19,8 +19,9 @@ import { clockNow } from "../clock.js";
 import type { Executor } from "../db/client.js";
 import { area, envReading, plant, plantStage, seedBatch, species, system, vessel } from "../db/schema.js";
 import { NotFoundError } from "../errors.js";
+import { latestDeviceFor, latestEnvAny } from "../external/read.js";
 import { affectsOf, spotOf } from "../gear/reach.js";
-import { latestEnv, snapshotLights } from "./readings.js";
+import { snapshotLights } from "./readings.js";
 
 /** A plant's lux range for its stage: the profile's own, a plant override, else the band of its `light` level. */
 export function rangeFor(
@@ -65,7 +66,7 @@ export async function lightOf(tx: Executor, q: LightQuery, now = clockNow()): Pr
       const [r] = await tx.select({ id: table.id }).from(table).where(eq(table.id, id));
       if (!r) throw new NotFoundError(`No such ${type}`);
     }
-    return { lux: (await latestEnv(tx, { type, id }, "lux")) as AreaLux | null };
+    return { lux: (await latestEnvAny(tx, { type, id }, "lux", now)) as AreaLux | null };
   }
   const spot = await spotOf(tx, { type: "plant", id: q.id });
   if (!spot) return { light: null };
@@ -84,12 +85,28 @@ export async function lightOf(tx: Executor, q: LightQuery, now = clockNow()): Pr
       ),
     )
     .orderBy(desc(envReading.time), desc(envReading.id));
-  const rank = (r: (typeof rows)[number]) => places.find((p) => p.type === r.targetType && p.id === r.targetId)!.rank;
-  const best = rows.reduce<(typeof rows)[number] | null>(
+  // Device values (MQ) count as readings of the place they were stored under; a hand reading wins a tie.
+  const device = await latestDeviceFor(tx, places, "lux", now);
+  type Candidate = {
+    targetType: string;
+    targetId: string;
+    time: Date;
+    value: number;
+    row: (typeof rows)[number] | null;
+    dev: (typeof device)[number] | null;
+  };
+  const candidates: Candidate[] = [
+    ...rows.map((r) => ({ ...r, row: r, dev: null })),
+    ...device.map((d) => ({ targetType: d.type, targetId: d.id, time: d.time, value: d.value, row: null, dev: d })),
+  ];
+  const rank = (r: Candidate) =>
+    places.find((p) => p.type === r.targetType && p.id === r.targetId)!.rank * 2 + (r.row ? 1 : 0);
+  const pick = candidates.reduce<Candidate | null>(
     (b, r) => (!b || r.time > b.time || (+r.time === +b.time && rank(r) > rank(b)) ? r : b),
     null,
   );
-  if (!best) return { light: null };
+  if (!pick) return { light: null };
+  const { row: best, dev } = pick;
 
   const names = new Map<string, string>();
   const [pl] = await tx
@@ -121,26 +138,23 @@ export async function lightOf(tx: Executor, q: LightQuery, now = clockNow()): Pr
       ? rangeFor(sp.data as Species, st.stage as SpeciesStage, (pl!.overrides ?? {}) as Record<string, Profile>)
       : { range: null, range_from: null, dli_range: null };
 
-  const stale = now.getTime() - best.time.getTime() > STALE_LIGHT_DAYS * 86_400_000;
-  const lux = best.value;
+  const stale = now.getTime() - pick.time.getTime() > STALE_LIGHT_DAYS * 86_400_000 || (dev?.stale ?? false);
+  const lux = pick.value;
 
   const reaching = (await affectsOf(tx, { type: "plant", id: q.id })).filter((a) => a.equipment.kind === "light");
   const hours = Math.max(0, ...reaching.map((a) => a.equipment.hours_per_day ?? 0));
   const dli = hours > 0 ? dliFrom(lux, hours) : null;
   // Compared with the lights reaching where it was read (an area's differ from a plant's), not the plant's.
-  const read = { type: best.targetType as "plant" | "system" | "vessel" | "area", id: best.targetId };
-  const lights = await snapshotLights(tx, read, read.type === "area" ? spot.room : null);
-  const was = ((best.data as { lights?: LampState[] }).lights ?? []) as LampState[];
+  // A device value has no snapshot of the lights: it is read now, so they haven't changed since.
+  const read = { type: pick.targetType as "plant" | "system" | "vessel" | "area", id: pick.targetId };
+  const lights = best ? await snapshotLights(tx, read, read.type === "area" ? spot.room : null) : [];
+  const was = best ? (((best.data as { lights?: LampState[] }).lights ?? []) as LampState[]) : [];
 
   return {
     light: {
       lux,
-      from: {
-        type: best.targetType as "plant" | "system" | "vessel" | "area",
-        id: best.targetId,
-        name: names.get(`${best.targetType}:${best.targetId}`) ?? "",
-      },
-      time: best.time.toISOString(),
+      from: { ...read, name: names.get(`${read.type}:${read.id}`) ?? "" },
+      time: pick.time.toISOString(),
       stale,
       range: r.range,
       range_from: r.range_from,
@@ -149,6 +163,8 @@ export async function lightOf(tx: Executor, q: LightQuery, now = clockNow()): Pr
       dli_range: r.dli_range,
       dli_verdict: !stale && dli !== null && r.dli_range ? verdictFor(dli, r.dli_range) : null,
       changed_since: !same(was, lights),
+      source: dev ? "device" : "hand",
+      ...(dev && { device_name: dev.deviceName }),
     },
   };
 }
