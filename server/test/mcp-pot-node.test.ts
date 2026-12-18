@@ -275,7 +275,9 @@ describe("dry level over MCP", () => {
     });
     const done = await okCall("answer_dry_level_suggestion", { plant_id: p.plantId, answer: "accept" });
     expect(done.dry_level).toMatchObject({ pct: 38, suggestion: null });
-    expect(await mine()).toContain("plant.update");
+    const logged = await mine();
+    expect(logged).toContain("plant.dry_level");
+    expect(logged).not.toContain("plant.update");
     expect(await call("answer_dry_level_suggestion", { plant_id: p.plantId, answer: "accept" })).toMatchObject({
       isError: true,
     });

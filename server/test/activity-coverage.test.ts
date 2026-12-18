@@ -371,7 +371,7 @@ const CASES: Record<string, Case> = {
     },
     url: (i) => `/api/plants/${i.id}/dry-level/accept`,
     body: () => ({}),
-    expect: ["plant.update", "plant.dry_level"],
+    expect: ["plant.dry_level"],
   },
   "POST /api/plants/:id/dry-level/dismiss": {
     setup: async () => {
