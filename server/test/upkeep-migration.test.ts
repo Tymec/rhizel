@@ -64,9 +64,10 @@ describe("0030 upkeep, photos and aliases", () => {
   });
 
   it("adds aliases to all twelve tables with an empty default", async () => {
+    // ext_device (0032) has aliases too; external-migration.test.ts checks it.
     const cols = await rows(
       sql`SELECT table_name, is_nullable, column_default, data_type FROM information_schema.columns
-          WHERE table_schema = 'public' AND column_name = 'aliases' ORDER BY table_name`,
+          WHERE table_schema = 'public' AND column_name = 'aliases' AND table_name <> 'ext_device' ORDER BY table_name`,
     );
     expect(cols.map((c) => c.table_name)).toEqual([...ALIAS_TABLES].sort());
     for (const c of cols) {

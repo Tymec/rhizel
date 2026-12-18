@@ -6,10 +6,13 @@ import { makeKey } from "./mcpClient.js";
 
 let t: TestApp;
 let base = "";
+/** Listeners the app itself keeps on the bus (device limits); streams come on top. */
+let appListeners = 0;
 beforeAll(async () => {
   eventsTiming.heartbeatMs = 150;
   eventsTiming.coalesceMs = 100;
   t = await makeTestApp();
+  appListeners = t.app.bus.size();
   await t.app.listen({ port: 0, host: "127.0.0.1" });
   const addr = t.app.server.address() as { port: number };
   base = `http://127.0.0.1:${addr.port}`;
@@ -126,9 +129,9 @@ describe("live events", () => {
 
   it("lets go of the bus when the app disconnects", async () => {
     // Streams of the earlier tests let go first.
-    for (let i = 0; i < 50 && t.app.bus.size() > 0; i++) await new Promise((r) => setTimeout(r, 20));
+    for (let i = 0; i < 50 && t.app.bus.size() > appListeners; i++) await new Promise((r) => setTimeout(r, 20));
     const before = t.app.bus.size();
-    expect(before).toBe(0);
+    expect(before).toBe(appListeners);
     const s = await open();
     await s.until(/retry/);
     expect(t.app.bus.size()).toBe(before + 1);

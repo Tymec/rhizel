@@ -114,6 +114,15 @@ describe("0032 external devices", () => {
     ).toBeUndefined();
   });
 
+  it("gives devices aliases with an empty default", async () => {
+    const [c] = await rows(
+      sql`SELECT is_nullable, column_default, data_type FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'ext_device' AND column_name = 'aliases'`,
+    );
+    expect([c?.is_nullable, c?.data_type]).toEqual(["NO", "ARRAY"]);
+    expect(c?.column_default).toContain("'{}'");
+  });
+
   it("makes the sample tables hypertables with compression and retention", async () => {
     const hts = (
       await rows(

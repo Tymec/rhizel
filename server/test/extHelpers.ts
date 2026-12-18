@@ -103,11 +103,7 @@ export async function addMapping(
 }
 
 /** Waits until `check` returns something truthy (polling), or fails after `ms`. */
-export async function until<T>(
-  check: () => Promise<T> | T,
-  ms = 5000,
-  what = "condition",
-): Promise<NonNullable<T>> {
+export async function until<T>(check: () => Promise<T> | T, ms = 5000, what = "condition"): Promise<NonNullable<T>> {
   const end = Date.now() + ms;
   for (;;) {
     const v = await check();
