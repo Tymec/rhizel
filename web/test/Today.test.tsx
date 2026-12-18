@@ -132,7 +132,7 @@ describe("Today", () => {
     const link = await screen.findByRole("link", { name: "Peace lily" });
     expect(link).toHaveAttribute("href", `/systems/${SYS_ID}`);
     const line = link.closest("p")!;
-    expect(line.textContent).toMatch(/^Peace lily isn't watched: its node is offline since \w+/);
+    expect(line.textContent).toMatch(/^Peace lily isn't watched: its node has been offline since \w+/);
     expect(line.textContent).not.toMatch(/Peace lily node/);
     expect(line.closest("button")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Done:/ })).toBeNull();

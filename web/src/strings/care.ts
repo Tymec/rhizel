@@ -13,9 +13,10 @@ export const care = {
       watchedBy: (node: string) => `watched by ${node}`,
       notWatched: (kind: string) => `${kind}: not watched`,
       /** Why a node isn't watching; the sentence goes on in the schedule line or the hint. */
-      offline: (node: string, since: string | null) => `${node} is offline${since ? ` since ${since}` : ""}`,
+      offline: (node: string, since: string | null) =>
+        since ? `${node} has been offline since ${since}` : `${node} is offline`,
       uncalibrated: (node: string) => `${node}'s moisture probe isn't calibrated yet`,
-      unverified: (node: string) => `${node}'s float hasn't passed its check yet`,
+      unverified: (node: string) => `${node}'s water float isn't confirmed yet`,
       triggerOff: (node: string) => `${node} isn't set to make tasks yet`,
       onSchedule: (days: number, why: string) => `Every ${days} d while ${why}`,
       checkGauge: "Check the water gauge yourself.",

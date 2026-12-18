@@ -116,6 +116,32 @@ describe("node values on a system", () => {
     expect(pot).toHaveTextContent("44 %");
   });
 
+  it("a late node reads 'late · was due HH:MM', never a function's source", async () => {
+    api({ [`GET /api/systems/${SYS_ID}/nodes`]: [{ ...potCard, liveness: "late" }] });
+    open();
+    const pot = await screen.findByRole("link", { name: /Monstera pot/ });
+    expect(pot).toHaveTextContent(/Pot node · late · was due 17:20/);
+    expect(pot).not.toHaveTextContent("=>");
+  });
+
+  it("a pot's water float says where the water is, in plain words and without an alert tone", async () => {
+    const float = (value: boolean) => ({
+      entity_id: "level_pot",
+      class: "water_level",
+      unit: null,
+      value,
+      quality: "ok",
+      time: ago(1),
+      stale: false,
+    });
+    api({ [`GET /api/systems/${SYS_ID}/nodes`]: [{ ...potCard, values: [float(false)] }] });
+    open();
+    const below = await screen.findByText(N.card.potFloat(false));
+    expect(N.card.potFloat(false)).toBe("Water level float: water below it");
+    expect(below).not.toHaveAttribute("data-warn");
+    expect(below.textContent).not.toMatch(/\b(on|off|low|critical)\b/i);
+  });
+
   it("a leak probe reads dry or wet, and only a wet one is flagged", async () => {
     const leak = (entity_id: string, value: boolean) => ({
       entity_id,

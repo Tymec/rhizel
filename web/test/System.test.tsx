@@ -290,7 +290,7 @@ describe("System page care", () => {
         }),
       });
       open();
-      expect(await screen.findByText(/Every 7 d while Fig pot node is offline since /)).toBeInTheDocument();
+      expect(await screen.findByText(/Every 7 d while Fig pot node has been offline since /)).toBeInTheDocument();
     });
 
     it("a pot with nothing to fall back on says not watched and to check the gauge", async () => {
@@ -304,7 +304,7 @@ describe("System page care", () => {
       });
       open();
       const tile = await screen.findByRole("button", { name: /^Top up: not watched/ });
-      expect(tile).toHaveTextContent(/Peace lily node is offline since .*Check the water gauge yourself\./);
+      expect(tile).toHaveTextContent(/Peace lily node has been offline since .*Check the water gauge yourself\./);
     });
   });
 

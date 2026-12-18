@@ -139,10 +139,14 @@ export const nodes = {
       battery: "Battery",
     } as Record<string, string>,
     levelWords: (above: boolean) => (above ? "Water above" : "Water below"),
+    /** A pot's float, as a value next to its name: where the water is. Not a level alert. */
+    potFloatWords: (reached: boolean) => (reached ? "Water reached it" : "Water below it"),
     leakWords: (wet: boolean) => (wet ? "Wet" : "Dry"),
     card: {
       levelLow: (above: boolean) => (above ? "Water above low mark" : "Water below low mark"),
       levelCritical: (above: boolean) => (above ? "Above critical mark" : "Below critical mark"),
+      /** A pot's float is not a level alert: it only says whether the water reaches it. */
+      potFloat: (reached: boolean) => `Water level float: ${reached ? "water reached it" : "water below it"}`,
       onOff: (name: string, on: boolean) => `${name}: ${on ? "on" : "off"}`,
       leak: (name: string, wet: boolean) => `${name}: ${wet ? "wet" : "dry"}`,
       battery: (pct: number) => `battery ${pct} %`,
