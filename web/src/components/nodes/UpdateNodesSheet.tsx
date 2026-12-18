@@ -83,7 +83,7 @@ export function UpdateNodesSheet({ saved, onClose }: { saved: TemplateSaved; onC
       <p className="muted">{T.update.body}</p>
       <div className="kit-card">
         {rows.map((n) => (
-          <label key={n.node_id} className="kit-row">
+          <label key={n.node_id} className="kit-row select-row">
             <input
               type="checkbox"
               checked={picked.has(n.node_id)}

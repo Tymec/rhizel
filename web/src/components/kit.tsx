@@ -79,6 +79,7 @@ export function Row({ to, onClick, lead, title, sub, badges, side, chevron, dim,
       </span>
       {side && <span className="kit-row-side">{side}</span>}
       {chevron && <Icon name="forward" size={16} className="kit-row-chevron" />}
+      {radio && current && <Icon name="check" size={18} className="kit-row-check" />}
     </>
   );
   if (to)
