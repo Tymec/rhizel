@@ -70,10 +70,13 @@ export function sinceText(iso: string, now = new Date()): string {
   return /^\d+ d ago$/.test(rel) ? new Date(iso).toLocaleDateString("en-GB", { weekday: "short" }) : shortDay(iso);
 }
 
-/** Why a pot's node isn't watching, as the start of a sentence: "Peace lily node is offline since Tue". */
-export function notWatchingWhy(w: Pick<WatchView, "node_name" | "reason" | "since">): string {
+/**
+ * Why a pot's node isn't watching: "Peace lily node is offline since Tue". `subject` replaces the node's name when
+ * the sentence already names it ("its node"); without one the node's name, else "the pot node".
+ */
+export function notWatchingWhy(w: Pick<WatchView, "node_name" | "reason" | "since">, subject?: string): string {
   const W = strings.care.watch;
-  const node = w.node_name ?? W.nodeFallback;
+  const node = subject ?? w.node_name ?? W.nodeFallback;
   if (w.reason === "uncalibrated") return W.uncalibrated(node);
   if (w.reason === "unverified") return W.unverified(node);
   if (w.reason === "trigger_off") return W.triggerOff(node);
@@ -93,7 +96,7 @@ function pausedText(p: NonNullable<CareStatus["paused"]>): string {
 export function careSub(k: CareStatus, today: string): string {
   const w = k.watch;
   // A pot node with nothing to fall back on: say so and ask the grower to look themselves.
-  if (w?.state === "not_watched") return `${notWatchingWhy(w)}. ${strings.care.watch.checkYourself}`;
+  if (w?.state === "not_watched") return upperFirst(notWatchingLine(w));
   if (k.paused) return pausedText(k.paused);
   const base = careSubBase(k, today);
   const line = k.hint ? `${k.hint} · ${base}` : base;
@@ -101,7 +104,17 @@ export function careSub(k: CareStatus, today: string): string {
   if (w.state === "watched")
     return `${line} · ${strings.care.watch.watchedBy(w.node_name ?? strings.care.watch.nodeFallback)}`;
   // On the schedule instead: the interval says what runs while the node can't.
-  return k.every_days ? `${line} · ${strings.care.watch.onSchedule(k.every_days, notWatchingWhy(w))}` : line;
+  return k.every_days
+    ? `${line} · ${strings.care.watch.onSchedule(k.every_days, notWatchingWhy(w))}`
+    : `${line} · ${notWatchingLine(w)}`;
+}
+
+const upperFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Why the node isn't watching and what the grower does instead: "Peace lily node is offline since Tue. Check ...". */
+function notWatchingLine(w: WatchView): string {
+  const W = strings.care.watch;
+  return `${notWatchingWhy(w)}. ${w.kind === "water" ? W.checkSoil : W.checkGauge}`;
 }
 
 /** The tile's name: "Top up: not watched" when no node and no schedule watches it. */

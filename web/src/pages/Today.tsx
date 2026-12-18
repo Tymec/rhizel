@@ -1,6 +1,6 @@
 import { daysBetween, dueText, type TaskView, todayIn } from "@rhizel/shared";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useNotWatched, useSettings, useTaskAction, useTasks, useUndoCare } from "../api/careQueries";
 import { useUnseenAlerts } from "../api/sensorQueries";
 import { useWelcome } from "../api/startQueries";
@@ -177,7 +177,7 @@ export function Today() {
             ))}
           </div>
         ))}
-      <NotWatchedLines />
+      {tasks.data && <NotWatchedLines />}
       <AddPlantSheet open={adding} onClose={() => setAdding(false)} />
       {logging?.scope.type === "equipment" && (
         <UpkeepLogSheet
@@ -402,7 +402,12 @@ function NotWatchedLines() {
     <div className="stack-tight">
       {pots.map((p) => (
         <p key={p.system_id} className="muted small">
-          {strings.today.notWatched(p.name, notWatchingWhy(p))}
+          <Link to={`/systems/${p.system_id}`}>
+            {p.room && pots.filter((q) => q.name === p.name).length > 1
+              ? strings.today.notWatchedIn(p.name, p.room)
+              : p.name}
+          </Link>{" "}
+          {strings.today.notWatched(notWatchingWhy(p, strings.today.notWatchedSubject))}
         </p>
       ))}
     </div>
