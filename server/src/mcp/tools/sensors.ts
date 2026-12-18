@@ -2,6 +2,8 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
   ENV_METRICS,
   ENV_TARGETS,
+  EXT_METRICS,
+  type ExtMetric,
   NodeIdSchema,
   SERIES_RANGES,
   type SeriesPoint,
@@ -12,8 +14,8 @@ import {
 import { z } from "zod";
 import { assertScope } from "../../care/logs.js";
 import { clockNow } from "../../clock.js";
-import { envSeries } from "../../env/readings.js";
 import { HttpError } from "../../errors.js";
+import { envSeriesFor } from "../../external/read.js";
 import { entitySeries, systemSeries } from "../../nodes/series.js";
 import { ackAlert, listAlerts } from "../../rules/alerts.js";
 import { listTargets, putTargets } from "../../rules/targets.js";
@@ -42,38 +44,52 @@ function thin(points: SeriesPoint[], max = MAX): SeriesPoint[] {
   return [...buckets.values()].map((b): SeriesPoint => [b.t, b.n ? Math.round((b.sum / b.n) * 1000) / 1000 : null]);
 }
 
-const RANGE_MS = { "24h": 86_400_000, "7d": 7 * 86_400_000, "30d": 30 * 86_400_000, "1y": 365 * 86_400_000 } as const;
+type EnvOut = { time: string; value: number; source: "hand" | "device"; id?: string; min?: number; max?: number };
 
-/** Hand readings of light or probe temperature: up to 200 points, buckets with min / avg / max beyond that. */
-function handSeries(rows: { time: string; value: number }[]) {
-  const stats = rows.length
-    ? {
-        n: rows.length,
-        min: Math.min(...rows.map((r) => r.value)),
-        max: Math.max(...rows.map((r) => r.value)),
-        avg: Math.round((rows.reduce((a, r) => a + r.value, 0) / rows.length) * 1000) / 1000,
-      }
-    : null;
-  if (rows.length <= MAX) return { points: rows.map((r) => ({ ...r, source: "hand" as const })), stats };
-  const t0 = Date.parse(rows[0]!.time);
-  const span = Date.parse(rows.at(-1)!.time) - t0 || 1;
-  const buckets = new Map<number, { time: string; values: number[] }>();
-  for (const r of rows) {
-    const i = Math.min(MAX - 1, Math.floor(((Date.parse(r.time) - t0) / span) * MAX));
-    const b = buckets.get(i) ?? { time: r.time, values: [] };
-    b.values.push(r.value);
+/** Down to `max` points in equal time buckets: each the average, with the min and max it covers. */
+function bucketed(points: EnvOut[], max: number): EnvOut[] {
+  if (points.length <= max) return points;
+  const t0 = Date.parse(points[0]!.time);
+  const span = Date.parse(points.at(-1)!.time) - t0 || 1;
+  const buckets = new Map<number, { time: string; values: number[]; lo: number; hi: number }>();
+  for (const p of points) {
+    const i = Math.min(max - 1, Math.floor(((Date.parse(p.time) - t0) / span) * max));
+    const b = buckets.get(i) ?? { time: p.time, values: [], lo: Infinity, hi: -Infinity };
+    b.values.push(p.value);
+    b.lo = Math.min(b.lo, p.min ?? p.value);
+    b.hi = Math.max(b.hi, p.max ?? p.value);
     buckets.set(i, b);
   }
-  return {
-    points: [...buckets.values()].map((b) => ({
-      time: b.time,
-      value: Math.round((b.values.reduce((a, v) => a + v, 0) / b.values.length) * 1000) / 1000,
-      min: Math.min(...b.values),
-      max: Math.max(...b.values),
-      source: "hand" as const,
-    })),
-    stats,
-  };
+  const source = points[0]!.source;
+  return [...buckets.values()].map((b) => ({
+    time: b.time,
+    value: Math.round((b.values.reduce((a, v) => a + v, 0) / b.values.length) * 1000) / 1000,
+    min: b.lo,
+    max: b.hi,
+    source,
+  }));
+}
+
+/**
+ * Light, probe and device values (MQ): up to 200 points, each marked hand or device. Hand readings keep their ids
+ * while they fit; past 200 each source is thinned on its own (hand readings get at least half), so a busy device
+ * never hides the grower's own readings.
+ */
+function envOut(points: EnvOut[]) {
+  const stats = points.length
+    ? {
+        n: points.length,
+        min: Math.min(...points.map((r) => r.min ?? r.value)),
+        max: Math.max(...points.map((r) => r.max ?? r.value)),
+        avg: Math.round((points.reduce((a, r) => a + r.value, 0) / points.length) * 1000) / 1000,
+      }
+    : null;
+  if (points.length <= MAX) return { points, stats };
+  const hand = points.filter((p) => p.source === "hand");
+  const device = points.filter((p) => p.source === "device");
+  const handKept = bucketed(hand, MAX - Math.min(device.length, MAX / 2));
+  const deviceKept = bucketed(device, MAX - handKept.length);
+  return { points: [...handKept, ...deviceKept].sort((a, b) => a.time.localeCompare(b.time)), stats };
 }
 
 const forAssistant = (v: SeriesView) => ({
@@ -108,10 +124,10 @@ export function registerSensorTools(server: McpServer, { db, bus }: McpDeps): vo
     {
       title: "Get series",
       description:
-        "Node values over time, at most 200 points with min / average / max: a system's metric (system_id + metric: ph, ec, water_c, air_c, humidity_pct; with its targets, hand readings and care) or any node sensor (node_id + entity_id). Or hand readings of light and heater probe temperature: target_type (area, system, vessel, plant, equipment) + target_id + metric lux (lux on a space or plant) or probe_c (on equipment), each point marked source hand. Ranges 24h, 7d, 30d, 1y.",
+        "Node values over time, at most 200 points with min / average / max: a system's metric (system_id + metric: ph, ec, water_c, air_c, humidity_pct; with its targets, hand readings and care) or any node sensor (node_id + entity_id). Or a place's or equipment's light, probe and external device values: target_type (area, system, vessel, plant, equipment) + target_id + metric: lux, air_c or rh on an area, system, vessel or plant; probe_c, watts or on (1 on, 0 off) on equipment. Each point is marked source hand (logged by hand, with its id) or device (an external device; thinned points carry min and max). Ranges 24h, 7d, 30d, 1y.",
       inputSchema: {
         system_id: z.uuid().optional(),
-        metric: z.enum([...TARGET_METRICS, ...ENV_METRICS]).optional(),
+        metric: z.enum([...new Set([...TARGET_METRICS, ...ENV_METRICS, ...EXT_METRICS])]).optional(),
         target_type: z.enum(ENV_TARGETS).optional(),
         target_id: z.uuid().optional(),
         node_id: NodeIdSchema.optional(),
@@ -122,26 +138,25 @@ export function registerSensorTools(server: McpServer, { db, bus }: McpDeps): vo
     },
     ({ system_id, metric, node_id, entity_id, range, target_type, target_id }) =>
       run(async () => {
-        const isEnv = metric === "lux" || metric === "probe_c";
-        if (isEnv || target_type !== undefined || target_id !== undefined) {
-          if (!isEnv || !target_type || !target_id || system_id || node_id || entity_id)
+        const isEnv =
+          target_type !== undefined ||
+          target_id !== undefined ||
+          (metric !== undefined && !(TARGET_METRICS as readonly string[]).includes(metric));
+        if (isEnv) {
+          if (!metric || !target_type || !target_id || system_id || node_id || entity_id)
             throw new HttpError(
               400,
               "invalid_input",
-              "For light or probe readings give target_type, target_id and metric (lux or probe_c), and nothing else.",
+              "For light, probe or device values give target_type, target_id and metric, and nothing else.",
             );
-          if ((metric === "lux") === (target_type === "equipment"))
-            throw new HttpError(
-              400,
-              "invalid_input",
-              "lux is read on an area, system, vessel or plant; probe_c on equipment.",
-            );
-          const now = clockNow();
-          const rows = await envSeries(db, { type: target_type, id: target_id }, metric, {
-            from: new Date(now.getTime() - RANGE_MS[range]),
-            to: now,
-          });
-          return { ...handSeries(rows), unit: metric === "lux" ? "lx" : "°C" };
+          if (!(EXT_METRICS as readonly string[]).includes(metric))
+            throw new HttpError(400, "invalid_input", `${metric} is a node metric: give system_id instead.`);
+          const series = await envSeriesFor(
+            db,
+            { target_type, target_id, metric: metric as ExtMetric, range },
+            clockNow(),
+          );
+          return { ...envOut(series.points), unit: series.unit };
         }
         const bySystem = system_id !== undefined || metric !== undefined;
         const bySensor = node_id !== undefined || entity_id !== undefined;

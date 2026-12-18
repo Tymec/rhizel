@@ -9,7 +9,7 @@ import { listTasks } from "../../care/tasks.js";
 import { clockNow } from "../../clock.js";
 import { area, location, placement, plant, rack, site, species, system, vessel } from "../../db/schema.js";
 import { lightOf } from "../../env/light.js";
-import { latestEnvMany } from "../../env/readings.js";
+import { latestEnvManyAny } from "../../external/read.js";
 import { affectsOf, heatedBy } from "../../gear/reach.js";
 import { systemNodeCards, systemReadings } from "../../nodes/values.js";
 import { notWatched } from "../../nodes/watch.js";
@@ -94,7 +94,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Find",
       description:
-        "Turn a name into ids: plants, systems, rooms, racks, areas, vessels (with a short line of what's in them), species, seed packets, products and equipment (by name), and nodes (by name or id). Purchases only when kinds includes purchase (by shop, or the name of a line not linked to anything). Tolerates typos. Several matches with the same name are all returned; ask the grower which one they mean. Things no longer in use (an ended plant, a retired system or equipment, a finished product: status archived) come with a status and rank just below live ones.",
+        "Turn a name into ids: plants, systems, rooms, racks, areas, vessels (with a short line of what's in them), species, seed packets, products and equipment (by name), nodes (by name or id), and external devices (kind device: by name; where is its topic). Purchases only when kinds includes purchase (by shop, or the name of a line not linked to anything). Tolerates typos. Several matches with the same name are all returned; ask the grower which one they mean. Things no longer in use (an ended plant, a retired system or equipment, a finished product: status archived) come with a status and rank just below live ones.",
       inputSchema: {
         query: z.string().min(1).max(100),
         kinds: z.array(z.enum(FIND_KINDS)).optional().describe("Only these kinds"),
@@ -142,7 +142,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Get system",
       description:
-        "A system: type, status (commissioning until its leak test passes), its area, leak test, sites and the plants in them, latest readings (hand-logged or from a node: source), its nodes with their other values, targets (limits and where they come from), open sensor alerts, its due tasks, and affected_by: the equipment reaching it now, and lux: its latest hand light reading (value, time) or null.",
+        "A system: type, status (commissioning until its leak test passes), its area, leak test, sites and the plants in them, latest readings (hand-logged or from a node: source), its nodes with their other values, targets (limits and where they come from), open sensor alerts, its due tasks, and affected_by: the equipment reaching it now, and lux: its latest light value (value, time, source hand or device; a device value has stale and device_name) or null.",
       inputSchema: { id: z.uuid() },
       annotations: READ,
     },
@@ -163,7 +163,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
         ]);
         return {
           system: { ...view, sites: view.sites.filter((s) => s.status === "active") },
-          lux: (await latestEnvMany(db, "system", [id], "lux")).get(id) ?? null,
+          lux: (await latestEnvManyAny(db, "system", [id], "lux")).get(id) ?? null,
           plants: occupants,
           affected_by: affected,
           latest_readings: readings,
@@ -183,7 +183,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Get vessel",
       description:
-        "A propagation vessel (a tray, jar, pot): its room and area, kind, medium and status; its active seed batches (species, cultivar, sown, sown count, latest sprouted and alive, remaining, first sprout) and up to five recently done ones; the plants in it with their stage; heated (the heater warming it, with its set point and newest probe reading, or null); affected_by (equipment reaching it now); lux (its latest hand light reading: value, time, or null); its care status and recent care.",
+        "A propagation vessel (a tray, jar, pot): its room and area, kind, medium and status; its active seed batches (species, cultivar, sown, sown count, latest sprouted and alive, remaining, first sprout) and up to five recently done ones; the plants in it with their stage; heated (the heater warming it, with its set point and newest probe reading, or null); affected_by (equipment reaching it now); lux (its latest light value: value, time, source hand or device, with stale and device_name for a device; or null); its care status and recent care.",
       inputSchema: { id: z.uuid() },
       annotations: READ,
     },
@@ -235,7 +235,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
           },
           plants: plants.map((p) => ({ id: p.id, name: p.name, species: p.species.common, stage: p.stage.stage })),
           affected_by: affected,
-          lux: (await latestEnvMany(db, "vessel", [id], "lux")).get(id) ?? null,
+          lux: (await latestEnvManyAny(db, "vessel", [id], "lux")).get(id) ?? null,
           care,
           recent_care: recent.slice(0, 10),
         };
@@ -247,7 +247,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "List places",
       description:
-        "Every room with its racks, areas (a shelf, a windowsill: the systems and vessels standing there, and its latest hand light reading as lux), systems (not retired) and propagation vessels (with their active seed batches), and how many plants each holds; a system or vessel with a heater has heated (its name, set point, probe). A racked system stays under its rack and carries its area_id; things in no area are listed on the room.",
+        "Every room with its racks, areas (a shelf, a windowsill: the systems and vessels standing there, and its latest light value as lux: value, time, source hand or device, with stale for a device), systems (not retired) and propagation vessels (with their active seed batches), and how many plants each holds; a system or vessel with a heater has heated (its name, set point, probe). A racked system stays under its rack and carries its area_id; things in no area are listed on the room.",
       inputSchema: {},
       annotations: READ,
     },
@@ -263,7 +263,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
           listBatches(db, { status: "active" }),
         ]);
         const speciesNames = await speciesCommon(db);
-        const areaLux = await latestEnvMany(
+        const areaLux = await latestEnvManyAny(
           db,
           "area",
           areas.map((a) => a.id),
