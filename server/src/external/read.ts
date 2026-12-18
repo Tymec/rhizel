@@ -1,8 +1,16 @@
-import type { EnvMetric, EnvReadingView, EnvTarget, ExtMetric } from "@rhizel/shared";
+import {
+  type EnvMetric,
+  type EnvReadingView,
+  type EnvTarget,
+  EXT_MESSAGES,
+  EXT_METRIC_INFO,
+  type ExtMetric,
+} from "@rhizel/shared";
 import { type SQL, sql } from "drizzle-orm";
 import { clockNow } from "../clock.js";
 import type { Executor } from "../db/client.js";
 import { envSeries, latestEnv, latestEnvMany, latestLuxFor } from "../env/readings.js";
+import { HttpError, NotFoundError } from "../errors.js";
 
 type Ref = { type: EnvTarget; id: string };
 
@@ -235,4 +243,25 @@ export async function removeDeviceValues(tx: Executor, type: EnvTarget, ids: str
     UPDATE ext_mapping SET target_type = NULL, target_id = NULL WHERE target_type = ${type} AND target_id IN (${list})`);
   for (const table of ["ext_sample", "ext_sample_5m", "ext_sample_1h"])
     await tx.execute(sql`DELETE FROM ${sql.raw(table)} WHERE target_type = ${type} AND target_id IN (${list})`);
+}
+
+const SERIES_MS = { "24h": DAY, "7d": 7 * DAY, "30d": 30 * DAY, "1y": 365 * DAY } as const;
+
+/** A place's or equipment's metric over a preset range (the API's env-series and the assistant's get_series). */
+export async function envSeriesFor(
+  db: Executor,
+  q: { target_type: EnvTarget; target_id: string; metric: ExtMetric; range: keyof typeof SERIES_MS },
+  now: Date,
+): Promise<{ metric: ExtMetric; unit: string; points: EnvPoint[] }> {
+  if (!(EXT_METRIC_INFO[q.metric].targets as readonly string[]).includes(q.target_type))
+    throw new HttpError(400, "invalid_input", EXT_MESSAGES.pairing(q.metric));
+  const rows = (await db.execute(
+    sql`SELECT 1 FROM ${sql.identifier(q.target_type)} WHERE id = ${q.target_id}::uuid`,
+  )) as unknown as unknown[];
+  if (!rows.length) throw new NotFoundError("No such place or equipment");
+  const points = await envSeriesAny(db, { type: q.target_type, id: q.target_id }, q.metric, {
+    from: new Date(now.getTime() - SERIES_MS[q.range]),
+    to: now,
+  });
+  return { metric: q.metric, unit: EXT_METRIC_INFO[q.metric].unit, points };
 }

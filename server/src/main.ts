@@ -24,11 +24,15 @@ let stopLights = () => {};
 let stopping = false;
 let retry: NodeJS.Timeout | undefined;
 let retryExternal: NodeJS.Timeout | undefined;
+/** Device broker logins against the broker, hourly (a broker file edited or restored by hand). */
+const loginCheck = setInterval(() => void app.external.reconcileLogins(), 3_600_000);
+loginCheck.unref();
 let nodes: NodesUp | undefined;
 const shutdown = async () => {
   stopping = true;
   clearTimeout(retry);
   clearTimeout(retryExternal);
+  clearInterval(loginCheck);
   // Lets a digest in flight finish and be recorded, so it isn't sent again after the restart.
   stopLights();
   await stopScheduler();
@@ -72,6 +76,7 @@ async function connectNodes(): Promise<void> {
   }
   app.nodes = nodes.runtime;
   app.log.info("MQTT broker connected");
+  await app.external.reconcileLogins();
   await connectExternal();
   try {
     if ((await getSettings(db, config)).developer_mode) await app.sims.startAll();

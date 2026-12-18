@@ -25,7 +25,9 @@ import { eventsRoutes } from "./events/routes.js";
 import { exportRoutes } from "./export/routes.js";
 import type { ExternalIngest } from "./external/ingest.js";
 import { ExtLimits } from "./external/limits.js";
+import { reconcileLogins } from "./external/logins.js";
 import { registerExternal } from "./external/register.js";
+import { externalRoutes } from "./external/routes.js";
 import { feedbackRoutes } from "./feedback/routes.js";
 import { gearRoutes } from "./gear/routes.js";
 import { keyRoutes } from "./keys/routes.js";
@@ -82,7 +84,12 @@ declare module "fastify" {
      * External MQTT devices (MQ): their limit check, and their own broker connection once main.ts has started it
      * (null without MQTT_URL or while the broker is away). Never a safety input (06 WS-DET-10).
      */
-    external: { limits: ExtLimits; ingest: ExternalIngest | null };
+    external: {
+      limits: ExtLimits;
+      ingest: ExternalIngest | null;
+      /** Device broker logins vs the broker (after connecting, hourly, after a restore); never throws. */
+      reconcileLogins(): Promise<void>;
+    };
   }
 }
 
@@ -168,6 +175,16 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
       notify: (a, change) => notifyAlert(deps.db, config, a, change, clockNow()),
     }),
     ingest: null,
+    async reconcileLogins() {
+      if (!app.nodes?.client.connected) return;
+      try {
+        const r = await reconcileLogins(deps.db, app.nodes.broker);
+        if (r.missing.length || r.deleted.length || r.synced.length)
+          app.log.info(r, "external device logins reconciled");
+      } catch (err) {
+        app.log.warn({ err: String(err) }, "reconciling external device logins failed");
+      }
+    },
   });
   app.external.limits.listen();
   app.addHook("onClose", async () => {
@@ -218,6 +235,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   app.get("/api/health", async () => ({
     ok: true,
     mqtt: !app.nodes ? "off" : app.nodes.client.connected ? "connected" : "down",
+    external: !config.mqtt ? "off" : app.external.ingest?.client.connected ? "connected" : "down",
   }));
   app.get("/api/version", async () => config.build);
   await app.register(authRoutes);
@@ -244,6 +262,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   await app.register(wishRoutes);
   await app.register(gearRoutes);
   await app.register(envRoutes);
+  await app.register(externalRoutes);
   await app.register(costsRoutes);
   await app.register(photoUploadRoutes);
   await app.register(rulesRoutes);
