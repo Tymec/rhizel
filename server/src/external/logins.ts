@@ -96,14 +96,13 @@ export async function loginViews(db: Executor): Promise<ExtLoginView[]> {
 
 /** `ext-<name as a slug>`, `-2`, `-3` … when the database or the broker already has it. */
 function slug(name: string): string {
-  const s = name
+  const parts = name
     .normalize("NFKD")
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 34)
-    .replace(/-+$/, "");
-  return s || "device";
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  const s = parts.join("-").slice(0, 34);
+  return s.endsWith("-") ? s.slice(0, -1) : s || "device";
 }
 
 async function freeUsername(tx: Executor, broker: BrokerAdmin, name: string): Promise<string> {
