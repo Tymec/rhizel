@@ -91,6 +91,15 @@ export const EXPORT_TABLES = {
   equipment_periods: { table: s.equipmentPeriod },
   /** Hand readings of light and heater probe temperature; their targets (areas, systems, vessels, plants, equipment) come first. */
   env_readings: { table: s.envReading },
+  /**
+   * External devices (MQ), after the places and equipment their readings sit on. Broker logins: names, usernames and
+   * prefixes only (a password is never stored). Device values: raw ones (kept 30 days) and hourly averages, JSON only.
+   */
+  ext_logins: { table: s.extLogin },
+  ext_devices: { table: s.extDevice },
+  ext_mappings: { table: s.extMapping },
+  ext_samples: { table: s.extSample },
+  ext_samples_hourly: { table: s.extSample1h },
   /** Costs. Before the product tables: a container points at the purchase line it was bought on (purchase, then lines, then shares). */
   purchases: { table: s.purchase },
   purchase_lines: { table: s.purchaseLine },

@@ -4,7 +4,14 @@ import { mkdir, readdir, rename, rm } from "node:fs/promises";
 import { basename, dirname, join, posix } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { createGunzip } from "node:zlib";
-import { type BackupManifest, BackupManifestSchema, type RestoreReport, type SetUpAgain } from "@rhizel/shared";
+import {
+  type BackupManifest,
+  BackupManifestSchema,
+  type RestoreReport,
+  type SetUpAgain,
+  validateExtPrefix,
+  validateExtTopic,
+} from "@rhizel/shared";
 import { eq, getTableName, isNull, ne, sql } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import * as tar from "tar-stream";
@@ -39,6 +46,9 @@ const NOT_GROWER_DATA = new Set([
   "calibrations",
   // Alerts appear on their own too (the broker unreachable on a new install, a simulated node).
   "alerts",
+  // Device values outlive a deleted device on the place they were stored under; its device was the grower's data.
+  "ext_samples",
+  "ext_samples_hourly",
 ]);
 
 /**
@@ -119,6 +129,20 @@ function isOwnFeedbackFile(v: unknown, id: unknown, ext: ".png" | ".thumb.webp")
   return !!m && m[1] === id && m[2] === ext;
 }
 
+/**
+ * External devices' topics and logins' prefixes pass the same checks as the app's (a hand-edited backup can't
+ * subscribe to Rhizel's own topics or grant them); the database checks only part of them.
+ */
+function externalValid(tables: BackupData): boolean {
+  const devices = tables.ext_devices ?? [];
+  if (!devices.every((d) => typeof d.topic === "string" && validateExtTopic(d.topic) === null)) return false;
+  return (tables.ext_logins ?? []).every(
+    (l) =>
+      Array.isArray(l.prefixes) &&
+      l.prefixes.every((p: unknown) => typeof p === "string" && validateExtPrefix(p) === null),
+  );
+}
+
 /** Every product has a container, and every use sits on a container of its own product. */
 function gearConsistent(tables: BackupData): boolean {
   const containerOf = new Map((tables.product_containers ?? []).map((c) => [c.id, c.product_id]));
@@ -181,6 +205,8 @@ export async function readBackup(
         if (!feedbackRows.every(ownFiles)) throw notBackup();
         // Gear: every product has a container (the shelf reads its open one), and a use's container is its product's.
         if (!gearConsistent(body.tables as BackupData)) throw notBackup();
+        if (!externalValid(body.tables as BackupData))
+          throw new HttpError(400, "invalid_input", RESTORE_MESSAGES.badRow("ext_devices"));
         data = body.tables as BackupData;
         return;
       }
@@ -444,6 +470,11 @@ export async function restoreBackup(db: Db, config: Config, lock: BackupLock, fi
         // Feedback already here wins over the backup's copy of the same id, its row and its files together.
         const localFeedback = new Set((await tx.select({ id: s.feedback.id }).from(s.feedback)).map((r) => r.id));
         let counts: Record<string, number>;
+        // Lock order: device values, then readings, then devices, as the external writer takes them (a value, then
+        // its reading's last value, then the device's status in its own transaction), so a write in flight finishes
+        // first and none waits on the restore in the other order. Values left by a deleted device (not grower
+        // data, so still here) give way to the backup's, which may share their keys.
+        await tx.execute(sql`TRUNCATE ext_sample, ext_sample_5m, ext_sample_1h, ext_mapping, ext_device, ext_login`);
         // Rows a node made on its own here (it connected before the restore) give way to the backup's.
         await tx.execute(
           sql`TRUNCATE binding, entity, node_config, node_event, sample, sample_5m, sample_1h, node, alert CASCADE`,
