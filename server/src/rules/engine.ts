@@ -172,6 +172,14 @@ export class RulesEngine {
     while (this.chains.size) await Promise.allSettled([...this.chains.values()]);
   }
 
+  /**
+   * Resolves once what is queued right now has been handled; checks queued after this call aren't waited for, so it
+   * ends under steady traffic (a battery wake's reply waits on this).
+   */
+  async settled(): Promise<void> {
+    await this.chains.get("all")?.catch(() => {});
+  }
+
   /** One check at a time, in arrival order: ingest and the sweep never race on a condition. */
   private queue(key: string, fn: () => Promise<void>): Promise<void> {
     const prev = this.chains.get("all") ?? Promise.resolve();

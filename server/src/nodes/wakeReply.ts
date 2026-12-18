@@ -14,11 +14,13 @@ import type { NodesRuntime } from "./runtime.js";
 
 /** After a wake's last state or event (MG design, contract change 3); the node waits 2 s at most. */
 const REPLY_DELAY_MS = 300;
+/** The whole reply, from the wake's last message: well inside the node's 2 s, even with the engine busy. */
+const REPLY_CAP_MS = 1200;
 
 /**
  * Answers every wake of a battery node with `set_attention`: a sleeping node can't know its pot is dry, so the server
  * tells it at each wake, about 300 ms after its last state or event. The reply first writes that node's samples and
- * waits for the engine, so a dry reading in the same wake already counts. Fire and forget: a reply the node no
+ * waits for the engine's checks queued so far (at most until 1.2 s after the last message), so a dry reading in the same wake already counts. Fire and forget: a reply the node no
  * longer waits for is harmless (it only sets a status colour, never gates water). Errors are logged, never thrown
  * into ingest.
  */
@@ -36,6 +38,7 @@ export class WakeReply {
       runtime: () => NodesRuntime | null;
       log: IngestLog;
       delayMs?: number;
+      capMs?: number;
       now?: () => Date;
     },
   ) {}
@@ -69,8 +72,18 @@ export class WakeReply {
   private async fire(nodeId: string): Promise<void> {
     try {
       const { db, config, writer } = this.deps;
-      await writer.flush();
-      await this.deps.settle();
+      // Waits for this wake's samples and the checks already queued, never past the cap: a late answer misses the
+      // node, so the colour goes with what is known by then (the next wake corrects it).
+      const left = (this.deps.capMs ?? REPLY_CAP_MS) - (this.deps.delayMs ?? REPLY_DELAY_MS);
+      let cap: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([
+        (async () => {
+          await writer.flush();
+          await this.deps.settle();
+        })(),
+        new Promise<void>((resolve) => (cap = setTimeout(resolve, Math.max(0, left)))),
+      ]);
+      clearTimeout(cap);
       if (this.stopped) return;
       const rt = this.deps.runtime();
       if (!rt?.client.connected) return;

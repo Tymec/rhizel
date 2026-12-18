@@ -62,7 +62,7 @@ const wakeReply = (delayMs?: number) =>
     db: t.db,
     config: t.app.config,
     writer,
-    settle: () => engine.idle(),
+    settle: () => engine.settled(),
     runtime: () => rt,
     log,
     delayMs,
@@ -104,6 +104,26 @@ describe("wake reply", () => {
     expect(CmdSchema.safeParse(r[0]!.body).success).toBe(true);
     const [n] = await t.db.select().from(node).where(eq(node.id, p.nodeId));
     expect(n!.lastAttention).toBe("ok");
+  });
+
+  it("a busy engine never holds the reply past 1.2 s after the wake's last message", async () => {
+    const p = await potNode(t, { potType: "soil_pot" });
+    const w = new WakeReply({
+      db: t.db,
+      config: t.app.config,
+      writer,
+      settle: () => new Promise<void>(() => {}),
+      runtime: () => rt,
+      log,
+    });
+    const start = Date.now();
+    await msg(ctxWith(w), `rhizel/${p.nodeId}/e/soil_moisture/state`, { val: 60, ts: s() });
+    await sleep(1500);
+    await w.idle();
+    const r = repliesTo(p.nodeId);
+    expect(r).toHaveLength(1);
+    expect(r[0]!.at - start).toBeLessThan(1500);
+    w.stop();
   });
 
   it("a wake with three states and an event gets exactly one reply", async () => {

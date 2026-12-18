@@ -106,7 +106,7 @@ describe("the wait for the answer", () => {
     await ingest.stop();
     const live = await startIngest(t.db, t.app.nodes!, { warn() {}, debug() {} }, undefined, {
       config: t.app.config,
-      settle: () => t.app.rules.idle(),
+      settle: () => t.app.rules.settled(),
     });
     try {
       const started = Date.now();
