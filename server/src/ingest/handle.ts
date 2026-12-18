@@ -17,6 +17,7 @@ import { eq } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { node, nodeConfig, nodeEvent } from "../db/schema.js";
 import type { EventBus } from "../events/bus.js";
+import { handleButtonPress } from "../nodes/button.js";
 import { applyMeta } from "../nodes/meta.js";
 import type { RpcRunner } from "../nodes/rpc.js";
 import { logSafetyMaintenanceCare } from "../safety/careLog.js";
@@ -231,6 +232,16 @@ async function onEvent(
     return;
   }
   const evTime = nodeTime(e.ts, now);
+  if (e.type === "button_press") {
+    // Its own event row (deduped by node + time), then what the press means (MG design, Button). Handled before
+    // the wake's states: the node publishes it first and this node's queue keeps the order.
+    await handleButtonPress(ctx.db, {
+      nodeId,
+      pressAt: evTime,
+      emit: (event) => ctx.bus?.emit({ type: "live", event }),
+    });
+    return;
+  }
   await event(ctx, nodeId, e.type, evTime, e.data, e.entity);
   if (e.type === "sensor_tested" && e.entity) {
     const parsed = SensorTestedDataSchema.safeParse(e.data);
