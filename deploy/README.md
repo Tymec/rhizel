@@ -229,6 +229,16 @@ it's down), make a login from this folder: `./add-node.sh rz-unit-a1b2c3` (and `
 Logins live in the broker's own volume (`mosquitto-data`), not in the app's backups: after moving to a new broker,
 make a new password for each node (the app says they have no login on the broker).
 
+**External devices.** With the broker running and Sensor nodes on, Settings › External devices reads other makers'
+sensors and plugs from it (Zigbee2MQTT, Tasmota, Shelly, ESPHome, or Home Assistant through a bridge). Nothing else
+to set up: no new `.env` values, and the server gives its own broker login the right to read device topics when
+it starts. Each publisher gets its own login, made on that page, which can write and read only under its own topic
+prefixes and never under `rhizel/`; its password is shown once. Publishers reach the broker the way nodes do, so put
+them on the nodes' network, or bridge from a broker that already has them (a Mosquitto `connection` block on that
+broker, with the login made here and `topic <prefix>/# out`). Like node logins they live in the broker's volume:
+after a restore onto a new broker, give each one a new password. External values are records and warnings only: they
+never count for water safety.
+
 **Changing `MQTT_ADMIN_PASSWORD`.** The broker reads it only on its very first start, when it creates its logins.
 Changing it in `.env` later only changes what the server tries, so the server can't log in (health shows
 `"mqtt":"down"`, and after 5 min a Node health alert says the broker is unreachable). Change it on the broker first, then in `.env`, then `docker compose up -d`:
