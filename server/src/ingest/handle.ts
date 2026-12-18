@@ -80,8 +80,12 @@ export async function handleMessage(ctx: IngestContext, topic: string, payload: 
     case "safety":
       return onSafety(ctx, n, parsed.value as SafetyPayload, now);
     case "event":
-      await onEvent(ctx, n.id, parsed.value as { type: string; entity?: string; ts?: number; data?: object }, now);
-      if (!retained && n.power === "battery") ctx.wake?.touch(n.id);
+      // The wake is answered even if handling the event failed: its light must not wait for the next wake.
+      try {
+        await onEvent(ctx, n.id, parsed.value as { type: string; entity?: string; ts?: number; data?: object }, now);
+      } finally {
+        if (!retained && n.power === "battery") ctx.wake?.touch(n.id);
+      }
       return;
     case "config_reported":
       return onReported(ctx, n.id, parsed.value as { rev: number }, now);
@@ -246,6 +250,7 @@ async function onEvent(
       nodeId,
       pressAt: evTime,
       emit: (event) => ctx.bus?.emit({ type: "live", event }),
+      log: ctx.log,
     });
     return;
   }

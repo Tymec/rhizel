@@ -210,6 +210,43 @@ describe("button press", () => {
     expect((await readingTasks(b.systemId))[0]).toMatchObject({ state: "open" });
   });
 
+  it("a press whose care fails keeps the event, logs the error and still gets its wake reply", async () => {
+    const p = await pot("soil_pot");
+    await t.db.execute(
+      sql.raw(`CREATE OR REPLACE FUNCTION test_refuse_care() RETURNS trigger AS $$
+      BEGIN RAISE EXCEPTION 'care store down'; END $$ LANGUAGE plpgsql`),
+    );
+    await t.db.execute(
+      sql.raw(`CREATE TRIGGER test_refuse_care BEFORE INSERT ON maintenance FOR EACH ROW
+        WHEN (NEW.scope_id::text = '${p.systemId}') EXECUTE FUNCTION test_refuse_care()`),
+    );
+    const warned: object[] = [];
+    const touched: string[] = [];
+    const c: IngestContext = {
+      ...ctx,
+      log: { warn: (o) => warned.push(o), debug() {} },
+      wake: { touch: (id: string) => touched.push(id) } as unknown as IngestContext["wake"],
+    };
+    try {
+      now = new Date();
+      await handleMessage(
+        c,
+        `rhizel/${p.nodeId}/event`,
+        Buffer.from(JSON.stringify({ type: "button_press", ts: s(ago(1)), data: {} })),
+        false,
+      );
+    } finally {
+      await t.db.execute(sql.raw("DROP TRIGGER test_refuse_care ON maintenance"));
+    }
+    expect(await logsOn(p.systemId)).toHaveLength(0);
+    expect(await pressEvents(p.nodeId)).toHaveLength(1);
+    expect(await buttonActivity(p.systemId)).toHaveLength(0);
+    expect(warned).toEqual([
+      expect.objectContaining({ node: p.nodeId, err: expect.stringContaining("care store down") }),
+    ]);
+    expect(touched).toEqual([p.nodeId]);
+  });
+
   it("a press whose ts is unbelievable (year 2020) logs at arrival time", async () => {
     const p = await pot("soil_pot");
     now = new Date();
