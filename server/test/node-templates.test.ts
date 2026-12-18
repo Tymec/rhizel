@@ -1,5 +1,5 @@
 import type { NodeView, PotType, TemplateView } from "@rhizel/shared";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { activity, node, nodeConfig } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
@@ -218,6 +218,38 @@ describe("templates", () => {
     } finally {
       rt.publish = real;
     }
+  });
+
+  it("adopt publishes nothing when its transaction rolls back after the config was built", async () => {
+    const n = await newNode("soil_pot");
+    const rt = t.app.nodes!;
+    const real = rt.publish;
+    const sent: string[] = [];
+    rt.publish = async (topic, payload, opts) => {
+      if (topic.includes(n.id)) sent.push(topic);
+      return real(topic, payload, opts);
+    };
+    // The activity row is written after the config: failing it rolls back the whole adopt.
+    await t.db.execute(sql.raw(`
+      CREATE FUNCTION test_fail_adopt() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'adopt fails'; END $$;
+      CREATE TRIGGER test_fail_adopt BEFORE INSERT ON activity FOR EACH ROW
+      WHEN (NEW.action = 'node.adopt' AND NEW.target_id = '${n.id}') EXECUTE FUNCTION test_fail_adopt();`));
+    try {
+      const res = await h.api("POST", `/api/nodes/${n.id}/adopt`, {
+        bindings: n.bindings,
+        template: { builtin: "soil_pot" },
+      });
+      expect(res.statusCode).toBe(500);
+      expect(sent).toEqual([]);
+      const [row] = await t.db.select().from(node).where(eq(node.id, n.id));
+      expect(row).toMatchObject({ status: "waiting", templateKey: null });
+    } finally {
+      rt.publish = real;
+      await t.db.execute(sql.raw("DROP TRIGGER test_fail_adopt ON activity; DROP FUNCTION test_fail_adopt();"));
+    }
+    // Once it can commit, the config goes out.
+    await h.ok("POST", `/api/nodes/${n.id}/adopt`, { bindings: n.bindings, template: { builtin: "soil_pot" } });
   });
 
   it("apply refuses a node on another pot type, and changes none", async () => {

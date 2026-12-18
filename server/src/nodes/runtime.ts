@@ -83,6 +83,11 @@ export async function withHeldPublishes<T>(
   db: Db,
   rt: NodesRuntime,
   work: (tx: Tx, rt: NodesRuntime) => Promise<T>,
+  /**
+   * "ignore": a publish failing after the commit isn't thrown, for a change whose result must reach the caller (a
+   * new password): the broker coming back resends every config.
+   */
+  opts: { afterCommit?: "throw" | "ignore" } = {},
 ): Promise<T> {
   const held: Parameters<NodesRuntime["publish"]>[] = [];
   const holding: NodesRuntime = {
@@ -101,6 +106,6 @@ export async function withHeldPublishes<T>(
       failed ??= err;
     }
   }
-  if (failed !== undefined) throw failed;
+  if (failed !== undefined && opts.afterCommit !== "ignore") throw failed;
   return out;
 }

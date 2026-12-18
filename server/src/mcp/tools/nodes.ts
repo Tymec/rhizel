@@ -135,8 +135,10 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
       run(async () => {
         const rt = requireRuntime(nodes());
         const tz = await timezoneFor(db, config);
-        await db.transaction((tx) =>
-          attachNode(tx, rt, node_id, { system_id, ...(name && { name }) }, tz, { simOnAnySystem: config.devSimNodes }),
+        await withHeldPublishes(db, rt, (tx, held) =>
+          attachNode(tx, held, node_id, { system_id, ...(name && { name }) }, tz, {
+            simOnAnySystem: config.devSimNodes,
+          }),
         );
         return view(node_id);
       }),
@@ -205,10 +207,10 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
           }
         }
         const tz = await timezoneFor(db, config);
-        await db.transaction((tx) =>
+        await withHeldPublishes(db, rt, (tx, held) =>
           updateNodeBindings(
             tx,
-            rt,
+            held,
             config,
             node_id,
             { bindings, ...(name && { name }), ...(rack_id !== undefined && { rack_id }) },

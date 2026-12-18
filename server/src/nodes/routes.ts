@@ -25,6 +25,7 @@ import { adoptNode, updateNodeBindings, verifyBindings } from "./adopt.js";
 import { listCalibrations, runCalibrationStep } from "./calibration.js";
 import { identifyNode, testNodeLight } from "./light.js";
 import { posixTz } from "./posixTz.js";
+import { withHeldPublishes } from "./runtime.js";
 import {
   addNode,
   attachNode,
@@ -64,17 +65,23 @@ export const nodeRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post("/api/nodes", { schema: { body: NodeCreateSchema } }, async (req, reply) => {
     const rt = requireRuntime(app.nodes);
     const tz = await timezoneFor(app.db, app.config);
-    return reply.code(201).send(await app.db.transaction((tx) => addNode(tx, rt, req.body.id, tz)));
+    // The new password must reach the grower: a publish failing after the commit doesn't hide it.
+    const created = await withHeldPublishes(app.db, rt, (tx, held) => addNode(tx, held, req.body.id, tz), {
+      afterCommit: "ignore",
+    });
+    return reply.code(201).send(created);
   });
   app.post("/api/nodes/:id/password", { schema: { params: Params } }, async (req) => {
     const rt = requireRuntime(app.nodes);
     const tz = await timezoneFor(app.db, app.config);
-    return app.db.transaction((tx) => newPassword(tx, rt, req.params.id, tz));
+    return withHeldPublishes(app.db, rt, (tx, held) => newPassword(tx, held, req.params.id, tz), {
+      afterCommit: "ignore",
+    });
   });
   app.patch("/api/nodes/:id", { schema: { params: Params, body: NodeUpdateSchema } }, async (req) => {
     const rt = requireRuntime(app.nodes);
     const tz = await timezoneFor(app.db, app.config);
-    await app.db.transaction((tx) => updateNode(tx, rt, req.params.id, req.body, tz));
+    await withHeldPublishes(app.db, rt, (tx, held) => updateNode(tx, held, req.params.id, req.body, tz));
     return view(req.params.id);
   });
   app.patch("/api/nodes/:id/pot", { schema: { params: Params, body: NodePotPatchSchema } }, async (req) => {
@@ -84,22 +91,24 @@ export const nodeRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post("/api/nodes/:id/attach", { schema: { params: Params, body: NodeAttachSchema } }, async (req) => {
     const rt = requireRuntime(app.nodes);
     const tz = await timezoneFor(app.db, app.config);
-    await app.db.transaction((tx) =>
-      attachNode(tx, rt, req.params.id, req.body, tz, { simOnAnySystem: app.config.devSimNodes }),
+    await withHeldPublishes(app.db, rt, (tx, held) =>
+      attachNode(tx, held, req.params.id, req.body, tz, { simOnAnySystem: app.config.devSimNodes }),
     );
     return view(req.params.id);
   });
   app.post("/api/nodes/:id/adopt", { schema: { params: Params, body: NodeAdoptSchema } }, async (req) => {
     const rt = requireRuntime(app.nodes);
     const tz = await timezoneFor(app.db, app.config);
-    await app.db.transaction((tx) => adoptNode(tx, rt, app.config, req.params.id, req.body, tz));
+    await withHeldPublishes(app.db, rt, (tx, held) => adoptNode(tx, held, app.config, req.params.id, req.body, tz));
     void app.lights.syncNode(app.db, app.config, rt, req.params.id, { force: true }).catch(() => {});
     return view(req.params.id);
   });
   app.put("/api/nodes/:id/bindings", { schema: { params: Params, body: NodeBindingsSchema } }, async (req) => {
     const rt = requireRuntime(app.nodes);
     const tz = await timezoneFor(app.db, app.config);
-    await app.db.transaction((tx) => updateNodeBindings(tx, rt, app.config, req.params.id, req.body, tz));
+    await withHeldPublishes(app.db, rt, (tx, held) =>
+      updateNodeBindings(tx, held, app.config, req.params.id, req.body, tz),
+    );
     void app.lights.syncNode(app.db, app.config, rt, req.params.id, { force: true }).catch(() => {});
     return view(req.params.id);
   });
@@ -168,7 +177,7 @@ export const nodeRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete("/api/nodes/:id", { schema: { params: Params } }, async (req, reply) => {
     const rt = requireRuntime(app.nodes);
     const tz = await timezoneFor(app.db, app.config);
-    await app.db.transaction((tx) => removeNode(tx, rt, req.params.id, tz));
+    await withHeldPublishes(app.db, rt, (tx, held) => removeNode(tx, held, req.params.id, tz));
     return reply.code(204).send();
   });
 };
