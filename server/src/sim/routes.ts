@@ -77,6 +77,7 @@ export const simRoutes: FastifyPluginAsyncZod = async (app) => {
   fault("offline", z.object({ for_s: seconds }), (b) => ({ action: "offline", ...b }));
   fault("online", z.object({}), () => ({ action: "online" }));
   fault("wake", z.object({}), () => ({ action: "wake" }));
+  fault("press", z.object({}), () => ({ action: "press" }));
   fault("reset", z.object({}), () => ({ action: "reset" }));
   fault(
     "raw",

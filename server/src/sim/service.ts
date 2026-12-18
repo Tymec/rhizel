@@ -128,6 +128,7 @@ export type Fault =
   | { action: "offline"; for_s?: number }
   | { action: "online" }
   | { action: "wake" }
+  | { action: "press" }
   | { action: "raw"; suffix: string; payload: string }
   | { action: "reset" };
 
@@ -150,6 +151,8 @@ function describe(f: Fault): string {
       return "back online";
     case "wake":
       return "woken";
+    case "press":
+      return "button pressed";
     case "raw":
       return `sent a raw message on ${f.suffix}`;
     case "reset":
@@ -166,7 +169,11 @@ export async function injectFault(db: Db, runner: SimRunner, id: string, f: Faul
   let next = state;
   if (f.action === "raw") await runner.raw(id, f.suffix, f.payload);
   else if (f.action === "wake") await runner.wake(id);
-  else
+  else if (f.action === "press") {
+    if (state.kind !== "pot") throw new HttpError(400, "invalid_input", "Only a pot node has a button");
+    if (!runner.running(id)) throw new HttpError(409, "conflict", "This node isn't running");
+    await runner.press(id);
+  } else
     next = await runner.mutate(id, (s) => {
       const o = { ...s, overrides: { ...s.overrides }, drift: { ...s.drift } };
       if (f.action === "set")

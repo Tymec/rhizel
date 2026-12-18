@@ -19,6 +19,7 @@ made in Settings › Assistants with developer mode on).
   pnpm sim offline <node> [--for 5m]                  no goodbye: its LWT fires (pot: misses wakes)
   pnpm sim online <node>
   pnpm sim wake <node>                                a pot node wakes now
+  pnpm sim press <node>                               a pot node's button, pressed now (it wakes at once)
   pnpm sim raw <node> <topic-suffix> '<payload>'     send anything, e.g. e/ph/state '{"val":"x"}'
   pnpm sim reset <node>                               clear every fault
   pnpm sim run <scenario.yaml> <node>…                timed steps; Ctrl-C resets what it changed
@@ -52,6 +53,7 @@ const USAGE: Record<string, string> = {
   offline: "offline <node>",
   online: "online <node>",
   wake: "wake <node>",
+  press: "press <node>",
   raw: "raw <node> <topic-suffix> <payload>",
   reset: "reset <node>",
 };

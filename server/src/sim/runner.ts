@@ -9,6 +9,7 @@ import type { IngestLog } from "../ingest/bad.js";
 import { connectMqtt } from "../ingest/mqtt.js";
 import type { NodesRuntime } from "../nodes/runtime.js";
 import {
+  BUFFER_MAX,
   initialSafetyState,
   onCare,
   readings,
@@ -62,6 +63,9 @@ export type SimSafetyTrigger =
   | { action: "bus_disagree"; enabled: boolean }
   | { action: "button_maint" }
   | { action: "expire_maint" };
+
+/** How long a waking pot node waits for the server's `set_attention` (FW-PWR-01). */
+const ATTENTION_WAIT_MS = 2000;
 
 const RAW_PATTERN =
   /^(status|meta|event|safety|config\/reported|cmd\/result|e\/[a-z0-9_]{1,32}\/state|job\/[a-z0-9_]{1,32})$/;
@@ -205,6 +209,19 @@ export class SimRunner {
     const sim = this.sims.get(id);
     if (!sim) return;
     await this.serial(sim, () => (sim.state.kind === "pot" ? this.potWake(sim) : this.kick(sim)));
+  }
+
+  /** A pot node's button: keeps the press (with its time) and wakes the node at once (FW-PWR-02). */
+  async press(id: string): Promise<void> {
+    const sim = this.sims.get(id);
+    if (!sim) throw new Error("No such running node");
+    if (sim.state.kind !== "pot") throw new Error("Only a pot node has a button");
+    await this.serial(sim, async () => {
+      const buffer = sim.state.buffer ?? { readings: [], presses: [] };
+      sim.state = { ...sim.state, buffer: { ...buffer, presses: [...buffer.presses, Math.floor(Date.now() / 1000)] } };
+      await this.save(sim);
+      await this.potWake(sim);
+    });
   }
 
   /** Flips a simulated binary sensor for 3 s to test WS-VER-01b live trigger detection (M5b). */
@@ -708,6 +725,7 @@ export class SimRunner {
           ...(typeof a.since === "number" && { since: a.since }),
         },
       };
+      sim.state = { ...sim.state, attention: sim.state.light_state };
       await reply(true, {});
       return;
     }
@@ -1049,13 +1067,20 @@ export class SimRunner {
 
   // ---- pot node: sleeps between wakes
 
+  /**
+   * One wake (FW-PWR-01): connect, publish the presses and readings kept from earlier wakes, then the fresh ones,
+   * read the config, wait up to 2 s for the server's `set_attention`, say it sleeps and disconnect. Off the network
+   * it keeps the wake's readings (and any press) for the next one instead.
+   */
   private async potWake(sim: Running) {
     const rt = this.runtime();
     if (!rt || !this.sims.has(sim.id)) return;
     this.advance(sim);
     const interval = () => (sim.state.report_s ?? WAKE_DEFAULT_S) * 1000;
     if (sim.state.offline_until && sim.state.offline_until > Date.now()) {
-      // A missed wake: nothing is published; the server sees it late, then offline.
+      // A missed wake: nothing is published, the server sees it late, then offline. The node keeps what it read.
+      this.bufferReadings(sim);
+      await this.save(sim);
       this.schedule(sim, interval(), () => this.potWake(sim));
       return;
     }
@@ -1066,12 +1091,33 @@ export class SimRunner {
       onError: this.onClientError(sim.id),
     });
     if (!client) return;
+    const answered = this.listenForAttention(sim, client);
     try {
+      // Subscribed before anything is published: the server answers a few hundred ms after the wake's last state.
+      await client.subscribeAsync(topic.cmd(sim.id), { qos: 1 });
       await client.publishAsync(topic.status(sim.id), "online", { qos: 1, retain: true });
       await client.publishAsync(topic.meta(sim.id), JSON.stringify(simMeta(sim.id, sim.state)), {
         qos: 1,
         retain: true,
       });
+      // Presses first (the server handles them before the wake's readings), oldest first, then the kept readings
+      // under the time they were taken, then fresh ones.
+      const kept = sim.state.buffer;
+      for (const ts of kept?.presses ?? [])
+        await client.publishAsync(topic.event(sim.id), JSON.stringify({ type: "button_press", ts, data: {} }), {
+          qos: 1,
+        });
+      for (const r of kept?.readings ?? []) {
+        const { ts, entity, ...rest } = r;
+        await client.publishAsync(topic.state(sim.id, entity), JSON.stringify({ ...rest, ts }), {
+          qos: 0,
+          retain: true,
+        });
+      }
+      if (kept) {
+        const { buffer: _sent, ...rest } = sim.state;
+        sim.state = rest;
+      }
       await this.publishReadings(sim, readings(sim.state, new Date()), client);
       const desired = await this.readConfig(client, sim.id);
       if (desired && desired.rev !== sim.state.rev) {
@@ -1080,14 +1126,57 @@ export class SimRunner {
         sim.state = { ...sim.state, rev: desired.rev };
         await client.publishAsync(topic.configReported(sim.id), JSON.stringify(desired), { qos: 1, retain: true });
       }
+      await answered.wait(ATTENTION_WAIT_MS);
       const now = Math.floor(Date.now() / 1000);
       const status = { state: "asleep", ts: now, next_wake: now + (sim.state.report_s ?? WAKE_DEFAULT_S) };
       await client.publishAsync(topic.status(sim.id), JSON.stringify(status), { qos: 1, retain: true });
       await this.save(sim);
     } finally {
+      answered.stop();
       await client.endAsync();
     }
     this.schedule(sim, interval(), () => this.potWake(sim));
+  }
+
+  /** What an offline wake read, kept with the time it was taken; the oldest go past 200. */
+  private bufferReadings(sim: Running) {
+    const ts = Math.floor(Date.now() / 1000);
+    const buffer = sim.state.buffer ?? { readings: [], presses: [] };
+    const readings_ = [...buffer.readings, ...readings(sim.state, new Date()).map((r) => ({ ...r, ts }))];
+    sim.state = { ...sim.state, buffer: { ...buffer, readings: readings_.slice(-BUFFER_MAX) } };
+  }
+
+  /**
+   * Answers the server's `set_attention` as it comes (the sleeping node's status colour); `wait` resolves once one
+   * came or after `ms`, whichever is first.
+   */
+  private listenForAttention(sim: Running, client: MqttClient) {
+    let timer: NodeJS.Timeout | undefined;
+    let done!: () => void;
+    const got = new Promise<void>((resolve) => (done = resolve));
+    const on = (tp: string, payload: Buffer) => {
+      if (tp !== topic.cmd(sim.id)) return;
+      let isAttention = false;
+      try {
+        const m = JSON.parse(payload.toString()) as { req?: unknown; cmd?: unknown };
+        isAttention = m.cmd === "set_attention" && typeof m.req === "string";
+      } catch {}
+      void this.handleCmd(sim, client, payload).then(() => {
+        if (isAttention) done();
+      });
+    };
+    client.on("message", on);
+    return {
+      wait: async (ms: number) => {
+        await Promise.race([got, new Promise<void>((resolve) => (timer = setTimeout(resolve, ms)))]);
+        clearTimeout(timer);
+      },
+      stop: () => {
+        clearTimeout(timer);
+        client.off("message", on);
+        done();
+      },
+    };
   }
 
   /** Its retained config, if the server has sent one (waits briefly for the broker to deliver it). */

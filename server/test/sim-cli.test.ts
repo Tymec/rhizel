@@ -107,6 +107,7 @@ describe("the command against a running Rhizel", () => {
     expect(sim.entities).toContain("level_pot");
     await expect(runCommand(["add", "pot", "bonsai"], api, say)).rejects.toThrow("usage: pnpm sim add");
     await expect(runCommand(["add", "unit", "kratky"], api, say)).rejects.toThrow("usage: pnpm sim add");
+    await runCommand(["press", id], api, say);
     await runCommand(["remove", id], api, say);
   });
 
