@@ -2,6 +2,7 @@
 
 ## Coming next
 
+- External devices: read sensors and smart plugs from your MQTT broker. Add a device under Settings, pick which place or equipment each value belongs to, and the value shows as a chip on its page, in the light line and on a chart that says where it comes from. A plug that reports watts can count an equipment's energy instead of the estimate.
 - Pot nodes: readings make watering and top-ups due, node templates, a button you set in the app, and a dry level that learns from when you water.
 - Equipment can be a Tool (a pH pen, a meter) with its own reminders (calibrate every 14 days, clean, check) and a log of what you did; they show on Today and the equipment page, and a log made offline waits and sends later like other care. Equipment, pots and trays can have photos. Assistants get all of it, including adding photos to pots and trays and seeing which pots, trays and systems a heater warms. Backups and exports carry all of it.
 - A tray, jar or system warmed by a heater shows a Heated badge, with the heater's set point.

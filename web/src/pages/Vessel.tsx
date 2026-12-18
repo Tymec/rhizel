@@ -12,6 +12,7 @@ import { CareTiles } from "../components/care/CareTiles";
 import { RemindersList } from "../components/care/RemindersList";
 import { ScopeHistory } from "../components/care/ScopeHistory";
 import { MoneyCard } from "../components/costs/MoneyCard";
+import { ValueChips } from "../components/external/ValueChips";
 import { SelectField, TextField } from "../components/fields";
 import { AffectsCard } from "../components/gear/AffectsCard";
 import { HeatedBadge } from "../components/HeatedBadge";
@@ -194,6 +195,9 @@ export function Vessel() {
               <HeatedBadge heated={v.heated} />
             </p>
           )}
+          <p className="page-head-badges">
+            <ValueChips type="vessel" id={v.id} name={v.name} />
+          </p>
         </div>
         {wide && (
           <div className="page-head-actions">

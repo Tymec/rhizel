@@ -55,7 +55,7 @@ describe("Add device", () => {
     expect(await within(dialog).findByText(message.message.text)).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: X.device.addLabel("illuminance") }));
     const reading = await screen.findByRole("dialog", { name: X.metrics.lux });
-    await userEvent.selectOptions(within(reading).getByLabelText(X.reading.where), "area:" + area.id);
+    await userEvent.selectOptions(within(reading).getByLabelText(X.reading.where), `area:${area.id}`);
     expect(await within(reading).findByText("1,204 lx")).toBeInTheDocument();
     // Light has no limits to set.
     expect(within(reading).queryByText(X.reading.limitsFold)).toBeNull();

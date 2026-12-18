@@ -26,6 +26,9 @@ const part = (value: string, verdict: LightView["verdict"]) => (verdict ? `${val
  */
 export function lightLine(light: LightView, display: LightDisplay): LightLine {
   const lux = luxText(light.lux);
+  const from = deviceSource(light);
+  if (light.stale && from)
+    return { text: `${lux} · ${from} · ${readingAgo(light.time)}`, tone: "muted", fallbackToLux: false };
   if (light.stale) return { text: `${lux} · ${shortDay(light.time)}`, tone: "muted", fallbackToLux: false };
   const luxPart = part(lux, light.verdict);
   const dliPart = light.dli === null ? null : part(T.molPerDay(light.dli), light.dli_verdict);
@@ -39,7 +42,12 @@ export function lightLine(light: LightView, display: LightDisplay): LightLine {
         : [light.verdict, light.dli_verdict];
   const verdicts = shown.filter((v) => v !== null);
   const tone = verdicts.length === 0 ? "muted" : verdicts.every((v) => v === "in_range") ? "ok" : "warn";
-  return { text: parts.join(" · "), tone, fallbackToLux: display !== "lux" && noDli };
+  return { text: (from ? [...parts, from] : parts).join(" · "), tone, fallbackToLux: display !== "lux" && noDli };
+}
+
+/** "from Windowsill sensor" when the lux came from an external device. */
+export function deviceSource(v: { source?: "hand" | "device"; device_name?: string | null }): string | null {
+  return v.source === "device" && v.device_name ? strings.external.values.fromDevice(v.device_name) : null;
 }
 
 /** When a reading was taken: "just now", "12 min ago", "2 h ago", then "yesterday", "3 d ago" and dates. */

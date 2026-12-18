@@ -1,20 +1,43 @@
-import type { SeriesRange, SeriesView, TargetMetric } from "@rhizel/shared";
+import type { EnvTarget, ExtMetric, SeriesRange, SeriesView, TargetMetric } from "@rhizel/shared";
 import { measuredText, SERIES_RANGES } from "@rhizel/shared";
 import { useState } from "react";
+import { type EnvSeriesView, useEnvSeries } from "../../api/externalQueries";
 import { useEntitySeries, useSystemSeries } from "../../api/sensorQueries";
 import { strings } from "../../strings";
 import { Segmented, useStoredChoice } from "../kit";
 import { Skeleton } from "../Skeleton";
 import { Chart } from "./Chart";
+import { EnvSource } from "./EnvSource";
 
 const T = strings.chart;
 
 export type ChartSource =
   | { system_id: string; metric: TargetMetric }
-  | { node_id: string; entity_id: string; label: string; unit: string | null };
+  | { node_id: string; entity_id: string; label: string; unit: string | null }
+  /** A place's light, temperature, humidity, plug watts...: device readings, with hand readings as dots. */
+  | { env: { type: EnvTarget; id: string }; env_metric: ExtMetric; label: string; unit: string };
 
 export const sourceLabel = (s: ChartSource) => ("metric" in s ? T.metric[s.metric] : s.label);
 const sourceUnit = (s: ChartSource) => ("metric" in s ? T.unit[s.metric] : (s.unit ?? ""));
+
+/** An env series as the chart draws one: the device's line, the grower's own readings as dots. */
+function envSeries(e: EnvSeriesView, unit: string): SeriesView {
+  const line = e.points.filter((p) => p.source === "device");
+  const vals = line.map((p) => p.value);
+  return {
+    points: line.map((p) => [Date.parse(p.time), p.value]),
+    binary: e.metric === "on",
+    unit,
+    stats: vals.length
+      ? { min: Math.min(...vals), avg: vals.reduce((a, b) => a + b, 0) / vals.length, max: Math.max(...vals) }
+      : null,
+    manual: e.points.filter((p) => p.source === "hand").map((p) => [Date.parse(p.time), p.value]),
+    care: [],
+    gaps: [],
+    limits: {},
+    band: null,
+  };
+}
 
 const when = (t: number) =>
   new Intl.DateTimeFormat("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(t));
@@ -32,6 +55,16 @@ function useSeries(source: ChartSource, range: SeriesRange) {
     range,
     "node_id" in source,
   );
+  const env = useEnvSeries(
+    "env" in source ? source.env : { type: "area", id: "" },
+    "env" in source ? source.env_metric : "lux",
+    range,
+    "env" in source,
+  );
+  if ("env" in source) {
+    const data = env.data ? envSeries(env.data, sourceUnit(source)) : undefined;
+    return { data };
+  }
   return "metric" in source ? sys : node;
 }
 
@@ -43,7 +76,7 @@ export function ChartView({ source, height = 260 }: { source: ChartSource; heigh
   const what = sourceLabel(source);
   const unit = sourceUnit(source);
   const s: SeriesView | undefined = q.data;
-  const metric = "metric" in source ? source.metric : source.entity_id;
+  const metric = "metric" in source ? source.metric : "env" in source ? source.env_metric : source.entity_id;
   const round = (v: number) => Number(measuredText(metric, v));
   const value = (v: number) => (s?.binary ? (v >= 0.5 ? "On" : "Off") : `${round(v)}${unit ? ` ${unit}` : ""}`);
   return (
@@ -120,6 +153,7 @@ export function ChartView({ source, height = 260 }: { source: ChartSource; heigh
           )}
         </div>
       )}
+      {"env" in source && <EnvSource source={source} />}
       {s?.stats && !s.binary && (
         <div className="chart-stats">
           {(

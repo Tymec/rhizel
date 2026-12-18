@@ -21,6 +21,7 @@ import { NowCard } from "./equipment/NowCard";
 import { ReadingsCard } from "./equipment/ReadingsCard";
 import { ThisMonthCard } from "./equipment/ThisMonthCard";
 import { RuleSheet, UpkeepCard } from "./equipment/UpkeepCard";
+import { WattsCard } from "./equipment/WattsCard";
 
 const P = strings.gear.page;
 const S = strings.gear.equipment;
@@ -130,6 +131,7 @@ export function Equipment() {
           <div className="stack">
             {strip}
             <ThisMonthCard e={e} />
+            <WattsCard e={e} />
             <ReachesCard e={e} />
           </div>
         </div>
@@ -140,6 +142,7 @@ export function Equipment() {
           <ReadingsCard e={e} />
           {strip}
           <ThisMonthCard e={e} />
+          <WattsCard e={e} />
         </div>
       )}
       <ActionMenu

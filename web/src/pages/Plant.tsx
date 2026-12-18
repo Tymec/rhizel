@@ -6,6 +6,7 @@ import { type SpeciesView, useLocations, useSpecies, useSpeciesIcons, useSystem 
 import { useCareLogger } from "../components/care/CareTiles";
 import { useDaysSince } from "../components/care/careWords";
 import { MoneyCard } from "../components/costs/MoneyCard";
+import { ValueChips } from "../components/external/ValueChips";
 import { Fold } from "../components/Fold";
 import { AffectsCard } from "../components/gear/AffectsCard";
 import { HarvestSheet } from "../components/HarvestSheet";
@@ -184,6 +185,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
         ))}
       {!alive && <Badge tone="plain">{strings.plants.endStatus[p.status as EndStatus]}</Badge>}
       {alive && <ModifierChips p={p} onSettling={() => setSheet("settling")} />}
+      <ValueChips type="plant" id={p.id} name={p.name} />
     </div>
   );
   const readings = pl?.type === "site" && species && <PlantReadings p={p} species={species} systemId={pl.system_id} />;

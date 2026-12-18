@@ -24,6 +24,7 @@ import { ReadingsCard } from "../components/care/ReadingsCard";
 import { RemindersList } from "../components/care/RemindersList";
 import { ScopeHistory } from "../components/care/ScopeHistory";
 import { MoneyCard } from "../components/costs/MoneyCard";
+import { ValueChips } from "../components/external/ValueChips";
 import { SelectField, TextArea, TextField } from "../components/fields";
 import { AffectsCard } from "../components/gear/AffectsCard";
 import { HeatedBadge } from "../components/HeatedBadge";
@@ -176,6 +177,9 @@ export function System() {
               <HeatedBadge heated={s.heated} />
             </p>
           )}
+          <p className="page-head-badges">
+            <ValueChips type="system" id={s.id} name={s.name} />
+          </p>
         </div>
         {!retired && coveringProbe && coveringNode && coveringNode.liveness === "online" && (
           <div className="page-head-actions">

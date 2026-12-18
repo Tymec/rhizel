@@ -38,7 +38,7 @@
 }
 .ext-empty {
   border: 1px dashed var(--hairline, #c9cfc6);
-  border-radius: 12px;
+  border-radius: var(--r-md);
   padding: 16px;
   display: flex;
   flex-direction: column;
@@ -86,7 +86,7 @@
 }
 .ext-age {
   color: var(--muted, #66705f);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
   white-space: nowrap;
 }
 .ext-warn {
@@ -132,9 +132,9 @@
   margin: 0;
   padding: 8px 12px;
   background: var(--surface-2, #f1f3ee);
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   font-family: ui-monospace, monospace;
-  font-size: 0.8125rem;
+  font-size: var(--fs-sm);
   overflow: auto;
   max-height: 160px;
   width: 100%;
@@ -153,7 +153,7 @@
   display: flex;
   flex-direction: column;
   border: 1px solid var(--hairline, #dde1d8);
-  border-radius: 12px;
+  border-radius: var(--r-md);
   overflow: hidden;
 }
 .ext-grid li + li {
@@ -180,7 +180,7 @@
 }
 .ext-leaf-act {
   color: var(--accent, #4f8a5b);
-  font-size: 0.875rem;
+  font-size: var(--fs-md);
 }
 .ext-prefix {
   display: flex;
@@ -210,7 +210,7 @@
   justify-content: space-between;
   align-items: baseline;
   padding: 12px;
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   background: var(--surface-2, #f1f3ee);
 }
 .ext-shows[data-state="error"] b {
@@ -226,9 +226,9 @@
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--surface-2, #f1f3ee);
-  font-size: 0.8125rem;
+  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
   border: 1px solid transparent;
 }
@@ -236,4 +236,34 @@
   color: var(--muted, #66705f);
   border: 1px dashed #a3aa9c;
   background: transparent;
+}
+.ext-chip {
+  min-height: 28px;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+.env-source {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 12px;
+}
+.env-source-row {
+  text-decoration: none;
+  color: inherit;
+  border: 1px solid var(--hairline, #dde1d8);
+  border-radius: var(--r-md);
+}
+.area-h-chips {
+  margin-left: 8px;
+}
+.ext-chip {
+  position: relative;
+}
+.ext-chip::after {
+  content: "";
+  position: absolute;
+  inset: -8px -4px;
 }

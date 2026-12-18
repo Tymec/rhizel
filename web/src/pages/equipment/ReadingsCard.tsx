@@ -1,4 +1,6 @@
 import type { EquipmentDetail } from "@rhizel/shared";
+import { agoText } from "../../components/external/externalWords";
+import { useDeviceReadings } from "../../components/external/useDeviceReadings";
 import { Card, Row } from "../../components/kit";
 import type { LightThing } from "../../components/light/LogLightSheet";
 import { useLogLight } from "../../components/light/useLogLight";
@@ -23,6 +25,8 @@ export function reachedThings(e: EquipmentDetail): LightThing[] {
 export function ReadingsCard({ e }: { e: EquipmentDetail }) {
   const { log, list, sheet } = useLogLight();
   const heater = e.kind === "heater";
+  const placed = useDeviceReadings("equipment", e.id);
+  const probe = placed.find((p) => p.reading.metric === "probe_c");
   if (e.kind !== "light" && !heater) return null;
   if (!heater && e.readings.length === 0) return null;
   const places = reachedThings(e);
@@ -44,7 +48,17 @@ export function ReadingsCard({ e }: { e: EquipmentDetail }) {
         )}
       </div>
       <Card>
-        {e.readings.length === 0 && <p className="muted gear-pad">{P.noProbe}</p>}
+        {heater && e.latest_probe?.source === "device" && probe && (
+          <Row
+            title={strings.external.plug.probeFrom(probe.device.name)}
+            sub={probe.reading.last_at ? agoText(probe.reading.last_at) : undefined}
+            side={`${e.latest_probe.value} °C`}
+            dim={e.latest_probe.stale}
+          />
+        )}
+        {e.readings.length === 0 && !(heater && e.latest_probe?.source === "device") && (
+          <p className="muted gear-pad">{P.noProbe}</p>
+        )}
         {e.readings.map((r) => (
           <Row
             key={r.id}

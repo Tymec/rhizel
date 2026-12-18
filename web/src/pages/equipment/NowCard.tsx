@@ -1,4 +1,5 @@
 import type { EquipmentDetail } from "@rhizel/shared";
+import { agoText } from "../../components/external/externalWords";
 import { levelWord } from "../../components/gear/gearState";
 import { Card, Row } from "../../components/kit";
 import { scheduleHours } from "../../energy";
@@ -36,6 +37,14 @@ export function NowCard({ e, withReach }: { e: EquipmentDetail; withReach: boole
             title={P.uses}
             sub={e.measured_watts !== null ? M.line(e.measured_watts, measuredAt) : undefined}
             side={P.usesLine(e.used_watts)}
+          />
+        )}
+        {e.plug && (
+          <Row
+            title={strings.external.plug.row}
+            sub={strings.external.plug.sub(e.plug.time ? agoText(e.plug.time) : "", e.plug.device)}
+            side={strings.external.plug.line(e.plug.watts, e.plug.on)}
+            dim={e.plug.stale}
           />
         )}
         {e.status === "retired" && <Row title={strings.gear.equipment.stop} dim />}
