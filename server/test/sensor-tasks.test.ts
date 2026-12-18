@@ -2,7 +2,7 @@ import type { TaskView } from "@rhizel/shared";
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sensorHooks } from "../src/care/sensorTasks.js";
-import { careRule, node, reservoir, site, task } from "../src/db/schema.js";
+import { careRule, maintenance, node, reservoir, site, task } from "../src/db/schema.js";
 import { EventBus } from "../src/events/bus.js";
 import { RulesEngine } from "../src/rules/engine.js";
 import { careApi } from "./careHelpers.js";
@@ -101,6 +101,14 @@ describe("pH from the node", () => {
     expect((await openOf(sys.id, "ph_adjust"))[0]!.text).toBe(
       "pH 6.6 · target 5.8–6.3 · about 1.2 ml pH Down for 18 L",
     );
+  });
+
+  it("a pH care log on a reservoir system doesn't pause the node (the log pause is for passive pots)", async () => {
+    const { nid, sys } = await setup();
+    await t.db.insert(maintenance).values({ scopeType: "system", scopeId: sys.id, kind: "ph_adjust", time: at(-5) });
+    await feed(nid, "ph", 6.6, 0);
+    await feed(nid, "ph", 6.6, 10);
+    expect(await openOf(sys.id, "ph_adjust")).toHaveLength(1);
   });
 
   it("after the grower does it, waits 30 minutes for the water to mix", async () => {

@@ -1,10 +1,10 @@
-import { addDays, type CareKind, type Level, type LiveEvent, todayIn } from "@rhizel/shared";
+import { addDays, type CareKind, type Level, type LiveEvent, PASSIVE_POT_TYPES, todayIn } from "@rhizel/shared";
 import { and, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { SENSOR_CHECK } from "../activity/context.js";
 import { record } from "../activity/record.js";
 import type { Config } from "../config.js";
 import type { Db, Executor } from "../db/client.js";
-import { maintenance, product, productUse, task } from "../db/schema.js";
+import { maintenance, product, productUse, system, task } from "../db/schema.js";
 import { systemLitres } from "../gear/dose.js";
 import { lastPotLog } from "../nodes/pot.js";
 import type { AdjustHook, LevelHook } from "../rules/engine.js";
@@ -35,14 +35,17 @@ const openWhere = (systemId: string, kind: CareKind) =>
   );
 
 /**
- * Closed by the grower within the pause (the water is still mixing), or any care log of the kind on the system or
- * a plant in it within the pause (MG design: a log starts the same pause as a close).
+ * Closed by the grower within the pause (the water is still mixing), or, on a passive pot only (MG design: by the
+ * pot's kind), any care log of the kind on the system or a plant in it within the pause: a log starts the same pause
+ * as a close. A reservoir's pH, EC and top-up tasks pause only after a close, as before.
  */
 export async function paused(db: Executor, systemId: string, kind: CareKind, now: Date): Promise<boolean> {
-  // Only logs up to the reading: a reading taken before a log is the pot hooks' own guard (a later log never
-  // pauses a reading it came after for pH and EC, as before).
-  const logged = await lastPotLog(db, systemId, kind, now);
-  if (logged && logged.getTime() > now.getTime() - PAUSE_MS) return true;
+  const [sys] = await db.select({ type: system.type }).from(system).where(eq(system.id, systemId));
+  if ((PASSIVE_POT_TYPES as readonly string[]).includes(sys?.type ?? "")) {
+    // Only logs up to the reading: a reading taken before a log is the pot hooks' own guard.
+    const logged = await lastPotLog(db, systemId, kind, now);
+    if (logged && logged.getTime() > now.getTime() - PAUSE_MS) return true;
+  }
   const [last] = await db
     .select({ id: task.id })
     .from(task)
