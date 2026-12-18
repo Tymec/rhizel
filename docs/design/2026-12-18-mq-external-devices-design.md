@@ -1,7 +1,8 @@
 # External devices in over MQTT (MQ)
 
-> **Status:** Draft · 2026-12-18 · design, plan and mockups; not built. Needs MZ (areas, gear data, light readings)
-> and M2 (the broker, logins). Roadmap row MQ in [05](../spec/05-roadmap.md).
+> **Status:** Built · 2026-12-18 · milestone MQ · Historical record: code and docs/spec are the source of truth.
+> Builds on MZ (areas, gear data, light readings) and M2 (the broker, logins). Roadmap row MQ in
+> [05](../spec/05-roadmap.md).
 
 Builds on the broker and logins of M2 (`2025-11-25-protocol-design.md`), the sensor engine of M5a
 (`2026-11-28-m5a-sensors-design.md`), gear as data and light readings (`2026-12-10-gear-data-design.md`, whose
