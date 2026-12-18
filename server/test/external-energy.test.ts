@@ -22,7 +22,7 @@ const REAL_NOW = new Date();
 const D = addDays(todayIn(TZ, REAL_NOW), -3);
 
 let t: TestApp;
-const { api, ok, room } = careApi(() => t);
+const { api, ok, room, tote } = careApi(() => t);
 let roomId: string;
 
 beforeAll(async () => {
@@ -292,5 +292,40 @@ describe("power counted by its plug (API)", () => {
     // Its watts reading moves away: it stays metered (Costs lists it if there is no estimate either).
     await t.db.execute(sql`UPDATE ext_mapping SET target_type = NULL, target_id = NULL WHERE id = ${w}::uuid`);
     expect((await ok("PATCH", `/api/equipment/${e.id}`, { name: "Lamp 2" })).power).toBe("metered");
+  });
+});
+
+describe("a heater's probe from a device", () => {
+  it("shows on the heater and on what it warms when newer than the hand reading", async () => {
+    const sys = await tote(roomId);
+    const heater = (await ok(
+      "POST",
+      "/api/equipment",
+      { location_id: roomId, kind: "heater", name: "Mat", power: "none", serves: [{ type: "system", id: sys.id }] },
+      201,
+    )) as EquipmentView;
+    await ok(
+      "POST",
+      "/api/env-readings",
+      {
+        target_type: "equipment",
+        target_id: heater.id,
+        metric: "probe_c",
+        value: 22,
+        time: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+      },
+      201,
+    );
+    const hand = (await ok("GET", `/api/equipment/${heater.id}`)) as EquipmentView;
+    expect(hand.latest_probe).toMatchObject({ value: 22, source: "hand" });
+
+    const deviceId = await addDevice(t.db, { topic: `probe/${randomUUID()}`, name: "Mat probe" });
+    const m = await addMapping(t.db, { deviceId, metric: "probe_c", target: { type: "equipment", id: heater.id } });
+    await t.db.execute(sql`INSERT INTO ext_sample (time, mapping_id, target_type, target_id, metric, value)
+      VALUES (now() - interval '10 minutes', ${m}::uuid, 'equipment', ${heater.id}::uuid, 'probe_c', 26.5)`);
+    const dev = (await ok("GET", `/api/equipment/${heater.id}`)) as EquipmentView;
+    expect(dev.latest_probe).toMatchObject({ value: 26.5, source: "device", stale: false });
+    const view = await ok("GET", `/api/systems/${sys.id}`);
+    expect(view.heated).toMatchObject({ equipment_id: heater.id, probe_c: 26.5 });
   });
 });
