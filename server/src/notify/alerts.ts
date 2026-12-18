@@ -1,6 +1,7 @@
 import {
   type AlertKind,
   type AlertSeverity,
+  addDays,
   alertMessage,
   alertTopic,
   CARE_KIND_WORDS,
@@ -12,7 +13,7 @@ import {
   type Settings,
   todayIn,
 } from "@rhizel/shared";
-import { and, eq, isNotNull, isNull, like, lte, sql } from "drizzle-orm";
+import { and, eq, gte, isNotNull, isNull, like, lte, sql } from "drizzle-orm";
 import type { Config } from "../config.js";
 import type { Executor } from "../db/client.js";
 import { alert, notifyLog, system, task } from "../db/schema.js";
@@ -180,7 +181,10 @@ export async function sweepNotifications(db: Executor, config: Config, now: Date
       .where(eq(alert.id, a.id));
   }
 
-  // Reading tasks opened for a later day (a pot trigger's rest days) go once on that day; the open said nothing.
+  // Reading tasks opened for a later day (a pot trigger's rest days) go once on that day, or at the first moment
+  // after quiet hours the day after when they covered all of it (or nothing ran); the open said nothing. Older ones
+  // stay quiet: a days-old reminder is stale, and one that may not notify (a test system) isn't asked every minute.
+  const today = todayIn(s.timezone, now);
   const deferred = await db
     .select({ id: task.id })
     .from(task)
@@ -189,7 +193,8 @@ export async function sweepNotifications(db: Executor, config: Config, now: Date
         eq(task.source, "reading"),
         eq(task.scopeType, "system"),
         eq(task.state, "open"),
-        eq(task.due, todayIn(s.timezone, now)),
+        lte(task.due, today),
+        gte(task.due, addDays(today, -1)),
         sql`${task.due} > (${task.createdAt} AT TIME ZONE ${s.timezone})::date`,
         sql`NOT EXISTS (SELECT 1 FROM notify_log n WHERE n.key = 'sensor-task:' || ${task.id}::text)`,
       ),

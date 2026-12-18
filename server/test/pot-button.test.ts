@@ -247,6 +247,34 @@ describe("button press", () => {
     expect(touched).toEqual([p.nodeId]);
   });
 
+  it("a redelivered press whose care failed tries again and logs once; a further redelivery does nothing", async () => {
+    const p = await pot("soil_pot");
+    const at = ago(1);
+    await t.db.execute(
+      sql.raw(`CREATE OR REPLACE FUNCTION test_refuse_care_once() RETURNS trigger AS $$
+      BEGIN RAISE EXCEPTION 'care store down'; END $$ LANGUAGE plpgsql`),
+    );
+    await t.db.execute(
+      sql.raw(`CREATE TRIGGER test_refuse_care_once BEFORE INSERT ON maintenance FOR EACH ROW
+        WHEN (NEW.scope_id::text = '${p.systemId}') EXECUTE FUNCTION test_refuse_care_once()`),
+    );
+    try {
+      expect(await press(p.nodeId, at)).toBe("failed");
+      // Still failing: the redelivery tries again and fails again, keeping the one event.
+      expect(await press(p.nodeId, at)).toBe("failed");
+    } finally {
+      await t.db.execute(sql.raw("DROP TRIGGER test_refuse_care_once ON maintenance"));
+    }
+    expect(await logsOn(p.systemId)).toHaveLength(0);
+    expect(await press(p.nodeId, at)).toBe("logged");
+    expect(await press(p.nodeId, at)).toBe("duplicate");
+    expect(await logsOn(p.systemId)).toHaveLength(1);
+    expect(await buttonActivity(p.systemId)).toHaveLength(1);
+    const events = await pressEvents(p.nodeId);
+    expect(events).toHaveLength(1);
+    expect(events[0]!.data).toEqual({});
+  });
+
   it("a press whose ts is unbelievable (year 2020) logs at arrival time", async () => {
     const p = await pot("soil_pot");
     now = new Date();

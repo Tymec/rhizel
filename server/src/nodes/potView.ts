@@ -15,9 +15,10 @@ import {
   type WatchState,
   type WatchView,
 } from "@rhizel/shared";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { Executor } from "../db/client.js";
-import { type node, nodeTemplate, system } from "../db/schema.js";
+import { binding, type node, nodeTemplate, system } from "../db/schema.js";
+import { ConflictError } from "../errors.js";
 import { wantedReportS } from "./config.js";
 import { potWatch } from "./watch.js";
 
@@ -123,11 +124,39 @@ export const POT_WORDS: Record<PotType, string> = {
   water_culture: "water culture",
 };
 
-/** The attached system's pot type, or null when the node isn't on a passive pot. */
-export async function attachedPotType(db: Executor, systemId: string | undefined): Promise<PotType | null> {
-  if (!systemId) return null;
-  const [s] = await db.select({ type: system.type }).from(system).where(eq(system.id, systemId));
-  return s && (PASSIVE_POT_TYPES as readonly string[]).includes(s.type) ? (s.type as PotType) : null;
+export const POT_TYPES_MIXED = "A pot node's sensors go on pots of one type";
+
+/** The distinct pot types among `types`; pots of two types are refused (a node's ports and template fit one). */
+function onePotType(types: string[]): PotType | null {
+  const pots = [...new Set(types.filter((t) => (PASSIVE_POT_TYPES as readonly string[]).includes(t)))];
+  if (pots.length > 1) throw new ConflictError(POT_TYPES_MIXED);
+  return (pots[0] as PotType | undefined) ?? null;
+}
+
+/**
+ * The pot type bindings to `sysIds` put a node on: that of the passive pots among them (other systems it also reads
+ * don't count). Pots of two types are refused.
+ */
+export async function bindingsPotType(db: Executor, sysIds: string[]): Promise<PotType | null> {
+  if (sysIds.length === 0) return null;
+  const rows = await db.select({ type: system.type }).from(system).where(inArray(system.id, sysIds));
+  return onePotType(rows.map((r) => r.type));
+}
+
+/** The passive pots a node's open system bindings put it on, in id order (other systems it also reads don't count). */
+async function nodePots(db: Executor, nodeId: string): Promise<{ id: string; type: PotType }[]> {
+  const rows = await db
+    .selectDistinct({ id: system.id, type: system.type })
+    .from(binding)
+    .innerJoin(system, and(eq(binding.targetType, "system"), eq(system.id, binding.targetId)))
+    .where(and(eq(binding.nodeId, nodeId), isNull(binding.validTo), inArray(system.type, [...PASSIVE_POT_TYPES])))
+    .orderBy(system.id);
+  return rows.map((r) => ({ id: r.id, type: r.type as PotType }));
+}
+
+/** The node's own pot type (from its bindings, as adopting checks it); null when it isn't on a passive pot. */
+export async function nodePotType(db: Executor, nodeId: string): Promise<PotType | null> {
+  return onePotType((await nodePots(db, nodeId)).map((p) => p.type));
 }
 
 /** NodeView.pot: null on a node that isn't a battery pot node. */
@@ -141,14 +170,16 @@ export async function potNodeView(
   watches?: Map<string, WatchView>,
 ): Promise<PotNodeView | null> {
   if (r.role !== "pot" || r.power !== "battery") return null;
-  const potType = await attachedPotType(db, systemId);
+  // The node's own pot, not whichever other system it also reads (a view never refuses: the first pot shows).
+  const pot = (await nodePots(db, r.id))[0];
+  const potType = pot?.type ?? null;
   const ref = nodeTemplateRef(r);
   const tpl = ref ? await resolveTemplate(db, ref) : null;
   const edited = tpl ? isEdited(nodeCopy(r, wantedReportS(r, desired)), templateCopy(tpl)) : false;
   let watch: WatchState = { state: "none", reason: null, since: null };
-  if (systemId && !potType) watch = { state: "none", reason: "not_pot", since: null };
-  else if (systemId) {
-    const w = (watches ?? (await potWatch(db, now))).get(systemId);
+  if (systemId && !pot) watch = { state: "none", reason: "not_pot", since: null };
+  else if (pot) {
+    const w = (watches ?? (await potWatch(db, now))).get(pot.id);
     if (w && w.node_id === r.id) watch = { state: w.state, reason: w.reason, since: w.since };
   }
   return {

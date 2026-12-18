@@ -20,7 +20,7 @@ import type { EventBus } from "../events/bus.js";
 import { getSettings, timezoneFor } from "../settings/service.js";
 import { publishConfig } from "./config.js";
 import { sendCommand } from "./rpc.js";
-import type { NodesRuntime } from "./runtime.js";
+import { type NodesRuntime, withHeldPublishes } from "./runtime.js";
 import { watchedKinds } from "./watch.js";
 
 /** Resolves effective quiet hours for a node from global settings + per-node override. */
@@ -355,9 +355,9 @@ export class LightSync {
     const settings = await getSettings(db, config);
     const ackTs = Math.floor(Date.now() / 1000);
     for (const b of batteryNodes) {
-      await db
-        .transaction((tx) => publishConfig(tx, rt, b.id, settings.timezone, { attentionAck: ackTs }))
-        .catch(() => {});
+      await withHeldPublishes(db, rt, (tx, held) =>
+        publishConfig(tx, held, b.id, settings.timezone, { attentionAck: ackTs }),
+      ).catch(() => {});
     }
   }
 

@@ -2,7 +2,7 @@ import type { EndStatus, PlantView, TimelineEvent } from "@rhizel/shared";
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useHarvests, useHealthIssues, usePlant, useTimeline } from "../api/plantQueries";
-import { type SpeciesView, useLocations, useSpecies, useSpeciesIcons, useSystem } from "../api/queries";
+import { type SpeciesView, useLocations, usePlants, useSpecies, useSpeciesIcons, useSystem } from "../api/queries";
 import { useCareLogger } from "../components/care/CareTiles";
 import { useDaysSince } from "../components/care/careWords";
 import { MoneyCard } from "../components/costs/MoneyCard";
@@ -34,6 +34,7 @@ import {
   OpenIssue,
   PlantMoreCare,
   PlantReadings,
+  SoilMoistureCard,
   WhereItSits,
   WherePlace,
 } from "./plant/cards";
@@ -159,6 +160,11 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
 
   const room = useLocations().data?.find((r) => r.id === pl?.location_id)?.name;
   const home = useSystem(pl?.type === "site" ? pl.system_id : "");
+  // A pot with one plant is named after the plant in toasts and sheets; the pot is secondary.
+  const sharing = usePlants(home.data ? { system_id: home.data.id } : {}, Boolean(home.data));
+  const aloneInPot = (sharing.data ?? []).filter((x) => x.status === "alive").length === 1;
+  const logCare: typeof careLog.log = (t) =>
+    careLog.log(t.scope.type === "system" && aloneInPot ? { ...t, place: p.name } : t);
   // The kind of plant leads the line unless the name already says it ("Basil", "Habanero 1").
   const kind = p.name.toLowerCase().includes(p.species.common.toLowerCase()) ? null : p.species.common;
   const heroSub = [kind, p.cultivar, room, S.day(daysSince(p.acquired_at))].filter(Boolean).join(" · ");
@@ -188,8 +194,12 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
       <ValueChips type="plant" id={p.id} name={p.name} />
     </div>
   );
-  const readings = pl?.type === "site" && species && <PlantReadings p={p} species={species} systemId={pl.system_id} />;
-  const comingUp = alive && <ComingUp scope={careScope} log={careLog.log} />;
+  const readings = p.soil_moisture ? (
+    <SoilMoistureCard p={p} />
+  ) : (
+    pl?.type === "site" && species && <PlantReadings p={p} species={species} systemId={pl.system_id} />
+  );
+  const comingUp = alive && <ComingUp scope={careScope} log={logCare} />;
   const hasStage = alive && !display;
   const aboutRows = (
     <Card>
@@ -246,7 +256,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
               </div>
               {chips}
               {hasHarvests && <HeroStats data={harvests.data!} endedAt={p.ended_at} />}
-              {alive && <FocusCard scope={careScope} log={careLog.log} inline />}
+              {alive && <FocusCard scope={careScope} log={logCare} inline />}
               <div className="plant-actions">
                 {harvestHere && (
                   <Action icon="harvest" label={strings.plant.tiles.harvest} onClick={() => setSheet("harvest")} />
@@ -306,7 +316,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
 
           {issueCards}
 
-          {alive && <FocusCard scope={careScope} log={careLog.log} />}
+          {alive && <FocusCard scope={careScope} log={logCare} />}
           <div className={alive ? "tiles tiles-3" : "tiles"}>
             <Tile icon="note" label={strings.plant.tiles.note} onClick={() => setSheet("note")} />
             <Tile icon="photo" label={strings.plant.tiles.photo} onClick={() => setSheet("photo")} />
@@ -383,7 +393,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
           soil={soil}
           onPick={(t) => {
             close();
-            careLog.log(t);
+            logCare(t);
           }}
         >
           <section className="stack-tight" aria-label={S.thePlant}>

@@ -6,7 +6,7 @@ import { useUnseenAlerts } from "../api/sensorQueries";
 import { useWelcome } from "../api/startQueries";
 import { PhoneSafetyLink } from "../components/BottomNav";
 import { CareSheet } from "../components/care/CareSheet";
-import { CARE_ICON, isOneTap, kindLabel, notWatchingWhy } from "../components/care/careWords";
+import { CARE_ICON, isOneTap, kindLabel, notWatchingWhy, trayWords } from "../components/care/careWords";
 import { UpkeepLogSheet } from "../components/care/UpkeepLogSheet";
 import { useOpenUsage } from "../components/gear/UsageHost";
 import { useOffersUsage } from "../components/gear/UsageSection";
@@ -33,7 +33,18 @@ const GROUP_MIN = 6;
 const oneTap = (t: TaskView) =>
   t.scope.type === "equipment" ? t.kind === "calibrate" || t.kind === "clean" : isOneTap(t.kind);
 
-const what = (t: TaskView) => `${kindLabel(t.kind, t.text)} · ${t.scope.name}`;
+/** A pot with one plant is named after the plant; the pot is the secondary text. */
+const subject = (t: TaskView) => t.plant ?? t.scope.name;
+const where = (t: TaskView) =>
+  [
+    t.plant && t.plant !== t.scope.name ? t.plant : null,
+    t.scope.name,
+    t.scope.type === "equipment" ? t.scope.room : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+const taskLabel = (t: TaskView) => trayWords(t) ?? kindLabel(t.kind, t.text);
+const what = (t: TaskView) => `${taskLabel(t)} · ${subject(t)}`;
 const when = (t: TaskView, today: string) =>
   t.late_days > 0
     ? dueText(-t.late_days)
@@ -207,7 +218,7 @@ export function Today() {
           open
           scope={{ type: logging.scope.type, id: logging.scope.id }}
           kind={logging.kind}
-          place={logging.scope.name}
+          place={subject(logging)}
           text={logging.text}
           prefill={logging.litres === null ? undefined : { litres: logging.litres }}
           onClose={() => setLogging(null)}
@@ -308,7 +319,7 @@ function TaskRow({
                 openUsage({
                   log: { type: "maintenance" as const, id, kind: t.kind },
                   scope: { type: t.scope.type, id: t.scope.id },
-                  place: t.scope.name,
+                  place: subject(t),
                   when: strings.gear.used.justNow,
                 }),
             }
@@ -357,13 +368,11 @@ function TaskRow({
         <Icon name="check" size={18} />
       </button>
       <button type="button" className="task-main" disabled={doneToday} onClick={() => (oneTap(t) ? check() : onLog(t))}>
-        <span className="kit-row-title">{byTask ? t.scope.name : kindLabel(t.kind, t.text)}</span>
+        <span className="kit-row-title">{byTask ? subject(t) : taskLabel(t)}</span>
         {/* Two lines, nothing cut off: the task, then where and when (style guide §4.2). */}
         <span className="kit-row-sub task-sub">
-          {!byTask && (
-            <span className="task-where">
-              {[t.scope.name, t.scope.type === "equipment" ? t.scope.room : null].filter(Boolean).join(" · ")}
-            </span>
+          {(!byTask || (t.plant && t.plant !== t.scope.name)) && (
+            <span className="task-where">{byTask ? t.scope.name : where(t)}</span>
           )}
           <span className={t.state === "overdue" ? "task-late" : undefined}>
             {[doneToday ? strings.today.doneToday : null, when(t, today), t.hint].filter(Boolean).join(" · ")}

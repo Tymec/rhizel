@@ -18,6 +18,9 @@ import { lastPotLog, potContext } from "./pot.js";
 export type ButtonResult = "logged" | "ignored" | "nothing" | "duplicate" | "refused" | "failed";
 type Emit = (e: LiveEvent) => void;
 
+/** On a press event whose care failed: its redelivery tries the care again. */
+const CARE_FAILED = "failed";
+
 /** The roles a pot node's own reading has on its pot: the binding that says which pot the node is on. */
 const POT_ROLES = ["soil_moisture", "level_pot"];
 
@@ -43,15 +46,38 @@ export async function handleButtonPress(
       .values({ nodeId, type: "button_press", time: pressAt, data: {} })
       .onConflictDoNothing()
       .returning({ id: nodeEvent.id });
-    if (!ev) return "duplicate";
-    // The care in a savepoint: if it fails, the press is still kept (and the wake still answered), only unlogged.
+    let retry: string | null = null;
+    if (!ev) {
+      // A redelivered press does its care again only when the first try failed (locked: two redeliveries at
+      // once try it once).
+      const [old] = await outer
+        .select({ id: nodeEvent.id, data: nodeEvent.data })
+        .from(nodeEvent)
+        .where(and(eq(nodeEvent.nodeId, nodeId), eq(nodeEvent.type, "button_press"), eq(nodeEvent.time, pressAt)))
+        .for("update");
+      if (old?.data.care !== CARE_FAILED) return "duplicate";
+      retry = old.id;
+    }
+    const eventId = ev?.id ?? retry!;
+    // The care in a savepoint: if it fails, the press is still kept (and the wake still answered), only unlogged,
+    // and marked so its redelivery tries again.
     try {
-      return await outer.transaction((tx) => pressCare(tx, nodeId, pressAt, closedIds));
+      const res = await outer.transaction((tx) => pressCare(tx, nodeId, pressAt, closedIds));
+      if (retry)
+        await outer
+          .update(nodeEvent)
+          .set({ data: sql`${nodeEvent.data} - 'care'` })
+          .where(eq(nodeEvent.id, retry));
+      return res;
     } catch (err) {
       closedIds = [];
       // A failed query's own words are in its cause.
       const cause = (err as { cause?: unknown }).cause;
       i.log?.warn({ err: String(cause ?? err), node: nodeId }, "logging a button press's care failed");
+      await outer
+        .update(nodeEvent)
+        .set({ data: sql`${nodeEvent.data} || ${JSON.stringify({ care: CARE_FAILED })}::jsonb` })
+        .where(eq(nodeEvent.id, eventId));
       return "failed";
     }
   });

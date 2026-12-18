@@ -1,5 +1,5 @@
 import type { NodeView, PotType, TemplateView } from "@rhizel/shared";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { activity, node, nodeConfig } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
@@ -220,6 +220,40 @@ describe("templates", () => {
     }
   });
 
+  it("adopt publishes nothing when its transaction rolls back after the config was built", async () => {
+    const n = await newNode("soil_pot");
+    const rt = t.app.nodes!;
+    const real = rt.publish;
+    const sent: string[] = [];
+    rt.publish = async (topic, payload, opts) => {
+      if (topic.includes(n.id)) sent.push(topic);
+      return real(topic, payload, opts);
+    };
+    // The activity row is written after the config: failing it rolls back the whole adopt.
+    await t.db.execute(
+      sql.raw(`
+      CREATE FUNCTION test_fail_adopt() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'adopt fails'; END $$;
+      CREATE TRIGGER test_fail_adopt BEFORE INSERT ON activity FOR EACH ROW
+      WHEN (NEW.action = 'node.adopt' AND NEW.target_id = '${n.id}') EXECUTE FUNCTION test_fail_adopt();`),
+    );
+    try {
+      const res = await h.api("POST", `/api/nodes/${n.id}/adopt`, {
+        bindings: n.bindings,
+        template: { builtin: "soil_pot" },
+      });
+      expect(res.statusCode).toBe(500);
+      expect(sent).toEqual([]);
+      const [row] = await t.db.select().from(node).where(eq(node.id, n.id));
+      expect(row).toMatchObject({ status: "waiting", templateKey: null });
+    } finally {
+      rt.publish = real;
+      await t.db.execute(sql.raw("DROP TRIGGER test_fail_adopt ON activity; DROP FUNCTION test_fail_adopt();"));
+    }
+    // Once it can commit, the config goes out.
+    await h.ok("POST", `/api/nodes/${n.id}/adopt`, { bindings: n.bindings, template: { builtin: "soil_pot" } });
+  });
+
   it("apply refuses a node on another pot type, and changes none", async () => {
     const tpl = await makeTemplate();
     const soil = await adopted("soil_pot");
@@ -258,6 +292,27 @@ describe("templates", () => {
     await h.ok("POST", `/api/nodes/${n.id}/adopt`, { bindings, template: { builtin: "soil_pot" } });
     const [row] = await t.db.select().from(node).where(eq(node.id, n.id));
     expect(row).toMatchObject({ templateKey: "soil_pot" });
+  });
+
+  it("apply and PATCH pot take the pot type from the node's pot, not from another system it also reads", async () => {
+    const n = await newNode("soil_pot");
+    // A tote whose id sorts after the pot's: the old lookup (one of the node's systems) landed on it.
+    let tote = await h.tote(await h.room());
+    while (tote.id < n.systemId) tote = await h.tote(await h.room());
+    const bindings = [
+      ...n.bindings,
+      { entity_id: "air_temp", target_type: "system", target_id: tote.id, role: "air_temp" },
+    ];
+    await h.ok("POST", `/api/nodes/${n.id}/adopt`, { bindings });
+    await h.ok("POST", "/api/node-templates/apply", { template: { builtin: "soil_pot" }, node_ids: [n.id] });
+    const res = await h.api("POST", "/api/node-templates/apply", { template: { builtin: "kratky" }, node_ids: [n.id] });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.message).toMatch(/This template is for Kratky pots/);
+    const bad = await h.api("PATCH", `/api/nodes/${n.id}/pot`, { ports: { a: "float", b: "none" } });
+    expect(bad.json().error.message).toBe("This port doesn't fit a soil pot");
+    const v = await getNode(n.id);
+    expect(v.pot?.pot_type).toBe("soil_pot");
+    expect(v.pot?.watch.reason).not.toBe("not_pot");
   });
 
   it("adopting with a template sets the node's copy and ref", async () => {

@@ -20,7 +20,7 @@ import {
 import { HttpError, NotFoundError } from "../errors.js";
 import { makeNodePassword } from "../ingest/password.js";
 import { publishConfig, republishRackMasters } from "../nodes/config.js";
-import type { NodesRuntime } from "../nodes/runtime.js";
+import { type NodesRuntime, withHeldPublishes } from "../nodes/runtime.js";
 import { nodeRef } from "../nodes/service.js";
 import { instanceId } from "../settings/service.js";
 import { initialState, potTypeOf, type SimState, simMeta } from "./models.js";
@@ -75,7 +75,7 @@ export async function createSim(
   const password = makeNodePassword();
   const state = initialState(kind, password, new Date(), potType);
   await rt.broker.createNode(id, password, { simulatedBy: await instanceId(db) });
-  await db.transaction(async (tx) => {
+  await withHeldPublishes(db, rt, async (tx, held) => {
     await tx.insert(node).values({
       id,
       role,
@@ -90,7 +90,7 @@ export async function createSim(
       target: nodeRef({ id, name: null }),
       data: { kind, ...(kind === "pot" && { pot_type: state.pot_type }) },
     });
-    await publishConfig(tx, rt, id, tz);
+    await publishConfig(tx, held, id, tz);
   });
   await runner.start(id);
   return view(id, state, runner.running(id));
@@ -103,7 +103,7 @@ export async function removeSim(db: Db, rt: NodesRuntime, runner: SimRunner, id:
   await runner.clearRetained(id).catch(() => {});
   await rt.publish(topic.configDesired(id), "", { retain: true });
   if (await rt.broker.getClient(id)) await rt.broker.deleteNode(id);
-  await db.transaction(async (tx) => {
+  await withHeldPublishes(db, rt, async (tx, held) => {
     // Held first: a reading the ingest is writing right now lands before this deletes it, or waits and is dropped.
     await tx.select({ id: node.id }).from(node).where(eq(node.id, id)).for("update");
     for (const t of [sample, sample5m, sample1h]) await tx.delete(t).where(eq(t.nodeId, id));
@@ -116,7 +116,7 @@ export async function removeSim(db: Db, rt: NodesRuntime, runner: SimRunner, id:
     await tx.delete(entity).where(eq(entity.nodeId, id));
     await tx.delete(node).where(eq(node.id, id));
     // The rack's masters stop listing it in `rack_peers`.
-    if (r.rackId) await republishRackMasters(tx, rt, [r.rackId], tz, id);
+    if (r.rackId) await republishRackMasters(tx, held, [r.rackId], tz, id);
     await record(tx, { action: "sim.remove", target: nodeRef(r) });
   });
 }

@@ -168,13 +168,35 @@
   grid-template-columns: 340px minmax(0, 1fr);
   gap: 32px;
   align-items: start;
-  max-width: 1180px;
+  max-width: 1360px;
   margin: 0 auto;
   padding: 30px 40px 48px;
 }
 .node-split > .page {
   padding: 0;
   margin: 0;
+}
+/* Wide: sensors and settings on one side, the pot's own settings on the other, once both fit (about 340px each:
+   the node list and the side nav take the rest of a narrow desktop window). */
+.node-split > .page {
+  container: node-page / inline-size;
+}
+.node-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+@container node-page (width < 700px) {
+  .node-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.node-col {
+  min-width: 0;
+}
+.node-split > .page.page-narrow {
+  max-width: none;
 }
 .node-split-list {
   position: sticky;

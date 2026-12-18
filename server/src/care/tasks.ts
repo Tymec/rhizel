@@ -119,10 +119,22 @@ async function collectTasks(db: Executor, config: Config, { days, now = clockNow
   ]);
   const out: TaskView[] = [];
   const settling = await settlingByScope(db, now);
-  const view = (s: ScopeRef, t: Omit<TaskView, "scope" | "state" | "late_days" | "settling">): TaskView => {
+  // Who lives in each pot or vessel: a task of a pot with one plant is named after the plant.
+  const living = new Map<string, string[]>();
+  for (const [plantId, h] of homes) {
+    const p = info.get(`plant:${plantId}`);
+    if (p?.live) living.set(key(h), [...(living.get(key(h)) ?? []), p.name]);
+  }
+  const view = (
+    s: ScopeRef,
+    t: Omit<TaskView, "scope" | "state" | "late_days" | "settling" | "plant" | "system_type">,
+  ): TaskView => {
     const i = info.get(key(s))!;
+    const who = living.get(key(s));
     return {
       ...t,
+      plant: who?.length === 1 ? who[0]! : null,
+      system_type: i.systemType ?? null,
       settling: settling.get(key(s)) ?? null,
       scope: { type: s.type, id: s.id, name: i.name, room: i.room },
       state: careState(t.due, today),
@@ -131,8 +143,14 @@ async function collectTasks(db: Executor, config: Config, { days, now = clockNow
   };
 
   for (const s of scopes) {
-    for (const k of cares.get(key(s))!.kinds) {
+    const kinds = cares.get(key(s))!.kinds;
+    // One look per pot: while the tray check is listed for the same day or sooner, a plain "Check" would be a second
+    // task for the same look. Once the tray check is done the Check comes back on its own (it is never lost).
+    const tray = kinds.find((k) => k.kind === "check_trays" && k.rule_id && k.due);
+    const trayDue = tray && !(s.type === "system" && watched.get(s.id)?.has("check_trays")) ? tray.due : null;
+    for (const k of kinds) {
       if (!k.rule_id || !k.due || k.due > until) continue;
+      if (k.kind === "check" && trayDue && (trayDue <= k.due || trayDue <= today)) continue;
       // A node watching the kind (water level, a pot's moisture or float), or a device's fresh soil moisture,
       // decides when; the timed one is the fallback while neither is (offline, stale, uncalibrated, unverified,
       // trigger off).

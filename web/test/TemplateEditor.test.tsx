@@ -126,6 +126,23 @@ describe("Templates tab", () => {
     expect(await screen.findByText(T.update.done(1))).toBeInTheDocument();
   });
 
+  it("custom quiet hours are saved with the template", async () => {
+    const calls = api();
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: `${T.duplicate} Hydroculture` }));
+    const P = strings.nodes.pot;
+    const group = await screen.findByRole("group", { name: P.quietHours });
+    expect(within(group).getByRole("button", { name: P.quietGlobal })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(within(group).getByRole("button", { name: P.quietCustom }));
+    expect(screen.getByLabelText(P.quietFrom)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: T.save }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "POST" && c.path === "/api/node-templates")?.body).toMatchObject({
+        light: { quiet_mode: "custom", quiet_from: "22:00", quiet_to: "07:00" },
+      }),
+    );
+  });
+
   it("saving a template toasts", async () => {
     api();
     open();

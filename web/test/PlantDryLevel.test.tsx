@@ -18,10 +18,17 @@ const level = (over: Record<string, unknown> = {}) => ({
 });
 
 function api(
-  opts: { dry?: unknown; soil?: boolean; suggest?: boolean; overrides?: Record<string, unknown>; fail?: boolean } = {},
+  opts: {
+    dry?: unknown;
+    soil?: boolean;
+    suggest?: boolean;
+    overrides?: Record<string, unknown>;
+    fail?: boolean;
+    moisture?: unknown;
+  } = {},
 ) {
-  const { dry = level(), soil = true, suggest = true, overrides = {}, fail = false } = opts;
-  const p = plant({ dry_level: dry, care_overrides: overrides });
+  const { dry = level(), soil = true, suggest = true, overrides = {}, fail = false, moisture = null } = opts;
+  const p = plant({ dry_level: dry, care_overrides: overrides, soil_moisture: moisture });
   return mockApi({
     [`GET /api/plants/${pid}`]: p,
     "GET /api/species": species,
@@ -46,7 +53,68 @@ function api(
 const open = () => renderAt(<Plant />, { path: "/plants/:id", url: `/plants/${pid}` });
 const fold = async () => (await screen.findByText(strings.plantFocus.aboutPlant)).closest("details")!;
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+const M = strings.plant.moisture;
+const probe = (over: Record<string, unknown> = {}) => ({
+  value: 38,
+  unit: "%",
+  at: "2026-12-18T11:30:00Z",
+  calibrated: true,
+  node_id: "n-1",
+  entity_id: "soil_moisture",
+  ...over,
+});
+
+describe("a soil-pot plant's moisture card", () => {
+  it("shows the newest reading with its time and the dry level", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-18T15:00:00Z"));
+    api({ moisture: probe() });
+    open();
+    const card = await screen.findByRole("region", { name: M.title });
+    expect(card).toHaveTextContent("38 % · 11:30");
+    expect(card).toHaveTextContent("Dry at 30 %");
+    expect(within(card).getByRole("img", { name: "Soil moisture 38 %" })).toBeInTheDocument();
+    expect(within(card).queryByText(M.needsCalibrating, { exact: false })).toBeNull();
+  });
+
+  it("says how long ago an older reading was", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-18T15:00:00Z"));
+    api({ moisture: probe({ at: "2026-12-16T11:30:00Z" }) });
+    open();
+    const card = await screen.findByRole("region", { name: M.title });
+    expect(card).toHaveTextContent("38 % · 2 d ago");
+  });
+
+  it("says when there is no reading yet", async () => {
+    api({ moisture: probe({ value: null, at: null, calibrated: false }) });
+    open();
+    expect(await screen.findByText(M.noReading)).toBeInTheDocument();
+  });
+
+  it("links an uncalibrated probe to its calibration", async () => {
+    api({ moisture: probe({ calibrated: false }) });
+    open();
+    const card = await screen.findByRole("region", { name: M.title });
+    expect(card).toHaveTextContent(M.needsCalibrating);
+    expect(within(card).getByRole("link", { name: M.calibrate })).toHaveAttribute(
+      "href",
+      "/nodes/n-1?calibrate=soil_moisture",
+    );
+  });
+
+  it("has no card for a plant without a probe", async () => {
+    api();
+    open();
+    await fold();
+    expect(screen.queryByRole("region", { name: M.title })).toBeNull();
+  });
+});
 
 describe("a plant's dry level", () => {
   it("asks about a drier level when the learned one is higher", async () => {

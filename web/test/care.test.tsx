@@ -60,6 +60,18 @@ describe("care tiles", () => {
     expect(await tile(strings.careKinds.water!)).toHaveTextContent(strings.care.everyLearned(5));
   });
 
+  it("the tray check says what to do for the pot type", async () => {
+    setup({
+      "GET /api/care/status": [
+        {
+          scope: { type: "system", id: SYS_ID, name: "Basil jar", system_type: "kratky" },
+          kinds: [k("check_trays")],
+        },
+      ],
+    });
+    expect(await tile("Check under the jar is dry")).toBeInTheDocument();
+  });
+
   it("a one-tap kind saves on tap and offers Undo", async () => {
     const calls = setup();
     await userEvent.click(await tile(strings.careKinds.clean!));

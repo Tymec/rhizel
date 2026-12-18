@@ -366,6 +366,8 @@ describe("Plant page care", () => {
       }),
     );
     expect(await screen.findByRole("button", { name: strings.actions.undo })).toBeInTheDocument();
+    // The only plant in the pot is named in the toast; the pot is secondary.
+    expect(await screen.findByText(/ · Habanero 1$/)).toBeInTheDocument();
   });
 
   it("says how late a reminder is, and the most late one leads", async () => {

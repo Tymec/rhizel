@@ -10,6 +10,7 @@ import {
   READING_METRICS,
   RESERVOIR_KINDS,
   type ReadingInput,
+  type SystemType,
   type UpkeepScope,
   type UseView,
 } from "@rhizel/shared";
@@ -43,18 +44,25 @@ export function assertEquipmentKind(type: UpkeepScope, kind: CareKind): void {
   const message = equipmentKindError(kind);
   if (message) throw invalid(message);
 }
-export type ScopeInfo = ScopeRef & { name: string; room: string; live: boolean };
+export type ScopeInfo = ScopeRef & { name: string; room: string; live: boolean; systemType?: SystemType };
 
 /** Name, room and liveness of a care scope; 404 when it doesn't exist. Logging on a non-live scope is allowed (history). */
 export async function assertScope(tx: Executor, type: UpkeepScope, id: string): Promise<ScopeInfo> {
   if (type === "system") {
     const [row] = await tx
-      .select({ name: system.name, status: system.status, room: location.name })
+      .select({ name: system.name, status: system.status, room: location.name, type: system.type })
       .from(system)
       .innerJoin(location, eq(location.id, system.locationId))
       .where(eq(system.id, id));
     if (!row) throw new NotFoundError("No such system");
-    return { type, id, name: row.name, room: row.room, live: row.status !== "retired" };
+    return {
+      type,
+      id,
+      name: row.name,
+      room: row.room,
+      live: row.status !== "retired",
+      systemType: row.type as SystemType,
+    };
   }
   if (type === "equipment") {
     const [row] = await tx
@@ -112,7 +120,7 @@ export async function scopeInfos(
   const vesIds = [...new Set([...ids("vessel"), ...homeIds("vessel")])];
   const systems = sysIds.length
     ? await tx
-        .select({ id: system.id, name: system.name, status: system.status, room: location.name })
+        .select({ id: system.id, name: system.name, status: system.status, room: location.name, type: system.type })
         .from(system)
         .innerJoin(location, eq(location.id, system.locationId))
         .where(inArray(system.id, sysIds))
@@ -141,7 +149,14 @@ export async function scopeInfos(
       live: r.status === "active",
     });
   for (const r of systems)
-    info.set(`system:${r.id}`, { type: "system", id: r.id, name: r.name, room: r.room, live: r.status !== "retired" });
+    info.set(`system:${r.id}`, {
+      type: "system",
+      id: r.id,
+      name: r.name,
+      room: r.room,
+      live: r.status !== "retired",
+      systemType: r.type as SystemType,
+    });
   for (const r of vessels)
     info.set(`vessel:${r.id}`, { type: "vessel", id: r.id, name: r.name, room: r.room, live: r.status === "active" });
   for (const p of plants) {
