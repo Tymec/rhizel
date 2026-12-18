@@ -44,7 +44,7 @@ const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: fals
  * Pairing secrets, global Settings and interactive probe calibration stay in the app.
  */
 export function registerNodeTools(server: McpServer, { db, config, nodes }: McpDeps): void {
-  const view = (id: string) => getNode(db, nodes()?.missingLogins ?? new Set(), id, clockNow());
+  const view = (id: string) => getNode(db, config, nodes()?.missingLogins ?? new Set(), id, clockNow());
 
   server.registerTool(
     "list_nodes",

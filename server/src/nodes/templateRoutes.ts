@@ -28,6 +28,6 @@ export const templateRoutes: FastifyPluginAsyncZod = async (app) => {
     const tz = await timezoneFor(app.db, app.config);
     await app.db.transaction((tx) => applyTemplate(tx, rt, req.body.node_ids, req.body.template, tz));
     const missing = app.nodes?.missingLogins ?? new Set<string>();
-    return { nodes: await getNodes(app.db, missing, req.body.node_ids, clockNow()) };
+    return { nodes: await getNodes(app.db, app.config, missing, req.body.node_ids, clockNow()) };
   });
 };

@@ -1,9 +1,10 @@
 import { CmdSchema } from "@rhizel/protocol";
-import { addDays, todayIn } from "@rhizel/shared";
+import { addDays, type NodeView, todayIn } from "@rhizel/shared";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { potHooks } from "../src/care/potTasks.js";
-import { alert, careRule, node, task } from "../src/db/schema.js";
+import { useClock } from "../src/clock.js";
+import { alert, careRule, node, setting, task } from "../src/db/schema.js";
 import { EventBus } from "../src/events/bus.js";
 import { handleMessage, type IngestContext } from "../src/ingest/handle.js";
 import { SampleWriter } from "../src/ingest/writer.js";
@@ -11,12 +12,14 @@ import type { NodesRuntime } from "../src/nodes/runtime.js";
 import { WakeReply } from "../src/nodes/wakeReply.js";
 import { RulesEngine } from "../src/rules/engine.js";
 import { timezoneFor } from "../src/settings/service.js";
+import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 import { nodeId, potNode, seedMeta, unitMeta } from "./nodeHelpers.js";
 
 // MG design, contract change 3: every battery wake gets set_attention back, after its samples and the engine.
 
 let t: TestApp;
+const h = careApi(() => t);
 let bus: EventBus;
 let engine: RulesEngine;
 let writer: SampleWriter;
@@ -169,6 +172,43 @@ describe("wake reply", () => {
     await sleep(100);
     await w.idle();
     expect(repliesTo(p.nodeId).at(-1)!.body.args.state).toBe("attention");
+    // The node page shows the same light as the reply (the care-rule fallback and the grower's timezone).
+    const view = (await h.ok("GET", `/api/nodes/${p.nodeId}`)) as NodeView;
+    expect(view.light_state).toBe("attention");
+  });
+
+  it("the node page and the wake reply use the grower's day, not UTC", async () => {
+    // A reading task due "today" in a timezone already a day ahead of UTC counts on both.
+    await t.db
+      .insert(setting)
+      .values({ key: "timezone", value: "Pacific/Kiritimati" })
+      .onConflictDoUpdate({ target: setting.key, set: { value: "Pacific/Kiritimati" } });
+    // 12:00 UTC: already the next day at UTC+14.
+    const at = new Date(`${new Date().toISOString().slice(0, 10)}T12:00:00Z`);
+    const restore = useClock({ now: () => at });
+    try {
+      const p = await potNode(t, { potType: "kratky" });
+      const local = todayIn("Pacific/Kiritimati", at);
+      expect(local).not.toBe(todayIn("UTC", at));
+      await t.db.insert(task).values({
+        scopeType: "system",
+        scopeId: p.systemId,
+        kind: "top_up",
+        due: local,
+        source: "reading",
+        text: "x",
+      });
+      const view = (await h.ok("GET", `/api/nodes/${p.nodeId}`)) as NodeView;
+      expect(view.light_state).toBe("attention");
+      const w = wakeReply(10);
+      w.touch(p.nodeId);
+      await sleep(100);
+      await w.idle();
+      expect(repliesTo(p.nodeId).at(-1)!.body.args.state).toBe(view.light_state);
+    } finally {
+      restore();
+      await t.db.delete(setting).where(eq(setting.key, "timezone"));
+    }
   });
 
   it("a one-off reminder due today on the pot answers ok", async () => {

@@ -17,7 +17,7 @@ import type { Config } from "../config.js";
 import type { Db, Executor } from "../db/client.js";
 import { alert, binding, node, reservoir, site, system, task } from "../db/schema.js";
 import type { EventBus } from "../events/bus.js";
-import { getSettings } from "../settings/service.js";
+import { getSettings, timezoneFor } from "../settings/service.js";
 import { publishConfig } from "./config.js";
 import { sendCommand } from "./rpc.js";
 import type { NodesRuntime } from "./runtime.js";
@@ -159,6 +159,19 @@ export async function computeNodeAttention(
   return { state: "ok", since: null };
 }
 
+/**
+ * The node's light as its page shows it: in the grower's timezone and with the care-rule fallback, the same as the
+ * wake reply and LightSync send the node.
+ */
+export async function nodeAttention(
+  db: Executor,
+  config: Config,
+  nodeId: string,
+  now = clockNow(),
+): Promise<{ state: LightState; since: number | null }> {
+  return computeNodeAttention(db, nodeId, now, await timezoneFor(db, config), config);
+}
+
 /** The care kinds a pot node's button and readings deal with: the ones that make a pot's light attention. */
 const POT_ATTENTION_KINDS: readonly CareKind[] = ["water", "top_up", "fertilize", "mist", "check"];
 
@@ -268,7 +281,7 @@ export class LightSync {
       if (!n || n.status === "removed" || n.power !== "usb" || n.conn !== "online") return;
 
       const settings = await getSettings(db, config);
-      const { state, since } = await computeNodeAttention(db, nodeId, clockNow(), settings.timezone);
+      const { state, since } = await computeNodeAttention(db, nodeId, clockNow(), settings.timezone, config);
       out = state;
       if (!opts.force && this.lastSent.get(nodeId) === state) return;
 

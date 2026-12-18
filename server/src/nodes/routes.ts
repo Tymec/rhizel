@@ -44,7 +44,7 @@ const Params = z.object({ id: NodeIdSchema });
 /** Settings › Nodes (M2). Reads work without a broker; changes need one. */
 export const nodeRoutes: FastifyPluginAsyncZod = async (app) => {
   const missing = () => app.nodes?.missingLogins ?? new Set<string>();
-  const view = (id: string) => getNode(app.db, missing(), id, clockNow());
+  const view = (id: string) => getNode(app.db, app.config, missing(), id, clockNow());
 
   app.get("/api/nodes/broker", async (): Promise<BrokerInfo> => {
     const m = app.config.mqtt;
