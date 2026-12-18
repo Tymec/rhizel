@@ -10,8 +10,8 @@ import {
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { useAreas } from "../../api/areaQueries";
-import { type Scope, useCareStatus } from "../../api/careQueries";
-import { type useHealthIssues, useResolveIssue } from "../../api/plantQueries";
+import { type Scope, useCareStatus, useSettings } from "../../api/careQueries";
+import { useAnswerDryLevel, type useHealthIssues, useResolveIssue } from "../../api/plantQueries";
 import { useVessel } from "../../api/propagationQueries";
 import { type SpeciesView, useLocations, usePlants, useSpeciesIcons, useSystem } from "../../api/queries";
 import { useSingleFlight } from "../../api/singleFlight";
@@ -289,9 +289,21 @@ export function HistoryCard({
 const fmt = (r?: [number, number]) => (r ? `${r[0]}–${r[1]}` : "—");
 
 /** Care targets of the plant's stage: a headed section with its card (it sits inside "About this plant"). */
-export function CareTargets({ p, species, open }: { p: PlantView; species: SpeciesView; open: () => void }) {
+export function CareTargets({
+  p,
+  species,
+  open,
+  soil = false,
+}: {
+  p: PlantView;
+  species: SpeciesView;
+  open: () => void;
+  /** A soil pot has no water to hold pH or EC: only its dry level is a target. */
+  soil?: boolean;
+}) {
   const profile = effectiveProfile(species, p.stage.stage, p.care_overrides);
-  const shown = READING_METRICS.filter((m) => profile[m]);
+  const shown = soil ? [] : READING_METRICS.filter((m) => profile[m]);
+  const dry = p.dry_level;
   return (
     <section className="stack-tight" aria-label={strings.plant.careTargets}>
       <div className="section-h">
@@ -303,14 +315,62 @@ export function CareTargets({ p, species, open }: { p: PlantView; species: Speci
         )}
       </div>
       <Card className="plant-targets">
-        {shown.length === 0 && <p className="muted small">{strings.plant.noTargets}</p>}
+        {shown.length === 0 && !dry && <p className="muted small">{strings.plant.noTargets}</p>}
         {shown.map((m) => (
           <div key={m} className="target-row">
             <span>{strings.species.metrics[m]}</span>
             <span className="muted tabular">{fmt(profile[m])}</span>
           </div>
         ))}
+        {dry && (
+          <div className="target-row">
+            <span>{strings.plant.dry.label}</span>
+            <span className="muted tabular">
+              {strings.plant.dry.dryAt(dry.pct)} · {strings.plant.dry.sources[dry.source] ?? dry.source}
+            </span>
+          </div>
+        )}
       </Card>
     </section>
+  );
+}
+
+/**
+ * A learned dry level for a soil pot, as a question at the top of the page: accept it as the plant's own, or not now
+ * (either way it waits for five more waterings before asking again). Hidden while suggestions are switched off.
+ */
+export function DrySuggestion({ p }: { p: PlantView }) {
+  const answer = useSingleFlight(useAnswerDryLevel(p.id));
+  const settings = useSettings();
+  const dry = p.dry_level;
+  const D = strings.plant.dry;
+  if (!dry?.suggestion || p.status !== "alive" || !settings.data || settings.data.suggest_dry_levels === false)
+    return null;
+  const { pct, median_of } = dry.suggestion;
+  return (
+    <div className="alert-card">
+      <div className="alert-body">
+        <b>{pct > dry.pct ? D.sooner(p.name) : D.later(p.name)}</b>
+        <span className="muted small">{D.body(median_of, pct, dry.pct)}</span>
+      </div>
+      <div className="alert-actions">
+        <button
+          type="button"
+          className="button-main"
+          disabled={answer.isPending}
+          onClick={() => answer.mutate("accept")}
+        >
+          {D.accept(pct)}
+        </button>
+        <button
+          type="button"
+          className="button-soft"
+          disabled={answer.isPending}
+          onClick={() => answer.mutate("dismiss")}
+        >
+          {D.notNow}
+        </button>
+      </div>
+    </div>
   );
 }

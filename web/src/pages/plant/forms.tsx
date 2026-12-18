@@ -37,6 +37,7 @@ import { DateField } from "../../components/DateField";
 import { NumberField, num, SelectField, str, TextArea, TextField } from "../../components/fields";
 import { UsageSection, type UseRow, useUsePrefill } from "../../components/gear/UsageSection";
 import { Segmented } from "../../components/kit";
+import { MiniStepper } from "../../components/MiniStepper";
 import { OtherNames } from "../../components/OtherNames";
 import { errorText, SaveForm } from "../../components/SaveForm";
 import { useToast } from "../../components/Toast";
@@ -45,7 +46,18 @@ import { strings } from "../../strings";
 
 import { ParentPicker } from "./modifiers";
 
-export function TargetsForm({ p, species, onDone }: { p: PlantView; species: SpeciesView; onDone: () => void }) {
+export function TargetsForm({
+  p,
+  species,
+  soil = false,
+  onDone,
+}: {
+  p: PlantView;
+  species: SpeciesView;
+  /** A soil pot has no water chemistry to set: only its dry level, when a moisture probe reports it. */
+  soil?: boolean;
+  onDone: () => void;
+}) {
   const patch = useSingleFlight(usePatchPlant(p.id));
   const toast = useToast();
   const stage = p.stage.stage;
@@ -57,9 +69,15 @@ export function TargetsForm({ p, species, onDone }: { p: PlantView; species: Spe
         [string, string]
       >,
   );
+  // The stage's own dry level; null leaves it to the species (or the default).
+  const [dry, setDry] = useState<number | null>(p.care_overrides[stage]?.dry_pct ?? null);
   const save = () => {
     const prof: Profile = { ...(p.care_overrides[stage] ?? {}) };
-    for (const m of READING_METRICS) {
+    if (p.dry_level) {
+      if (dry === null) delete prof.dry_pct;
+      else prof.dry_pct = dry;
+    }
+    for (const m of soil ? [] : READING_METRICS) {
       const [lo, hi] = d[m];
       const a = num(lo),
         b = num(hi);
@@ -78,7 +96,31 @@ export function TargetsForm({ p, species, onDone }: { p: PlantView; species: Spe
   };
   return (
     <>
-      {READING_METRICS.map((m) => (
+      {p.dry_level && (
+        <div className="field">
+          <div className="stepper-head">
+            <span className="field-label">{strings.plant.dry.label}</span>
+            {dry !== null && (
+              <button type="button" className="link-button" onClick={() => setDry(null)}>
+                {strings.plant.dry.reset}
+              </button>
+            )}
+          </div>
+          <MiniStepper
+            label={strings.plant.dry.label}
+            value={dry ?? p.dry_level.pct}
+            min={0}
+            max={100}
+            step={5}
+            format={(v) => `${v} %`}
+            onChange={setDry}
+          />
+          {p.dry_level.species_pct !== null && (
+            <span className="muted small">{strings.plant.dry.speciesHint(p.dry_level.species_pct)}</span>
+          )}
+        </div>
+      )}
+      {(soil ? [] : READING_METRICS).map((m) => (
         <div key={m} className="row-2">
           <NumberField
             decimal

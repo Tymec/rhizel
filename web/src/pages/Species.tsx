@@ -95,6 +95,12 @@ function ProfileTable({ species }: { species: Species }) {
                   <dd>{p.fertilize_every_days}</dd>
                 </div>
               )}
+              {p.dry_pct !== undefined && (
+                <div>
+                  <dt>{strings.species.dryAt}</dt>
+                  <dd>{p.dry_pct} %</dd>
+                </div>
+              )}
               {p.light && (
                 <div>
                   <dt>{strings.species.light}</dt>

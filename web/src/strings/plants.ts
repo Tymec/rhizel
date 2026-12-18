@@ -161,6 +161,19 @@ export const plants = {
     min: "min",
     max: "max",
     noTargets: "No targets for this stage.",
+    dry: {
+      label: "Dry at",
+      dryAt: (pct: number) => `Dry at ${pct} %`,
+      sooner: (name: string) => `Water ${name} a bit sooner?`,
+      later: (name: string) => `Water ${name} a bit later?`,
+      body: (n: number, seen: number, now: number) =>
+        `The last ${n} times you watered, the soil was at about ${seen} %. It's set to dry at ${now} %.`,
+      accept: (pct: number) => `Dry at ${pct} %`,
+      notNow: "Not now",
+      sources: { plant: "yours", species: "species", default: "default" } as Record<string, string>,
+      speciesHint: (pct: number) => `The species says ${pct} %.`,
+      reset: "Reset",
+    },
     endedOn: (status: string, when: string) => `${status} · ${when}`,
     toasts: {
       details: "Details saved",

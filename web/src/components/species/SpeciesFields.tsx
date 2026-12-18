@@ -95,6 +95,11 @@ export function ProfileFields({
               </option>
             ))}
           </SelectField>
+          <NumberField
+            label={strings.species.dryAt}
+            value={draft.dry_pct}
+            onChange={(v) => set({ ...draft, dry_pct: v })}
+          />
           <TextArea label={strings.species.notes} value={draft.notes} onChange={(notes) => set({ ...draft, notes })} />
         </>
       )}

@@ -189,6 +189,7 @@ export const places = {
       dli: "Daily light (mol/day)",
     } as Record<string, string>,
     fertilizeEvery: "Feed every (days)",
+    dryAt: "Dry at (%)",
     light: "Light",
     lights: { low: "Low", medium: "Medium", bright_indirect: "Bright, indirect", direct: "Direct sun" } as Record<
       string,

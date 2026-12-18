@@ -28,6 +28,7 @@ import { useWide } from "../useWide";
 import { EntrySheet } from "./History";
 import {
   CareTargets,
+  DrySuggestion,
   HistoryCard,
   OpenIssue,
   PlantMoreCare,
@@ -127,9 +128,20 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
   const hasHarvests = !!harvests.data && harvests.data.stats.harvests > 0;
   const display = p.tracking === "display";
   const canHarvest = !NO_HARVEST.includes(stage) && !display && species?.harvest !== false;
-  const issueCards = openIssues.map((i) => (
-    <OpenIssue key={i.id} plantId={p.id} issue={i} onTreat={() => setTreating(i.id)} onEdit={() => setEditing(i.id)} />
-  ));
+  const issueCards = (
+    <>
+      <DrySuggestion p={p} />
+      {openIssues.map((i) => (
+        <OpenIssue
+          key={i.id}
+          plantId={p.id}
+          issue={i}
+          onTreat={() => setTreating(i.id)}
+          onEdit={() => setEditing(i.id)}
+        />
+      ))}
+    </>
+  );
   const whereBlock =
     pl?.type === "site" ? (
       <>
@@ -194,9 +206,10 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
       )}
     </Card>
   );
-  // pH, EC and water temperature: a soil pot has no water to hold them.
-  const targets = species && (pl?.type !== "site" || home.data) && home.data?.type !== "soil_pot" && (
-    <CareTargets p={p} species={species} open={() => setSheet("targets")} />
+  // pH, EC and water temperature: a soil pot has no water to hold them, only a dry level (with a moisture probe).
+  const soil = home.data?.type === "soil_pot";
+  const targets = species && (pl?.type !== "site" || home.data) && (!soil || p.dry_level) && (
+    <CareTargets p={p} species={species} open={() => setSheet("targets")} soil={soil} />
   );
   const history = (
     <section className="stack-tight" aria-label={strings.plant.history}>
@@ -365,7 +378,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
       >
         <PlantMoreCare
           scope={careScope}
-          soil={home.data?.type === "soil_pot"}
+          soil={soil}
           onPick={(t) => {
             close();
             careLog.log(t);
@@ -431,7 +444,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
         sub={strings.stages[stage] ?? stage}
         onClose={close}
       >
-        {species && <TargetsForm p={p} species={species} onDone={close} />}
+        {species && <TargetsForm p={p} species={species} soil={soil} onDone={close} />}
       </Sheet>
       <Sheet open={treating !== null} title={strings.plant.treatment} sub={p.name} onClose={() => setTreating(null)}>
         {treating && <TreatmentForm plantId={p.id} issueId={treating} onDone={() => setTreating(null)} />}
