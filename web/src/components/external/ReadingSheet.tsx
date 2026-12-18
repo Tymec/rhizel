@@ -57,7 +57,8 @@ export function ReadingSheet({
   source: { topic: string } | { payload: string };
   words: { on: string[]; off: string[] };
   onDone: (r: DraftReading) => void;
-  onRemove: () => void;
+  /** Left out for a reading not added yet: closing the sheet drops it. */
+  onRemove?: () => void;
   onClose: () => void;
 }) {
   const [metric, setMetric] = useState<ExtMetric | null>(reading.metric);
@@ -113,17 +114,12 @@ export function ReadingSheet({
       sub={R.sub(deviceName, reading.path)}
       onClose={onClose}
       footer={
-        <>
-          <button type="button" className="button-soft danger-text ext-remove" onClick={onRemove}>
-            {R.remove}
-          </button>
-          <button type="button" className="button-main" disabled={!ready} onClick={done}>
-            {R.done}
-          </button>
-        </>
+        <button type="button" className="button-main" disabled={!ready} onClick={done}>
+          {R.done}
+        </button>
       }
     >
-      <div className="stack">
+      <div className="stack ext-body">
         <fieldset className="ext-metrics">
           <legend className="field-label">{R.whatItIs}</legend>
           <div className="chip-row">
@@ -172,7 +168,7 @@ export function ReadingSheet({
           meta={R.adjustMeta(sc === "bad" || sc === null ? 1 : sc, off === "bad" || off === null ? 0 : off)}
         >
           <div className="stack">
-            <TextField label={R.path} hint={R.pathHint} value={path} onChange={setPath} />
+            <TextField label={R.path} className="ext-mono" hint={R.pathHint} value={path} onChange={setPath} />
             <div className="two-fields">
               <TextField
                 label={R.multiplyBy}
@@ -228,6 +224,11 @@ export function ReadingSheet({
               <small className="muted">{metric === "rh" ? R.limitsHintHumidity : R.limitsHint}</small>
             </div>
           </Fold>
+        )}
+        {onRemove && (
+          <button type="button" className="link-button danger-text sheet-remove" onClick={onRemove}>
+            {R.remove}
+          </button>
         )}
       </div>
     </Sheet>

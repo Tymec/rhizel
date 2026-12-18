@@ -59,6 +59,8 @@ describe("Add device", () => {
     expect(await within(reading).findByText("1,204 lx")).toBeInTheDocument();
     // Light has no limits to set.
     expect(within(reading).queryByText(X.reading.limitsFold)).toBeNull();
+    // A reading not added yet has nothing to remove: closing the sheet drops it.
+    expect(within(reading).queryByRole("button", { name: X.reading.remove })).toBeNull();
     await userEvent.click(within(reading).getByRole("button", { name: X.reading.done }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: X.metrics.lux })).toBeNull());
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: X.device.save }));
@@ -111,6 +113,9 @@ describe("Add device", () => {
     open();
     await userEvent.click(await screen.findByRole("button", { name: "Windowsill sensor" }));
     const dialog = await screen.findByRole("dialog");
+    // Only Save sits in the footer; Delete is a quiet link at the end of the form.
+    const foot = dialog.querySelector(".sheet-foot")!;
+    expect(within(foot as HTMLElement).getAllByRole("button").map((b) => b.textContent)).toEqual([X.device.save]);
     await userEvent.click(within(dialog).getByRole("button", { name: X.device.delete }));
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
     await userEvent.click(within(dialog).getByRole("button", { name: X.device.deleteConfirm }));

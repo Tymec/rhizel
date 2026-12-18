@@ -4,7 +4,7 @@ const X = {
   page: {
     title: "External devices",
     sub: "Sensors and plugs on your broker",
-    subBroker: (address: string) => `Sensors and plugs on your broker · broker at ${address}`,
+    subBroker: (address: string) => `Sensors and plugs on your broker at ${address}`,
     sectionHint: "Sensors and plugs on your broker",
     addDevice: "Add device",
     addLogin: "Add login",
@@ -199,7 +199,7 @@ const X = {
       equipment: "is read on equipment",
       space: "is read on an area, system, vessel or plant",
     },
-    row: (path: string, where: string) => `${path || "message"} → ${where}`,
+    rowTo: (where: string) => ` → ${where}`,
     rowWarn: (min: number | null, max: number | null, unit: string) =>
       min !== null && max !== null
         ? `warns outside ${min}–${max} ${unit}`.trim()
@@ -220,6 +220,7 @@ const X = {
     anotherPrefix: "Another prefix",
     removePrefix: "Remove this prefix",
     prefixLabel: (n: number) => `Prefix ${n}`,
+    prefixDup: "Give each prefix once",
     make: "Make login",
     save: "Save",
     cancel: "Cancel",

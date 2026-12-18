@@ -47,7 +47,7 @@ export function ExternalDevices() {
     <div className="ext-page">
       <div className="ext-head">
         <p className="muted settings-intro">{address ? P.subBroker(address) : P.sub}</p>
-        <button type="button" className="button-primary ext-add" onClick={() => setDevice("new")}>
+        <button type="button" className="link-button settings-add" onClick={() => setDevice("new")}>
           <Icon name="plus" size={16} />
           {P.addDevice}
         </button>

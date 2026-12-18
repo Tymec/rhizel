@@ -13,12 +13,7 @@
 }
 .ext-head .settings-intro {
   margin: 0;
-}
-.ext-add {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
+  flex: 1 1 220px;
 }
 .ext-cols {
   display: grid;
@@ -366,4 +361,30 @@
 .ext-metrics > legend {
   padding: 0;
   margin-bottom: 8px;
+}
+
+/* A reading row on the device sheet: its last value right-aligned before the chevron. */
+.ext-row-val {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--fs-md);
+  white-space: nowrap;
+}
+/* Listen is a small button under the message, not a full-width one. */
+.ext-listen {
+  width: auto;
+  min-height: 36px;
+  padding: 4px 14px;
+}
+@media (pointer: coarse) {
+  .ext-listen {
+    min-height: var(--tap);
+  }
+}
+.ext-mono {
+  font-family: ui-monospace, monospace;
+}
+/* Lines in the external sheets space by the stack's gap only, not a paragraph's own margins too. */
+:is(.ext-body, .ext-device-form) p {
+  margin: 0;
 }

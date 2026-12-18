@@ -20,6 +20,7 @@ import { useCreateDevice, useDeleteDevice, useExternal, usePatchDevice, usePeek 
 import { strings } from "../../strings";
 import { Fold } from "../Fold";
 import { num, TextField } from "../fields";
+import { Icon } from "../icons";
 import { errorText } from "../SaveForm";
 import { Sheet } from "../Sheet";
 import { Switch } from "../Switch";
@@ -70,7 +71,10 @@ export function DeviceSheet({ device, onClose }: { device: ExtDeviceView | null;
   const [name, setName] = useState(device?.name ?? "");
   const [topic, setTopic] = useState(device?.topic ?? "");
   const [enabled, setEnabled] = useState(device?.enabled ?? true);
-  const [hours, setHours] = useState(String((device?.stale_after_s ?? EXT_STALE_DEFAULT_S) / 3600));
+  const savedStaleS = device?.stale_after_s ?? EXT_STALE_DEFAULT_S;
+  // Shown to two decimals (300 s is 0.08 h, not 0.0833…); left alone, it saves the exact seconds it had.
+  const savedHours = String(Math.round(savedStaleS / 36) / 100);
+  const [hours, setHours] = useState(savedHours);
   const [onWords, setOnWords] = useState((device?.on_words ?? [...EXT_ON_WORDS]).join(", "));
   const [offWords, setOffWords] = useState((device?.off_words ?? [...EXT_OFF_WORDS]).join(", "));
   const [readings, setReadings] = useState<DraftReading[]>(() => (device?.readings ?? []).map(toDraft));
@@ -85,7 +89,7 @@ export function DeviceSheet({ device, onClose }: { device: ExtDeviceView | null;
   const [error, setError] = useState<string | null>(null);
 
   const topicError = topic.trim() === "" ? null : validateExtTopic(topic.trim());
-  const staleS = Math.round((num(hours) ?? Number.NaN) * 3600);
+  const staleS = hours === savedHours ? savedStaleS : Math.round((num(hours) ?? Number.NaN) * 3600);
   const staleOk = staleS >= EXT_STALE_RANGE_S[0] && staleS <= EXT_STALE_RANGE_S[1];
   const prefixes = (ext.data?.logins ?? []).flatMap((l) => l.prefixes);
   const covered = underPrefix(topic.trim(), prefixes);
@@ -213,22 +217,12 @@ export function DeviceSheet({ device, onClose }: { device: ExtDeviceView | null;
         open
         size="wide"
         title={device ? device.name : D.addTitle}
-        sub={device ? device.topic : D.addSub}
+        sub={device ? <code>{device.topic}</code> : D.addSub}
         onClose={onClose}
         footer={
-          <>
-            {device && !asking && (
-              <button type="button" className="button-soft danger-text ext-remove" onClick={() => setAsking(true)}>
-                {D.delete}
-              </button>
-            )}
-            <button type="button" className="button-soft" onClick={onClose}>
-              {D.cancel}
-            </button>
-            <button type="button" className="button-main" disabled={!canSave || busy} onClick={save}>
-              {D.save}
-            </button>
-          </>
+          <button type="button" className="button-main" disabled={!canSave || busy} onClick={save}>
+            {D.save}
+          </button>
         }
       >
         <div className="ext-device-form">
@@ -236,6 +230,7 @@ export function DeviceSheet({ device, onClose }: { device: ExtDeviceView | null;
             <TextField label={D.name} required value={name} onChange={setName} maxLength={80} focusFirst={!device} />
             <TextField
               label={D.topic}
+              className="ext-mono"
               required
               value={topic}
               onChange={(v) => {
@@ -281,7 +276,7 @@ export function DeviceSheet({ device, onClose }: { device: ExtDeviceView | null;
               {message && !message.json && <p className="muted small">{D.notJson}</p>}
               <button
                 type="button"
-                className="button-soft"
+                className="button-soft ext-listen"
                 disabled={!topic.trim() || !!topicError || peek.isPending}
                 onClick={listen}
               >
@@ -307,7 +302,11 @@ export function DeviceSheet({ device, onClose }: { device: ExtDeviceView | null;
                             aria-label={has ? l.path || D.pickAll : D.addLabel(l.path || D.pickAll)}
                             onClick={() => openLeaf(l)}
                           >
-                            <span className="ellipsis">{l.path || D.pickAll}</span>
+                            {l.path ? (
+                              <code className="ellipsis">{l.path}</code>
+                            ) : (
+                              <span className="ellipsis">{D.pickAll}</span>
+                            )}
                             <span className="tabular ext-leaf-val">{leafText(l.value)}</span>
                             <span className="ext-leaf-act">
                               {has ? `✓ ${l.metric ? X.metricShort[l.metric] : D.added}` : `+ ${D.add}`}
@@ -340,11 +339,13 @@ export function DeviceSheet({ device, onClose }: { device: ExtDeviceView | null;
                             {r.metric ? X.metrics[r.metric] : r.path || D.pickAll}
                           </span>
                           <span className="kit-row-sub ellipsis">
-                            {R.row(r.path, row.where)}
-                            {r.shown ? ` · ${r.shown}` : ""}
+                            <code>{r.path || D.pickAll}</code>
+                            {R.rowTo(row.where)}
                             {row.warn ? ` · ${row.warn}` : ""}
                           </span>
                         </span>
+                        {r.shown && <span className="ext-row-val tabular">{r.shown}</span>}
+                        <Icon name="forward" size={18} />
                       </button>
                     );
                   })}
@@ -399,6 +400,11 @@ export function DeviceSheet({ device, onClose }: { device: ExtDeviceView | null;
                 {error}
               </p>
             )}
+            {device && !asking && (
+              <button type="button" className="link-button danger-text sheet-remove" onClick={() => setAsking(true)}>
+                {D.delete}
+              </button>
+            )}
           </div>
         </div>
       </Sheet>
@@ -418,10 +424,14 @@ export function DeviceSheet({ device, onClose }: { device: ExtDeviceView | null;
           source={source()}
           words={{ on: onList, off: offList }}
           onClose={() => setEditing(null)}
-          onRemove={() => {
-            setReadings((rs) => rs.filter((r) => r.key !== editing.draft.key));
-            setEditing(null);
-          }}
+          onRemove={
+            editing.isNew
+              ? undefined
+              : () => {
+                  setReadings((rs) => rs.filter((r) => r.key !== editing.draft.key));
+                  setEditing(null);
+                }
+          }
           onDone={(r) => {
             setReadings((rs) => (editing.isNew ? [...rs, r] : rs.map((x) => (x.key === r.key ? r : x))));
             setEditing(null);

@@ -108,22 +108,17 @@ export function LoginSheet({ login, onClose }: { login: ExtLoginView | null; onC
       sub={login ? <code>{login.username}</code> : L.addSub}
       onClose={onClose}
       footer={
-        <>
-          <button type="button" className="button-soft" onClick={onClose}>
-            {L.cancel}
-          </button>
-          <button
-            type="button"
-            className="button-main"
-            disabled={!ok || create.isPending || patch.isPending}
-            onClick={submit}
-          >
-            {login ? L.save : L.make}
-          </button>
-        </>
+        <button
+          type="button"
+          className="button-main"
+          disabled={!ok || create.isPending || patch.isPending}
+          onClick={submit}
+        >
+          {login ? L.save : L.make}
+        </button>
       }
     >
-      <div className="stack">
+      <div className="stack ext-body">
         <TextField
           label={L.name}
           required
@@ -139,13 +134,12 @@ export function LoginSheet({ login, onClose }: { login: ExtLoginView | null; onC
             <div key={i} className="ext-prefix">
               <TextField
                 label={L.prefixLabel(i + 1)}
+                className="ext-mono"
                 value={p}
                 onChange={(v) => setPrefix(i, v)}
                 unit={L.prefixSuffix}
                 invalid={errs[i] !== null}
-                hint={
-                  errs[i] ? (errs[i] === "dup" ? "Give each prefix once" : EXT_MESSAGES.topic[errs[i]!]) : undefined
-                }
+                hint={errs[i] ? (errs[i] === "dup" ? L.prefixDup : EXT_MESSAGES.topic[errs[i]!]) : undefined}
               />
               {prefixes.length > 1 && (
                 <button
@@ -175,7 +169,7 @@ export function LoginSheet({ login, onClose }: { login: ExtLoginView | null; onC
           <p className="notice-warn small">{heldElsewhere ? L.takeOver : X.page.needsPassword}</p>
         )}
         {login && ask === null && (
-          <>
+          <div className="kit-card">
             <button type="button" className="kit-row" onClick={() => setAsk("password")}>
               <span className="kit-row-main">
                 <span className="kit-row-title">{L.newPassword}</span>
@@ -183,10 +177,7 @@ export function LoginSheet({ login, onClose }: { login: ExtLoginView | null; onC
               </span>
               <Icon name="forward" size={18} />
             </button>
-            <button type="button" className="button-soft danger-text" onClick={() => setAsk("delete")}>
-              {L.delete}
-            </button>
-          </>
+          </div>
         )}
         {ask === "password" && (
           <div className="notice-warn stack-tight" role="alert">
@@ -218,6 +209,11 @@ export function LoginSheet({ login, onClose }: { login: ExtLoginView | null; onC
           <p className="form-error" role="alert">
             {error}
           </p>
+        )}
+        {login && ask === null && (
+          <button type="button" className="link-button danger-text sheet-remove" onClick={() => setAsk("delete")}>
+            {L.delete}
+          </button>
         )}
       </div>
     </Sheet>
@@ -286,7 +282,7 @@ function LoginMade({
         </>
       }
     >
-      <div className="stack">
+      <div className="stack ext-body">
         <dl className="ext-facts">
           <dt>{L.broker}</dt>
           <dd>

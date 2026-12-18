@@ -66,9 +66,7 @@ export function PlaceSelect({
   const current = value ? `${value.type}:${value.id}` : "";
   return (
     <div className="field">
-      <label htmlFor={id} className="field-req">
-        {R.where}
-      </label>
+      <label htmlFor={id}>{R.where}</label>
       <select
         id={id}
         value={current}
