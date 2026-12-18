@@ -267,3 +267,73 @@
   position: absolute;
   inset: -8px -4px;
 }
+
+/* Topic browser (MQ): login chips, then the topics heard as rows that pick one. */
+.ext-browse-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ext-browse-chips .chip-button {
+  min-height: 36px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (pointer: coarse), (max-width: 899px) {
+  .ext-browse-chips .chip-button {
+    min-height: var(--tap);
+  }
+}
+.ext-browse-listen {
+  justify-self: start;
+}
+@media (max-width: 899px) {
+  .ext-browse-listen {
+    justify-self: stretch;
+  }
+}
+.ext-topic {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 8px 12px;
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.ext-topic:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.ext-topic:not(:disabled):hover {
+  background: var(--surface-2);
+}
+.ext-topic-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.ext-topic-main code {
+  font-family: ui-monospace, monospace;
+  font-size: var(--fs-sm);
+}
+.ext-topic-mark {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.ext-browse-open {
+  justify-self: start;
+}

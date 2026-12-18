@@ -1,5 +1,7 @@
 import type {
   EnvTarget,
+  ExtBrowseInput,
+  ExtBrowseView,
   ExtDeviceInput,
   ExtDevicePatch,
   ExtDeviceView,
@@ -76,6 +78,16 @@ export const usePeek = () =>
   useMutation({
     mutationFn: (body: { topic: string; wait_s?: number }) =>
       apiFetch<ExtPeekView>("/api/external/peek", { method: "POST", json: body, timeoutMs: 45_000 }),
+  });
+
+/**
+ * The topic browser: lists the topics heard under a login's prefixes, or one prefix, for `wait_s` seconds. The server
+ * answers 429 while another browse runs, 404 for a login that is gone and 503 without a broker. Stores nothing.
+ */
+export const useBrowse = () =>
+  useMutation({
+    mutationFn: (body: ExtBrowseInput) =>
+      apiFetch<ExtBrowseView>("/api/external/browse", { method: "POST", json: body, timeoutMs: 45_000 }),
   });
 
 export type PreviewBody = {

@@ -4,6 +4,7 @@ import {
   EXT_ON_WORDS,
   EXT_STALE_DEFAULT_S,
   EXT_STALE_RANGE_S,
+  type ExtBrowseTopicView,
   type ExtDeviceInput,
   type ExtDeviceView,
   type ExtLeaf,
@@ -24,6 +25,7 @@ import { Switch } from "../Switch";
 import { useToast } from "../Toast";
 import { agoText, metricText } from "./externalWords";
 import { type DraftReading, ReadingSheet } from "./ReadingSheet";
+import { browsedMessage, TopicBrowser } from "./TopicBrowser";
 
 const X = strings.external;
 const D = X.device;
@@ -73,6 +75,9 @@ export function DeviceSheet({ device, onClose }: { device: ExtDeviceView | null;
   const [readings, setReadings] = useState<DraftReading[]>(() => (device?.readings ?? []).map(toDraft));
   const [editing, setEditing] = useState<{ draft: DraftReading; isNew: boolean } | null>(null);
   const [message, setMessage] = useState<ExtMessageView | null>(null);
+  /** The message is the topic browser's: its values only, not the whole message. */
+  const [browsed, setBrowsed] = useState(false);
+  const [browsing, setBrowsing] = useState(false);
   const [heard, setHeard] = useState<"none" | "silent" | null>(null);
   const [listenError, setListenError] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
@@ -96,11 +101,15 @@ export function DeviceSheet({ device, onClose }: { device: ExtDeviceView | null;
       { topic: topic.trim(), wait_s: 10 },
       {
         onSuccess: (r) => {
-          setMessage(r.message);
-          setHeard(r.message ? null : "none");
+          // A listen that hears nothing keeps what the browser heard.
+          if (r.message || !browsed) {
+            setMessage(r.message);
+            setBrowsed(false);
+          }
+          setHeard(r.message || browsed ? null : "none");
         },
         onError: (err) => {
-          setMessage(null);
+          if (!browsed) setMessage(null);
           setListenError(
             err instanceof ApiRequestError && err.status === 429
               ? D.rateLimited
@@ -133,7 +142,18 @@ export function DeviceSheet({ device, onClose }: { device: ExtDeviceView | null;
   };
 
   const source = (): { topic: string } | { payload: string } =>
-    message && message.size <= message.text.length ? { payload: message.text } : { topic: topic.trim() };
+    message && ((browsed && message.text !== "") || message.size <= message.text.length)
+      ? { payload: message.text }
+      : { topic: topic.trim() };
+
+  const pickTopic = (t: ExtBrowseTopicView) => {
+    setTopic(t.topic);
+    setMessage(browsedMessage(t));
+    setBrowsed(true);
+    setHeard(null);
+    setListenError(null);
+    setBrowsing(false);
+  };
 
   const save = () => {
     setError(null);
@@ -217,12 +237,16 @@ export function DeviceSheet({ device, onClose }: { device: ExtDeviceView | null;
               onChange={(v) => {
                 setTopic(v);
                 setMessage(null);
+                setBrowsed(false);
                 setHeard(null);
                 setListenError(null);
               }}
               invalid={topicError !== null}
               hint={topicError ? EXT_MESSAGES.topic[topicError] : D.topicHint}
             />
+            <button type="button" className="button-soft ext-browse-open" onClick={() => setBrowsing(true)}>
+              {D.browse}
+            </button>
             {topic.trim() !== "" && !topicError && ext.data && !covered && (
               <p className="notice-warn small">{D.noLogin(topic.trim())}</p>
             )}
@@ -235,7 +259,9 @@ export function DeviceSheet({ device, onClose }: { device: ExtDeviceView | null;
                   </span>
                 )}
               </div>
-              {message ? (
+              {message && browsed ? (
+                <p className="muted small">{D.browsedNote}</p>
+              ) : message ? (
                 <pre className="ext-payload">{message.text}</pre>
               ) : heard === "none" ? (
                 <p className="notice-warn small">
@@ -371,6 +397,15 @@ export function DeviceSheet({ device, onClose }: { device: ExtDeviceView | null;
           </div>
         </div>
       </Sheet>
+      {browsing && (
+        <TopicBrowser
+          logins={ext.data?.logins ?? []}
+          topic={topic.trim()}
+          deviceId={device?.id ?? null}
+          onPick={pickTopic}
+          onClose={() => setBrowsing(false)}
+        />
+      )}
       {editing && (
         <ReadingSheet
           reading={editing.draft}
