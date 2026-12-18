@@ -30,10 +30,22 @@ function facts(e: ActivityEntry, tz?: string): string[] {
     const from = (d.from as { label?: string } | null)?.label;
     if (from) out.push(`From ${from}`);
   }
+  if (e.action === "node.button") out.push(...pressFacts(d));
   if (e.action === "batch.ungraduate") out.push(...putBackFacts(d, tz));
   if (typeof d.reason === "string" && d.reason) out.push(d.reason);
   if (typeof d.note === "string" && d.note) out.push(d.note);
   return out;
+}
+
+/** What a press closed and which kinds it left out, beside the node and the time the row already shows. */
+function pressFacts(d: Record<string, unknown>): string[] {
+  const kinds = Array.isArray(d.kinds) ? (d.kinds as CareKind[]) : [];
+  const skipped = Array.isArray(d.skipped) ? (d.skipped as CareKind[]) : [];
+  const closed = Array.isArray(d.task_ids) && d.task_ids.length > 0;
+  return [
+    ...(closed ? [kinds.length === 1 ? T.press.closed(kindLabel(kinds[0]!)) : T.press.closedMany] : []),
+    ...skipped.map((k) => T.press.skipped(kindLabel(k))),
+  ];
 }
 
 type Kept = { kind: CareKind; text?: string | null };

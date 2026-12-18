@@ -5,6 +5,7 @@ import { USER, withActor } from "../src/activity/context.js";
 import { addMaintenance } from "../src/care/logs.js";
 import { potHooks } from "../src/care/potTasks.js";
 import { completeTask } from "../src/care/tasks.js";
+import { careEvents } from "../src/care/timeline.js";
 import { maintenance, node, nodeEvent, system, task } from "../src/db/schema.js";
 import { EventBus } from "../src/events/bus.js";
 import { handleMessage, type IngestContext } from "../src/ingest/handle.js";
@@ -316,5 +317,16 @@ describe("button press", () => {
     expect(logs).toHaveLength(1);
     const [tk] = await readingTasks(p.systemId);
     expect(tk).toMatchObject({ state: "done", maintenanceId: logs[0]!.id });
+  });
+
+  it("the pot's history names the node a button log came from", async () => {
+    const p = await pot("soil_pot");
+    await t.db.update(node).set({ name: "Fig pot node" }).where(eq(node.id, p.nodeId));
+    expect(await press(p.nodeId, ago(1))).toBe("logged");
+    const events = await careEvents(t.db, [{ type: "system", id: p.systemId }]);
+    expect(events.find((e) => e.kind === "maintenance")?.data).toMatchObject({
+      via: "button",
+      via_button: "Fig pot node",
+    });
   });
 });

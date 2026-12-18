@@ -1,6 +1,6 @@
 import type { ActivityEntry } from "@rhizel/shared";
 import { describe, expect, it } from "vitest";
-import { entryWhat, targetPath } from "../src/components/activityWords";
+import { changeLines, entryWhat, targetPath } from "../src/components/activityWords";
 
 const calibrated = (data: Record<string, unknown>) =>
   entryWhat({ action: "node.calibrate", data } as unknown as ActivityEntry);
@@ -89,5 +89,67 @@ describe("extras in Activity", () => {
     expect(what("settings.update", { changes: { "extras.costs": [false, true] } })).toBe("Costs enabled");
     expect(what("settings.update", { changes: { "extras.nodes": [true, false] } })).toBe("Sensor nodes disabled");
     expect(what("settings.update", { changes: { timezone: ["a", "b"] } })).toBe("Changed settings");
+  });
+});
+
+describe("the node's button in Activity", () => {
+  it("a logged press says what it logged, in the past tense", () => {
+    expect(what("node.button", { result: "logged", kinds: ["water"] })).toBe("Watered with the button");
+    expect(what("node.button", { result: "logged", kinds: ["top_up"] })).toBe("Topped up with the button");
+    expect(what("node.button", { result: "logged", kinds: ["fertilize", "water"] })).toBe(
+      "Fed and watered with the button",
+    );
+    expect(what("node.button", { result: "logged", kinds: ["mist"] })).toBe("Misted with the button");
+    expect(what("node.button", { result: "logged", kinds: ["check"] })).toBe("Checked with the button");
+  });
+
+  it("an ignored press shows its reason", () => {
+    expect(what("node.button", { result: "ignored", reason: "recent_log", minutes_ago: 1, kinds: ["water"] })).toBe(
+      "Button ignored: already watered 1 min ago",
+    );
+    expect(what("node.button", { result: "ignored", reason: "recent_log", minutes_ago: 0, kinds: ["top_up"] })).toBe(
+      "Button ignored: already topped up just now",
+    );
+    expect(what("node.button", { result: "ignored", reason: "newer_log", minutes_ago: 0, kinds: ["water"] })).toBe(
+      "Button ignored: a newer log exists",
+    );
+  });
+});
+
+describe("node templates and pot settings in Activity", () => {
+  it("template actions read plainly", () => {
+    expect(what("node_template.create", { pot_type: "soil_pot" })).toBe("Added node template");
+    expect(what("node_template.update", {})).toBe("Changed node template");
+    expect(what("node_template.delete", { nodes: 0 })).toBe("Deleted node template");
+    expect(what("node_template.delete", { nodes: 2 })).toBe("Deleted node template (2 nodes keep their own copy)");
+    expect(what("node.apply_template", { template: { key: "soil_pot", name: "Soil pot" } })).toBe(
+      "Applied the node template Soil pot",
+    );
+    expect(what("node.pot", {})).toBe("Changed pot node settings");
+  });
+
+  it("a settings change shows its before and after in words, never as JSON", () => {
+    const lines = changeLines({
+      changes: {
+        trigger: [{ mode: "off" }, { mode: "after_days", days: 3 }],
+        button: ["nothing", "watered"],
+        ports: [
+          { a: "moisture", b: "none" },
+          { a: "float", b: "water_temp" },
+        ],
+        report_s: [10800, 3600],
+      },
+    });
+    expect(lines).toEqual([
+      "When it's due: Off → After 3 d",
+      "Button: Nothing → Water or top up",
+      "Ports: A Moisture probe, B Nothing plugged in → A Water level float, B Water temperature",
+      "Wake every: 3 h → 1 h",
+    ]);
+  });
+
+  it("the dry level answer reads in words", () => {
+    expect(what("plant.dry_level", { answer: "accept", pct: 35 })).toBe("Dry level set to 35 %");
+    expect(what("plant.dry_level", { answer: "dismiss", pct: 35 })).toBe("Kept the dry level, not 35 %");
   });
 });

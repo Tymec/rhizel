@@ -256,6 +256,7 @@ export const plants = {
       if (typeof d.litres === "number") parts.push(`${d.litres} L`);
       if (typeof d.ml === "number") parts.push([d.product, `${d.ml} ml`].filter(Boolean).join(" "));
       if (typeof d.scope_name === "string") parts.push(d.scope_name);
+      if (typeof d.via_button === "string") parts.push(`button on ${d.via_button}`);
       return parts.join(" · ");
     },
     reading: (ph: number | null, ec: number | null, water: number | null) =>

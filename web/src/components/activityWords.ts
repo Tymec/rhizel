@@ -32,6 +32,12 @@ const readings = (d: D) =>
     .join(", ");
 /** 900 → "15 min", 10800 → "3 h". */
 const wake = (s: number) => (s % 3600 === 0 ? `${s / 3600} h` : `${Math.round(s / 60)} min`);
+const press = (d: D) => {
+  const kinds = Array.isArray(d.kinds) ? (d.kinds as string[]) : [];
+  const words = kinds.map((k) => T.press.done[k] ?? k);
+  // "fed and watered": the first word capitalised by the line, the rest as they are.
+  return words.join(" and ");
+};
 const stage = (s: unknown) => strings.stages[String(s)] ?? String(s);
 
 /** What happened, without the target: "Logged Top up", "Moved → DWC tote A". */
@@ -181,13 +187,18 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
   "node.calibrate": (d) => T.calibrated(d.entity_id ? entityWords(String(d.entity_id)) : T.probe),
   "node.identify": () => "Blinked node light",
   "node.test_light": () => "Tested node status light",
-  "node.button": () => "Pressed the node's button",
+  "node.button": (d) => {
+    if (d.result !== "ignored") return d.kinds ? T.press.logged(press(d)) : "Pressed the node's button";
+    return T.press.ignored(
+      d.reason === "newer_log" ? T.press.newer : T.press.already(press(d), Math.round(num(d.minutes_ago) || 0)),
+    );
+  },
   "node_template.create": () => "Added node template",
   "node_template.update": () => "Changed node template",
-  "node_template.delete": () => "Deleted node template",
-  "node.apply_template": () => "Applied a node template",
+  "node_template.delete": (d) => T.templateDeleted(num(d.nodes) || 0),
+  "node.apply_template": (d) => T.templateApplied(String((d.template as { name?: string } | undefined)?.name ?? "")),
   "node.pot": () => "Changed pot node settings",
-  "plant.dry_level": () => "Changed dry level",
+  "plant.dry_level": (d) => (d.answer === "accept" ? T.dryLevelSet(num(d.pct)) : T.dryLevelKept(num(d.pct))),
   "safety.ack": () => SA.ack,
   "safety.silence": (d) => SA.silence(num(d.minutes) || 15),
   "safety.maintenance": (d) =>
@@ -225,13 +236,30 @@ const show = (v: unknown): string => {
   return String(v);
 };
 
+/** A pot node setting's value in words; null for any other field. */
+function potValue(field: string, v: unknown): string | null {
+  const P = strings.nodes.pot;
+  if (field === "trigger" && v && typeof v === "object") {
+    const t = v as { mode?: string; days?: number };
+    return t.mode === "now" ? T.triggerNow : t.mode === "after_days" ? T.triggerAfter(num(t.days)) : T.triggerOff;
+  }
+  if (field === "button") return T.buttonWords[String(v)] ?? String(v);
+  if (field === "ports" && v && typeof v === "object") {
+    const p = v as { a?: string; b?: string };
+    return T.portSides(P.portKinds[String(p.a)] ?? String(p.a), P.portKinds[String(p.b)] ?? String(p.b));
+  }
+  if (field === "report_s" && typeof v === "number") return wake(v);
+  if (field === "pot_type") return P.potTypes[String(v)] ?? String(v);
+  return null;
+}
+
 /** data.changes as lines: "Name: Before → After". */
 export function changeLines(d: D): string[] {
   const c = d.changes as Record<string, [unknown, unknown]> | undefined;
   if (!c) return [];
   return Object.entries(c).map(([field, [a, b]]) => {
     const name = T.fields[field] ?? field;
-    const fmt = field === "stage" ? stage : show;
+    const fmt = field === "stage" ? stage : (v: unknown) => potValue(field, v) ?? show(v);
     return `${name}: ${fmt(a)} → ${fmt(b)}`;
   });
 }

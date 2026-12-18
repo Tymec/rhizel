@@ -1,10 +1,10 @@
 import type { TimelineEvent, UpkeepScope } from "@rhizel/shared";
-import { and, desc, eq, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { withVia } from "../activity/query.js";
 import { logCosts } from "../costs/scope.js";
 import type { Executor } from "../db/client.js";
-import { maintenance, manualReading, photo, system, systemLog } from "../db/schema.js";
+import { maintenance, manualReading, node, photo, system, systemLog } from "../db/schema.js";
 import { timelineUses } from "../gear/uses.js";
 import { nodeTimeline } from "../nodes/timeline.js";
 import { alertTimeline } from "../rules/alerts.js";
@@ -51,6 +51,20 @@ export async function careEvents(
     );
   const nameOf = (type: string, id: string) => windows.find((w) => w.type === type && w.id === id)?.name;
   const uses = await timelineUses(db, { maintenance: logs.map((m) => m.id) });
+  // A log a pot node's button made names that node ("button on <node>").
+  const buttonIds = [
+    ...new Set(
+      logs.flatMap((m) => (m.data.via === "button" && typeof m.data.node_id === "string" ? [m.data.node_id] : [])),
+    ),
+  ];
+  const nodeNames = new Map(
+    buttonIds.length
+      ? (await db.select({ id: node.id, name: node.name }).from(node).where(inArray(node.id, buttonIds))).map((n) => [
+          n.id,
+          n.name,
+        ])
+      : [],
+  );
   const events: TimelineEvent[] = logs.map((m) => ({
     id: `maintenance:${m.id}`,
     time: m.time.toISOString(),
@@ -64,6 +78,9 @@ export async function careEvents(
       scope_type: m.scopeType,
       scope_id: m.scopeId,
       ...(nameOf(m.scopeType, m.scopeId) && { scope_name: nameOf(m.scopeType, m.scopeId) }),
+      ...(m.data.via === "button" && {
+        via_button: nodeNames.get(String(m.data.node_id)) ?? String(m.data.node_id ?? ""),
+      }),
       uses: uses.get(m.id) ?? [],
       cost_minor: costs?.get(m.id) ?? null,
     },
