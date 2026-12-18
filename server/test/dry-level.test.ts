@@ -107,10 +107,17 @@ describe("soil moisture", () => {
       .insert(sample)
       .values({ time: ago(5), nodeId: p.nodeId, entityId: "soil_moisture", value: 55, quality: "uncalibrated" });
     expect(await moisture(p.plantId)).toMatchObject({ value: 55, at: ago(5).toISOString(), calibrated: false });
+    // A faulty or warming-up reading says nothing about calibration: the newest one that carries a count stays.
+    await t.db.insert(sample).values([
+      { time: ago(3), nodeId: p.nodeId, entityId: "soil_moisture", value: 60, quality: "ok" },
+      { time: ago(2), nodeId: p.nodeId, entityId: "soil_moisture", value: 0, quality: "fault" },
+      { time: ago(1), nodeId: p.nodeId, entityId: "soil_moisture", value: 99, quality: "warming_up" },
+    ]);
+    expect(await moisture(p.plantId)).toMatchObject({ value: 60, at: ago(3).toISOString(), calibrated: true });
 
     // Every plant in the pot sees it; a list leaves it out.
     const second = await h.plant({ type: "site", id: p.siteId });
-    expect(await moisture(second.id)).toMatchObject({ value: 55 });
+    expect(await moisture(second.id)).toMatchObject({ value: 60 });
     const list = (await h.ok("GET", `/api/plants?system_id=${p.systemId}`)) as { id: string; soil_moisture: unknown }[];
     expect(list.find((x) => x.id === p.plantId)?.soil_moisture).toBeNull();
   });

@@ -146,8 +146,9 @@ export async function dryLevelView(db: Executor, plantId: string, suggest = fals
 
 /**
  * `plant.soil_moisture`: the newest reading of the moisture probe bound to the soil pot the plant is in now (any
- * plant in it, not only the lead), since the probe came to this pot. Calibrated as the pot's watch state reads it:
- * the newest reading's quality is ok. Null when the plant isn't in a soil pot with a moisture probe.
+ * plant in it, not only the lead), since the probe came to this pot. Only readings that carry a moisture count:
+ * ok or uncalibrated (calibrated is whether it was ok); a warming-up, stale or faulty one is passed over, so a
+ * passing fault never reads as "Needs calibrating". Null when the plant isn't in a soil pot with a moisture probe.
  */
 export async function soilMoistureView(db: Executor, plantId: string): Promise<SoilMoistureView | null> {
   const rows = (await db.execute(sql`
@@ -161,6 +162,7 @@ export async function soilMoistureView(db: Executor, plantId: string): Promise<S
     LEFT JOIN LATERAL (
       SELECT x.value, x.quality, x.time FROM sample x
       WHERE x.node_id = b.node_id AND x.entity_id = b.entity_id AND x.time >= b.valid_from
+        AND x.quality IN ('ok', 'uncalibrated')
       ORDER BY x.time DESC LIMIT 1) x ON true
     WHERE pl.plant_id = ${plantId} AND pl.valid_to IS NULL
     ORDER BY b.valid_from DESC

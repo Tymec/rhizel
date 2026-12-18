@@ -158,8 +158,9 @@ export type PotNodeView = {
 };
 
 /**
- * `plant.soil_moisture` (the plant page's readings card): the newest soil moisture reading of the soil pot the plant
- * is in, from the pot node's bound moisture probe since it came to this pot. `value` is what the server stores (a
+ * `plant.soil_moisture` (the plant page's readings card): the newest soil moisture reading (ok or uncalibrated; a
+ * warming-up, stale or faulty one is passed over) of the soil pot the plant is in, from the pot node's bound moisture
+ * probe since it came to this pot. `value` is what the server stores (a
  * percent, `unit` "%"), null when the reading had none; `at` is null before the first reading. `calibrated` is false
  * when that reading isn't calibrated (or there is none yet): watering then stays on the interval. Null when the
  * plant isn't in a soil pot with a moisture probe, and in plant lists.
