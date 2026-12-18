@@ -55,6 +55,7 @@ describe("confirmed MCP tools", () => {
         "delete_health_score",
         "delete_journal_entry",
         "delete_location",
+        "delete_node_template",
         "delete_packet",
         "delete_market_price",
         "delete_energy_price",

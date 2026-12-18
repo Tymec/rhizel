@@ -39,11 +39,12 @@ import {
   wish,
 } from "../../db/schema.js";
 import { countEnvReadings, deleteEnvReading, describeEnvReading } from "../../env/readings.js";
-import { NotFoundError } from "../../errors.js";
+import { ConflictError, NotFoundError } from "../../errors.js";
 import { deleteCountsOf, deleteEquipment, retireEquipment } from "../../gear/equipment.js";
 import { deleteProduct, useViews } from "../../gear/products.js";
 import { areaMembers } from "../../gear/reach.js";
 import { deleteUse } from "../../gear/uses.js";
+import { deleteTemplate, listTemplates } from "../../nodes/templates.js";
 import { deleteArea, pickersOf } from "../../places/areas.js";
 import { deleteLocation } from "../../places/rooms.js";
 import { retireSystem } from "../../places/service.js";
@@ -518,6 +519,33 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
         return `Retire ${s.name}? A retired system keeps its history but can't be changed or used again.`;
       },
       ({ system_id }) => retireSystem(db, system_id),
+    ),
+  );
+
+  server.registerTool(
+    "delete_node_template",
+    {
+      title: "Delete node template",
+      description: `Delete one of the grower's own node templates (a built-in can't be deleted). Nodes that use it keep their own settings.${NOTE}`,
+      inputSchema: { template_id: z.string().min(1).max(40) },
+      annotations: CONFIRMED,
+    },
+    guarded(
+      async ({ template_id }: { template_id: string }) => {
+        const t = (await listTemplates(db)).find((x) => x.key === template_id);
+        if (!t) throw new NotFoundError("No such template");
+        if (t.builtin) throw new ConflictError("Built-in templates can't be changed");
+        const n = t.node_count;
+        const uses =
+          n === 0
+            ? "No node uses it."
+            : n === 1
+              ? "1 node keeps its own settings."
+              : `${n} nodes keep their own settings.`;
+        return `Delete the template ${t.name}? ${uses}`;
+      },
+      ({ template_id }) =>
+        db.transaction((tx) => deleteTemplate(tx, template_id)).then(() => ({ deleted: template_id })),
     ),
   );
 

@@ -8,9 +8,15 @@ import {
   HHMM,
   isRiskyEntity,
   NodeIdSchema,
+  POT_BUTTONS,
+  PortsSchema,
   QUIET_MODES,
   TDS_FACTOR_MAX,
   TDS_FACTOR_MIN,
+  TemplateInputSchema,
+  TemplatePatchSchema,
+  TemplateRefSchema,
+  TriggerSchema,
   WAKE_MAX_S,
   WAKE_MIN_S,
 } from "@rhizel/shared";
@@ -23,10 +29,11 @@ import { isPushReady, updateNodeBindings } from "../../nodes/adopt.js";
 import { listCalibrations } from "../../nodes/calibration.js";
 import { identifyNode, testNodeLight } from "../../nodes/light.js";
 import { attachNode, detachNode, requireRuntime, updateNode } from "../../nodes/service.js";
+import { applyTemplate, createTemplate, listTemplates, updateTemplate } from "../../nodes/templates.js";
 import { getNode, listNodes } from "../../nodes/views.js";
 import { timezoneFor } from "../../settings/service.js";
 import type { McpDeps } from "../server.js";
-import { confirmWithGrower } from "./confirmed.js";
+import { confirmWithGrower, NO_FORMS, NOT_CONFIRMED } from "./confirmed.js";
 import { refuse, run } from "./result.js";
 
 const READ = { readOnlyHint: true, openWorldHint: false } as const;
@@ -56,7 +63,7 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
     {
       title: "Get node",
       description:
-        "One node: liveness, battery (% and volts), firmware, rack, wake/chemistry intervals, TDS factor, status-light config & live state, config sync status, every sensor with its latest value, what it is assigned to (including WS-VER-01b verified_at), latest calibration summary (time, slope_pct, k_factor), recent calibrations, events and bad messages.",
+        "One node: liveness, battery (% and volts), firmware, rack, wake/chemistry intervals, TDS factor, status-light config & live state, config sync status, every sensor with its latest value, what it is assigned to (including WS-VER-01b verified_at), latest calibration summary (time, slope_pct, k_factor), recent calibrations, events and bad messages. A battery pot node also has `pot`: its template (and whether its own copy differs), trigger, button, ports, what it watches and its last attention light.",
       inputSchema: { node_id: NodeIdSchema },
       annotations: READ,
     },
@@ -231,20 +238,27 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
     "update_node",
     {
       title: "Update node",
-      description: `Rename a node, or set a battery node's wake interval (report_s, ${WAKE_MIN_S}–${WAKE_MAX_S} seconds; it applies at the node's next wake).`,
+      description: `Rename a node, set a battery node's wake interval (report_s, ${WAKE_MIN_S}–${WAKE_MAX_S} seconds; it applies at the node's next wake), or set a pot node's own settings: pot_trigger (off, now, or after_days 1–14 with the float down), pot_button (what a short press logs: ${POT_BUTTONS.join(", ")}) and pot_ports. apply_template copies a template ({ builtin } or { id }, see list_node_templates) into this node first (ports, trigger, button, wake, light; bindings stay), then the other fields change its copy.`,
       inputSchema: {
         node_id: NodeIdSchema,
         name: z.string().trim().min(1).max(60).optional(),
         report_s: z.number().int().min(WAKE_MIN_S).max(WAKE_MAX_S).optional(),
+        pot_trigger: TriggerSchema.optional(),
+        pot_button: z.enum(POT_BUTTONS).optional(),
+        pot_ports: PortsSchema.optional(),
+        apply_template: TemplateRefSchema.optional(),
         ...aliasesField,
       },
       annotations: WRITE,
     },
-    ({ node_id, name, report_s, aliases }) =>
+    ({ node_id, name, report_s, aliases, pot_trigger, pot_button, pot_ports, apply_template }) =>
       run(async () => {
         const rt = requireRuntime(nodes());
         const tz = await timezoneFor(db, config);
-        await db.transaction((tx) => updateNode(tx, rt, node_id, { name, report_s, aliases }, tz));
+        await db.transaction(async (tx) => {
+          if (apply_template) await applyTemplate(tx, rt, [node_id], apply_template, tz);
+          await updateNode(tx, rt, node_id, { name, report_s, aliases, pot_trigger, pot_button, pot_ports }, tz);
+        });
         return view(node_id);
       }),
   );
@@ -253,7 +267,7 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
     "update_node_config",
     {
       title: "Update node config",
-      description: `Configure per-node settings: chemistry cycle interval (chem_s, ${CHEM_MIN_S}–${CHEM_MAX_S}s), TDS factor (${TDS_FACTOR_MIN}–${TDS_FACTOR_MAX}), rack placement, and status-light enable / quiet-hours override (inherit, off, custom).`,
+      description: `Configure per-node settings: chemistry cycle interval (chem_s, ${CHEM_MIN_S}–${CHEM_MAX_S}s), TDS factor (${TDS_FACTOR_MIN}–${TDS_FACTOR_MAX}), rack placement, and status-light enable / quiet-hours override (inherit, off, custom). apply_template_to with template ({ builtin } or { id }) copies a template into those nodes; more than one node asks the grower to confirm first.`,
       inputSchema: {
         node_id: NodeIdSchema,
         rack_id: z.uuid().nullable().optional(),
@@ -263,13 +277,41 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
         quiet_mode: z.enum(QUIET_MODES).optional(),
         quiet_from: HHMM.optional(),
         quiet_to: HHMM.optional(),
+        apply_template_to: z.array(NodeIdSchema).min(1).max(50).optional(),
+        template: TemplateRefSchema.optional(),
       },
       annotations: WRITE,
     },
-    ({ node_id, rack_id, chem_s, tds_factor, light_enabled, quiet_mode, quiet_from, quiet_to }) =>
+    (
+      {
+        node_id,
+        rack_id,
+        chem_s,
+        tds_factor,
+        light_enabled,
+        quiet_mode,
+        quiet_from,
+        quiet_to,
+        apply_template_to,
+        template,
+      },
+      extra,
+    ) =>
       run(async () => {
         const rt = requireRuntime(nodes());
         const tz = await timezoneFor(db, config);
+        if (!apply_template_to !== !template)
+          throw new HttpError(400, "invalid_input", "apply_template_to and template go together.");
+        const targets = [...new Set(apply_template_to ?? [])];
+        if (targets.length > 1) {
+          const ok = await confirmWithGrower(
+            server,
+            extra,
+            `Apply the template to ${targets.length} nodes? Each node's ports, trigger, button, wake interval and light are replaced; sensor assignments stay.`,
+          );
+          if (ok === "no_forms") return refuse(NO_FORMS);
+          if (ok !== true) return refuse(NOT_CONFIRMED);
+        }
         const cur = await view(node_id);
         const hasLightPatch =
           light_enabled !== undefined || quiet_mode !== undefined || quiet_from !== undefined || quiet_to !== undefined;
@@ -285,8 +327,53 @@ export function registerNodeTools(server: McpServer, { db, config, nodes }: McpD
         if (light_config?.quiet_mode === "custom" && (!light_config.quiet_from || !light_config.quiet_to)) {
           throw new HttpError(400, "invalid_input", "Custom quiet hours require both quiet_from and quiet_to (HH:MM).");
         }
-        await db.transaction((tx) => updateNode(tx, rt, node_id, { rack_id, chem_s, tds_factor, light_config }, tz));
+        await db.transaction(async (tx) => {
+          if (template) await applyTemplate(tx, rt, targets, template, tz);
+          await updateNode(tx, rt, node_id, { rack_id, chem_s, tds_factor, light_config }, tz);
+        });
         return view(node_id);
+      }),
+  );
+
+  server.registerTool(
+    "list_node_templates",
+    {
+      title: "List node templates",
+      description:
+        "Saved setups for battery pot nodes: the four built-ins (soil_pot, hydroculture, kratky, water_culture) then the grower's own, each with pot type, ports, trigger, button, wake interval (report_s), status light and how many nodes use it. A template is applied with update_node or update_node_config.",
+      inputSchema: {},
+      annotations: READ,
+    },
+    () => run(async () => ({ templates: await listTemplates(db) })),
+  );
+
+  server.registerTool(
+    "create_node_template",
+    {
+      title: "Create node template",
+      description: `A new own template for a pot type (soil_pot, hydroculture, kratky, water_culture): name (1–40, unique ignoring case), icon, ports (a and b: moisture and soil_temp fit soil; float and water_temp fit the others; or none), trigger, button (${POT_BUTTONS.join(", ")}), report_s (${WAKE_MIN_S}–${WAKE_MAX_S}) and light (null follows the global status-light settings).`,
+      inputSchema: TemplateInputSchema.shape,
+      annotations: WRITE,
+    },
+    (args) => run(() => db.transaction((tx) => createTemplate(tx, TemplateInputSchema.parse(args)))),
+  );
+
+  server.registerTool(
+    "update_node_template",
+    {
+      title: "Update node template",
+      description:
+        "Change an own template (a built-in can't be changed). No node changes: the answer lists the nodes that use it with what each one's copy would change, and whether the node was already edited. Apply it to them with update_node_config if the grower wants that.",
+      inputSchema: { template_id: z.string().min(1).max(40), ...TemplatePatchSchema.shape },
+      annotations: WRITE,
+    },
+    ({ template_id, ...patch }) =>
+      run(async () => {
+        const res = await db.transaction((tx) => updateTemplate(tx, template_id, TemplatePatchSchema.parse(patch)));
+        return {
+          ...res,
+          note: "The template changed; no node was changed. Apply it to nodes with update_node_config if wanted.",
+        };
       }),
   );
 }
