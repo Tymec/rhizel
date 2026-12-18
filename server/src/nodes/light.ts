@@ -1,16 +1,27 @@
 import type { LightState, QuietHoursWindow } from "@rhizel/protocol";
-import { type NodeLightConfig, SETTINGS_DEFAULTS, type StatusLightQuiet, todayIn } from "@rhizel/shared";
+import {
+  type CareKind,
+  type NodeLightConfig,
+  PASSIVE_POT_TYPES,
+  type PotType,
+  potWaterKind,
+  SETTINGS_DEFAULTS,
+  type StatusLightQuiet,
+  todayIn,
+} from "@rhizel/shared";
 import { and, eq, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { record } from "../activity/record.js";
+import { listTasks } from "../care/tasks.js";
 import { clockNow } from "../clock.js";
 import type { Config } from "../config.js";
 import type { Db, Executor } from "../db/client.js";
-import { alert, binding, node, reservoir, site, task } from "../db/schema.js";
+import { alert, binding, node, reservoir, site, system, task } from "../db/schema.js";
 import type { EventBus } from "../events/bus.js";
 import { getSettings } from "../settings/service.js";
 import { publishConfig } from "./config.js";
 import { sendCommand } from "./rpc.js";
 import type { NodesRuntime } from "./runtime.js";
+import { watchedKinds } from "./watch.js";
 
 /** Resolves effective quiet hours for a node from global settings + per-node override. */
 export function resolveQuietHours(
@@ -34,8 +45,12 @@ export async function computeNodeAttention(
   nodeId: string,
   now = clockNow(),
   tz = "UTC",
+  config?: Config,
 ): Promise<{ state: LightState; since: number | null }> {
-  const [self] = await db.select({ rackId: node.rackId, safety: node.safety }).from(node).where(eq(node.id, nodeId));
+  const [self] = await db
+    .select({ rackId: node.rackId, safety: node.safety, power: node.power })
+    .from(node)
+    .where(eq(node.id, nodeId));
   const openBindings = await db
     .select({ targetType: binding.targetType, targetId: binding.targetId })
     .from(binding)
@@ -113,6 +128,15 @@ export async function computeNodeAttention(
     return { state: "warn", since };
   }
 
+  // A battery node on a passive pot (MG design, contract change 3): only what is due counts.
+  if (self?.power === "battery" && systemIds.size > 0) {
+    const pots = await db
+      .select({ id: system.id, type: system.type })
+      .from(system)
+      .where(and(inArray(system.id, [...systemIds]), inArray(system.type, [...PASSIVE_POT_TYPES])));
+    if (pots.length > 0) return potAttention(db, pots, now, tz, config);
+  }
+
   if (systemIds.size > 0) {
     const today = todayIn(tz, now);
     const dueTasks = await db
@@ -133,6 +157,54 @@ export async function computeNodeAttention(
   }
 
   return { state: "ok", since: null };
+}
+
+/** The care kinds a pot node's button and readings deal with: the ones that make a pot's light attention. */
+const POT_ATTENTION_KINDS: readonly CareKind[] = ["water", "top_up", "fertilize", "mist", "check"];
+
+/**
+ * Attention on a pot node: an open reading task due today or earlier, or, while the node doesn't watch the pot's
+ * water kind (fallback), a due interval task of the pot's kinds. Not-yet-due reading tasks and one-off reminders
+ * don't count. Only a status colour: it never gates water.
+ */
+async function potAttention(
+  db: Executor,
+  pots: { id: string; type: string }[],
+  now: Date,
+  tz: string,
+  config?: Config,
+): Promise<{ state: LightState; since: number | null }> {
+  const today = todayIn(tz, now);
+  const ids = pots.map((p) => p.id);
+  const reading = await db
+    .select({ createdAt: task.createdAt })
+    .from(task)
+    .where(
+      and(
+        eq(task.state, "open"),
+        eq(task.scopeType, "system"),
+        inArray(task.scopeId, ids),
+        eq(task.source, "reading"),
+        lte(task.due, today),
+      ),
+    );
+  if (reading.length > 0)
+    return { state: "attention", since: Math.floor(Math.min(...reading.map((t) => t.createdAt.getTime())) / 1000) };
+  if (!config) return { state: "ok", since: null };
+  const watched = await watchedKinds(db, now);
+  const fallback = new Set(
+    pots.filter((p) => !watched.get(p.id)?.has(potWaterKind(p.type as PotType))).map((p) => p.id),
+  );
+  if (fallback.size === 0) return { state: "ok", since: null };
+  const due = (await listTasks(db, config, { days: 0, now })).filter(
+    (t) =>
+      t.source === "rule" &&
+      t.scope.type === "system" &&
+      fallback.has(t.scope.id) &&
+      POT_ATTENTION_KINDS.includes(t.kind) &&
+      t.due <= today,
+  );
+  return due.length > 0 ? { state: "attention", since: null } : { state: "ok", since: null };
 }
 
 /** Finds all non-removed node ids currently bound to any of the given systems (directly or via reservoir). */
