@@ -115,7 +115,11 @@ describe("Add device", () => {
     const dialog = await screen.findByRole("dialog");
     // Only Save sits in the footer; Delete is a quiet link at the end of the form.
     const foot = dialog.querySelector(".sheet-foot")!;
-    expect(within(foot as HTMLElement).getAllByRole("button").map((b) => b.textContent)).toEqual([X.device.save]);
+    expect(
+      within(foot as HTMLElement)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual([X.device.save]);
     await userEvent.click(within(dialog).getByRole("button", { name: X.device.delete }));
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
     await userEvent.click(within(dialog).getByRole("button", { name: X.device.deleteConfirm }));
