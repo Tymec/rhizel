@@ -51,7 +51,16 @@ export async function attachedSystems(
       sql`${system.id} = case when ${binding.targetType} = 'reservoir' then ${reservoir.systemId} when ${binding.targetType} = 'system' then ${binding.targetId} else null end`,
     )
     .where(and(inArray(binding.nodeId, ids), isNull(binding.validTo)));
-  return new Map(rows.map((r) => [r.nodeId, { id: r.id, name: r.name, type: r.type }]));
+  // A node that reads several systems shows its own pot (a passive pot first, then the lowest id), never by chance.
+  const isPot = (type: string) => PASSIVE_POT_TYPES.some((t) => t === type);
+  const out = new Map<string, { id: string; name: string; type: string }>();
+  for (const r of rows) {
+    const had = out.get(r.nodeId);
+    const better =
+      !had || (isPot(r.type) && !isPot(had.type)) || (isPot(r.type) === isPot(had.type) && r.id < had.id);
+    if (better) out.set(r.nodeId, { id: r.id, name: r.name, type: r.type });
+  }
+  return out;
 }
 
 /** Nodes with status='attached' that have at least one live (non-gone) entity with no open binding. */
