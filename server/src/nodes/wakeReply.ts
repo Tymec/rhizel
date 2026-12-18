@@ -20,9 +20,9 @@ const REPLY_CAP_MS = 1200;
 /**
  * Answers every wake of a battery node with `set_attention`: a sleeping node can't know its pot is dry, so the server
  * tells it at each wake, about 300 ms after its last state or event. The reply first writes that node's samples and
- * waits for the engine's checks queued so far (at most until 1.2 s after the last message), so a dry reading in the same wake already counts. Fire and forget: a reply the node no
- * longer waits for is harmless (it only sets a status colour, never gates water). Errors are logged, never thrown
- * into ingest.
+ * waits for the engine's checks queued so far (at most until 1.2 s after the last message), so a dry reading in the
+ * same wake already counts. Fire and forget: a reply the node no longer waits for is harmless (it only sets a
+ * status colour, never gates water). Errors are logged, never thrown into ingest.
  */
 export class WakeReply {
   private timers = new Map<string, ReturnType<typeof setTimeout>>();

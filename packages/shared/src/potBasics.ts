@@ -5,8 +5,6 @@ import { z } from "zod";
 /** The passive pot types a battery pot node can serve (07 §2). */
 export const PASSIVE_POT_TYPES = ["soil_pot", "hydroculture", "kratky", "water_culture"] as const;
 export type PotType = (typeof PASSIVE_POT_TYPES)[number];
-/** A built-in template is named after its pot type. */
-export type BuiltinKey = PotType;
 
 /** What a sensor port is used for; `none` = nothing plugged in. */
 export const PORT_KINDS = ["moisture", "float", "water_temp", "soil_temp", "none"] as const;

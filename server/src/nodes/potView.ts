@@ -107,7 +107,7 @@ export async function resolveTemplate(db: Executor, ref: TemplateRef): Promise<T
 }
 
 /** The template the node points at now, if any. */
-export const nodeTemplateRef = (r: Pick<NodeRow, "templateKey" | "templateId">): TemplateRef | null =>
+const nodeTemplateRef = (r: Pick<NodeRow, "templateKey" | "templateId">): TemplateRef | null =>
   r.templateKey ? { builtin: r.templateKey as PotType } : r.templateId ? { id: r.templateId } : null;
 
 /** The node columns that hold the template reference (at most one is set). */

@@ -130,8 +130,6 @@ export const DRY_DEFAULT_PCT = 30;
 export const DRY_RECOVER_PTS = 5;
 /** A second press of the same kind inside this window is the same press. */
 export const PRESS_DEDUPE_MS = 600_000;
-/** After a close or any care log of the kind the node's readings stay quiet for this long. */
-export const POT_PAUSE_MS = 1_800_000;
 /** A task created less than this long before a press still counts as "before the press". */
 export const PRESS_GRACE_MS = 120_000;
 /** Waterings needed before a new dry level is suggested. */
