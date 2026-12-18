@@ -20,7 +20,9 @@ afterAll(async () => {
 });
 
 type Pot = Awaited<ReturnType<typeof potNode>>;
-const ago = (min: number) => new Date(Math.floor((Date.now() - min * 60_000) / 1000) * 1000);
+/** From one moment per file, so a time written and the same time expected never fall either side of a second. */
+const BASE = Math.floor(Date.now() / 1000) * 1000;
+const ago = (min: number) => new Date(BASE - min * 60_000);
 
 /** A reading at `readMin` minutes ago, then a watering at `waterMin` minutes ago. */
 async function watered(p: Pot, value: number, waterMin: number, readMin = waterMin + 30, quality = "ok") {
