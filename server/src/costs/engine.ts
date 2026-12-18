@@ -24,6 +24,7 @@ import {
   seedBatch,
   seedPacket,
 } from "../db/schema.js";
+import { type Metered, type MeteredDay, meteredEnergy, wattsReadingOn } from "../external/energy.js";
 import { usedWatts } from "../gear/energy.js";
 import { reachOfMany } from "../gear/reach.js";
 import { dayIn, type Landing, loadOccupancy, noonIn, type Occupancy } from "./occupancy.js";
@@ -198,14 +199,41 @@ function periodOn(list: DayPeriod[], day: string): DayPeriod {
   return best;
 }
 
-/**
- * The kWh an equipment uses on a day it is in use; null when it can't be known. The one place `metered` will
- * plug in (smart plugs): today it gives the estimate for `fixed` only.
- */
-function energyFor(p: Pick<PeriodRow, "power" | "watts" | "usedWatts" | "hoursPerDay">, _day: string): number | null {
+/** The fixed estimate's kWh for a day; null when it can't be known. */
+function estimateOf(p: Pick<PeriodRow, "watts" | "usedWatts" | "hoursPerDay">): number | null {
   const watts = p.usedWatts ?? p.watts;
-  if (p.power !== "fixed" || watts == null || p.hoursPerDay == null) return null;
+  if (watts == null || p.hoursPerDay == null) return null;
   return (watts * p.hoursPerDay) / 1000;
+}
+
+type DayEnergy = { kwh: number; watts: number; hours: number; metered: boolean; estimated: boolean };
+
+/**
+ * The kWh an equipment uses on a day it is in use; null when it can't be known. `fixed`: the estimate. `metered`
+ * (counted by its plug): the plug's watts held over the day; when they cover under half of it (today: of its hours
+ * so far), the estimate instead, marked estimated.
+ */
+function energyFor(
+  p: Pick<PeriodRow, "power" | "watts" | "usedWatts" | "hoursPerDay">,
+  metered: MeteredDay | undefined,
+): DayEnergy | null {
+  const estimate = (estimated: boolean): DayEnergy | null => {
+    const kwh = estimateOf(p);
+    return kwh === null
+      ? null
+      : { kwh, watts: p.usedWatts ?? p.watts ?? 0, hours: p.hoursPerDay ?? 0, metered: false, estimated };
+  };
+  if (p.power === "fixed") return estimate(false);
+  if (p.power !== "metered") return null;
+  if (metered && metered.hours > 0 && metered.hours * 2 >= metered.length)
+    return {
+      kwh: metered.kwh,
+      watts: (metered.kwh * 1000) / metered.hours,
+      hours: metered.hours,
+      metered: true,
+      estimated: false,
+    };
+  return estimate(true);
 }
 
 /** The days in `range` an equipment may be in use: from `in_use_since`, never after today. */
@@ -221,15 +249,39 @@ export type EnergyDay = {
   equipment_id: string;
   name: string;
   room_id: string;
+  /** Metered days: the plug's average over the hours it was known. */
   watts: number;
   hours_per_day: number;
   day: string;
   kwh: number;
+  /** Counted by its plug. */
+  metered: boolean;
+  /** A metered day its plug covered under half of: the estimate stands in. */
+  estimated: boolean;
   /** Null when no kWh price was in force that day. */
   minor: number | null;
   /** What the equipment served that day. */
   serves: Landing[];
 };
+
+/** Each equipment's in-use days counted by its plug, first to last (what to read plug watts for). */
+function meteredWant(
+  equipments: EquipmentRow[],
+  periods: PeriodRow[],
+  range: Range,
+  today: string,
+  tz: string,
+): { id: string; from: string; to: string }[] {
+  return equipments.flatMap((e) => {
+    const list = dayPeriods(e, periods, [], tz);
+    if (!list.some((p) => p.power === "metered")) return [];
+    const days = inUseDays(e, range, today).filter((d) => {
+      const p = periodOn(list, d);
+      return p.active && p.power === "metered";
+    });
+    return days.length ? [{ id: e.id, from: days[0]!, to: days[days.length - 1]! }] : [];
+  });
+}
 
 /**
  * Electricity per equipment per in-use day, each day worked out from the period it fell in (so changing watts,
@@ -244,6 +296,7 @@ function energyRows(
   range: Range,
   today: string,
   tz: string,
+  metered: Metered = new Map(),
 ): EnergyDay[] {
   const out: EnergyDay[] = [];
   for (const e of equipments) {
@@ -251,18 +304,20 @@ function energyRows(
     for (const day of inUseDays(e, range, today)) {
       const p = periodOn(list, day);
       if (!p.active) continue;
-      const kwh = energyFor(p, day);
-      if (kwh === null) continue;
+      const got = energyFor(p, metered.get(e.id)?.get(day));
+      if (got === null) continue;
       const price = priceOn(prices, day);
       out.push({
         equipment_id: e.id,
         name: e.name,
         room_id: e.locationId,
-        watts: p.usedWatts ?? p.watts ?? 0,
-        hours_per_day: p.hoursPerDay ?? 0,
+        watts: got.watts,
+        hours_per_day: got.hours,
         day,
-        kwh,
-        minor: price ? kwh * price.per_kwh * 100 : null,
+        kwh: got.kwh,
+        metered: got.metered,
+        estimated: got.estimated,
+        minor: price ? got.kwh * price.per_kwh * 100 : null,
         serves: p.serves,
       });
     }
@@ -541,7 +596,6 @@ export async function costsIn(
   range: Range,
   now = clockNow(),
 ): Promise<{ occ: Occupancy; costs: Cost[] }> {
-  const today = todayIn(tz, now);
   // Uses loaded with a day of slack either side (any zone); their local day is filtered exactly below.
   const usesFrom = range.from === null ? undefined : noonIn(tz, range.from).getTime() - 36 * 3_600_000;
   const usesTo = noonIn(tz, range.to).getTime() + 36 * 3_600_000;
@@ -616,6 +670,7 @@ export async function costsIn(
   const packetLines = new Map(packetLineRows.map((l) => [l.linkId!, l]));
   // A left join gives a line of nulls for an untracked container.
   const uses: UseRow[] = usesRaw.map((u) => ({ ...u, line: u.line?.id ? (u.line as LineRow) : null }));
+  const energy = await energyRowsOf(db, equipments, periods, servesOf, prices, range, now, tz);
   const costs: Cost[] = [
     ...shareCosts(occ, lineById, shares),
     ...linkCosts(occ, rangeLines, new Map(equipments.map((e) => [e.id, e.locationId]))),
@@ -627,7 +682,7 @@ export async function costsIn(
       new Map(packets.map((p) => [p.id, p])),
       packetLines,
     ),
-    ...energyCosts(occ, energyRows(equipments, periods, servesOf, prices, range, today, tz)),
+    ...energyCosts(occ, energy),
   ];
   return { occ, costs: costs.filter((c) => inRange(range, c.day)) };
 }
@@ -640,7 +695,23 @@ export async function energyDays(db: Executor, tz: string, range: Range, now = c
     loadServes(db),
     db.select({ from_on: energyPrice.fromOn, per_kwh: energyPrice.perKwh }).from(energyPrice),
   ]);
-  return energyRows(equipments, periods, serves, prices, range, todayIn(tz, now), tz);
+  return energyRowsOf(db, equipments, periods, serves, prices, range, now, tz);
+}
+
+/** `energyRows` with the plug watts of metered days read first. */
+async function energyRowsOf(
+  db: Executor,
+  equipments: EquipmentRow[],
+  periods: PeriodRow[],
+  serves: Map<string, Landing[]>,
+  prices: { from_on: string; per_kwh: number }[],
+  range: Range,
+  now: Date,
+  tz: string,
+): Promise<EnergyDay[]> {
+  const today = todayIn(tz, now);
+  const metered = await meteredEnergy(db, meteredWant(equipments, periods, range, today, tz), tz, now);
+  return energyRows(equipments, periods, serves, prices, range, today, tz, metered);
 }
 
 export type NotCounted = {
@@ -650,13 +721,18 @@ export type NotCounted = {
   room_id: string | null;
 };
 
-/** Active equipment whose electricity can't be worked out, and why. */
-function notCountedOf(equipments: EquipmentRow[]): NotCounted[] {
+/**
+ * Active equipment whose electricity can't be worked out, and why. `metered`: counted by a plug it has no watts
+ * reading from any more, and no estimate to fall back on.
+ */
+function notCountedOf(equipments: EquipmentRow[], plugged: Set<string>): NotCounted[] {
   return equipments.flatMap((e): NotCounted[] => {
     if (e.status !== "active") return [];
     const reason =
       e.power === "metered"
-        ? "metered"
+        ? plugged.has(e.id) || (usedWatts(e) != null && e.hoursPerDay != null)
+          ? null
+          : "metered"
         : e.power !== "fixed"
           ? null
           : usedWatts(e) == null
@@ -669,5 +745,6 @@ function notCountedOf(equipments: EquipmentRow[]): NotCounted[] {
 }
 
 export async function notCounted(db: Executor): Promise<NotCounted[]> {
-  return notCountedOf(await loadEquipment(db));
+  const [equipments, plugged] = await Promise.all([loadEquipment(db), wattsReadingOn(db)]);
+  return notCountedOf(equipments, plugged);
 }

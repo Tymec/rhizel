@@ -1,15 +1,19 @@
 import { eq } from "drizzle-orm";
 import { extDevice, extMapping } from "../db/schema.js";
 import { registerEnvTargetHook } from "../env/targetHooks.js";
+import { registerPlugHook } from "../gear/plugHooks.js";
 import { registerScopeInfo } from "../rules/alerts.js";
+import { plugsFor, wattsReadingOn } from "./energy.js";
 import { countDeviceValues, removeDeviceValues } from "./read.js";
 
 /**
  * Hooks this module into code it must stay out of the imports of (06 WS-DET-10): deleting a place or a piece of
- * equipment deletes its device values, and an `external` alert shows under its device's name. Idempotent.
+ * equipment deletes its device values, an `external` alert shows under its device's name, and equipment shows its
+ * plug. Idempotent.
  */
 export function registerExternal(): void {
   registerEnvTargetHook("external", { count: countDeviceValues, remove: removeDeviceValues });
+  registerPlugHook({ plugs: plugsFor, wattsOn: wattsReadingOn });
   registerScopeInfo("external", async (db, id) => {
     const [r] = await db
       .select({ name: extDevice.name, targetType: extMapping.targetType, targetId: extMapping.targetId })

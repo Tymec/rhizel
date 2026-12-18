@@ -457,11 +457,14 @@ export type ExternalView = {
   logins: ExtLoginView[];
 };
 
-/** A plug's newest values on a piece of equipment (MQ): watts and on/off, each from its device. */
+/**
+ * A plug's newest values on a piece of equipment (MQ): watts and on/off. Time, staleness and device are the newest
+ * reading's; time is null when no value has come yet.
+ */
 export type PlugView = {
   watts: number | null;
   on: boolean | null;
-  time: string;
+  time: string | null;
   stale: boolean;
   device: string | null;
 };

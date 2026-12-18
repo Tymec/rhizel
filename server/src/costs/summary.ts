@@ -174,12 +174,16 @@ export async function costSummary(
       hours_per_day: e.hours_per_day,
       kwh: 0,
       minor: 0,
+      metered_days: 0,
+      estimated_days: 0,
     };
     // Watts and hours as on the latest day in range (they may change over it).
     row.watts = e.watts;
     row.hours_per_day = e.hours_per_day;
     row.kwh += e.kwh;
     row.minor += e.minor ?? 0;
+    if (e.metered || e.estimated) row.metered_days += 1;
+    if (e.estimated) row.estimated_days += 1;
     perEquipment.set(e.equipment_id, row);
   }
   const eqRows = [...perEquipment.values()];

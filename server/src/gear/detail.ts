@@ -48,6 +48,7 @@ export async function equipmentDetail(db: Db, config: Config, id: string): Promi
     photos: photos.map((p) => p.view),
     month_cost_minor: month?.minor ?? null,
     month_kwh: month?.kwh ?? null,
+    month_metered: month?.metered_days ? { days: month.metered_days, estimated_days: month.estimated_days } : null,
     readings,
     delete_counts: await deleteCountsOf(db, id),
   };

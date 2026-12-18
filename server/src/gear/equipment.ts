@@ -45,6 +45,7 @@ import { HttpError, NotFoundError } from "../errors.js";
 import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
 import { timezoneFor } from "../settings/service.js";
 import { type GearState, hhmm, usedWatts } from "./energy.js";
+import { plugsOf, wattsReadingsOn } from "./plugHooks.js";
 import {
   affectsOf,
   areaMembers,
@@ -169,6 +170,11 @@ async function equipmentViews(tx: Executor, rows: EquipmentRow[]): Promise<Equip
     rows.map((r) => r.id),
   );
   const upkeep = await upkeepOf(tx, rows);
+  const plugs = await plugsOf(
+    tx,
+    rows.map((r) => r.id),
+    clockNow(),
+  );
   const thumbs = await tx
     .selectDistinctOn([photo.ownerId], { ownerId: photo.ownerId, id: photo.id })
     .from(photo)
@@ -231,6 +237,7 @@ async function equipmentViews(tx: Executor, rows: EquipmentRow[]): Promise<Equip
     measured_level: r.measuredLevel,
     used_watts: usedWatts(r),
     latest_probe: probes.get(r.id) ?? null,
+    plug: plugs.get(r.id) ?? null,
     reading_count: readingCounts.get(r.id) ?? 0,
     upkeep: upkeep.get(r.id) ?? null,
     photo_thumb: thumbOf.get(r.id) ?? null,
@@ -556,6 +563,8 @@ export async function createEquipment(db: Db, input: EquipmentInput, today: stri
     const serves = await dropRedundantPlants(tx, picked);
     const tool = input.kind === "tool";
     const power = input.power ?? (tool ? "none" : "fixed");
+    // New equipment has no device reading on it yet.
+    if (power === "metered") throw bad(EQUIPMENT_MESSAGES.meteredNeedsPlug);
     if (tool) assertTool(power, { wholeRoom: input.whole_room, serves: input.serves, beside: input.beside }, input);
     const { state, hours } = resolveState(NO_STATE, null, input.kind, input, null);
     const [row] = await tx
@@ -648,6 +657,10 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
     }
 
     const power = (input.power ?? old.power) as EquipmentPower;
+    // Switching to counted by its plug needs a watts reading on it (staying metered after the reading went is kept:
+    // Costs then lists it as not counted).
+    if (power === "metered" && old.power !== "metered" && !(await wattsReadingsOn(tx, [id])).has(id))
+      throw bad(EQUIPMENT_MESSAGES.meteredNeedsPlug);
     if (input.kind === "tool" || (input.kind === undefined && old.kind === "tool"))
       assertTool(power, { wholeRoom, serves: next, beside: input.beside }, input);
     // Watts and hours sent while power is none are dropped, not refused: the edit form sends every field.
