@@ -9,6 +9,7 @@ import { care } from "./care";
 import { common } from "./common";
 import { costs } from "./costs";
 import { data } from "./data";
+import { external } from "./external";
 import { feedback } from "./feedback";
 import { gallery } from "./gallery";
 import { gear } from "./gear";
@@ -52,6 +53,7 @@ export const strings = {
   ...gallery,
   ...heated,
   ...aliases,
+  ...external,
   welcome,
   more,
   extras,

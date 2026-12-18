@@ -1,0 +1,239 @@
+/* Settings › External devices */
+.ext-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4, 16px);
+}
+.ext-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ext-head .settings-intro {
+  margin: 0;
+}
+.ext-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.ext-cols {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+}
+@media (min-width: 900px) {
+  .ext-cols {
+    grid-template-columns: 3fr 2fr;
+    align-items: start;
+  }
+}
+.ext-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.ext-empty {
+  border: 1px dashed var(--hairline, #c9cfc6);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-start;
+}
+.ext-empty p {
+  margin: 0;
+}
+.ext-nobroker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+.ext-nobroker p {
+  margin: 0;
+}
+.ext-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+  background: currentColor;
+}
+.ext-dot-ok {
+  color: #4f8a5b;
+}
+.ext-dot-warn {
+  color: #c98a1b;
+}
+.ext-dot-never {
+  background: transparent;
+  border: 1.5px dashed #8a9188;
+}
+.ext-dot-off {
+  background: transparent;
+  border: 1.5px solid #8a9188;
+}
+.ext-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+}
+.ext-age {
+  color: var(--muted, #66705f);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+.ext-warn {
+  color: #9a6a0e;
+}
+.ext-note {
+  margin: 0;
+}
+.ext-note-wide {
+  display: none;
+}
+@media (min-width: 900px) {
+  .ext-note-wide {
+    display: block;
+  }
+}
+.ext-device-form {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+@media (min-width: 900px) {
+  .ext-device-form {
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+}
+.ext-last {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+.ext-last-head {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  justify-content: space-between;
+  width: 100%;
+}
+.ext-payload {
+  margin: 0;
+  padding: 8px 12px;
+  background: var(--surface-2, #f1f3ee);
+  border-radius: 8px;
+  font-family: ui-monospace, monospace;
+  font-size: 0.8125rem;
+  overflow: auto;
+  max-height: 160px;
+  width: 100%;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.ext-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ext-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--hairline, #dde1d8);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.ext-grid li + li {
+  border-top: 1px solid var(--hairline, #dde1d8);
+}
+.ext-leaf {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6rem 6rem;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.ext-leaf-val {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ext-leaf-act {
+  color: var(--accent, #4f8a5b);
+  font-size: 0.875rem;
+}
+.ext-prefix {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+.ext-prefix .field {
+  flex: 1;
+}
+.ext-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 0;
+}
+.ext-facts dt {
+  color: var(--muted, #66705f);
+}
+.ext-facts dd {
+  margin: 0;
+}
+.ext-prefix-line {
+  display: block;
+}
+.ext-shows {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--surface-2, #f1f3ee);
+}
+.ext-shows[data-state="error"] b {
+  color: #9a6a0e;
+}
+.ext-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ext-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2, #f1f3ee);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid transparent;
+}
+.ext-chip-stale {
+  color: var(--muted, #66705f);
+  border: 1px dashed #a3aa9c;
+  background: transparent;
+}
