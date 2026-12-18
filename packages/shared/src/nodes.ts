@@ -11,7 +11,14 @@ import {
 import { z } from "zod";
 import { aliasesField } from "./aliases.js";
 import { HHMM } from "./notify.js";
-import { PASSIVE_POT_TYPES, POT_BUTTONS, PortsSchema, TemplateRefSchema, TriggerSchema } from "./potBasics.js";
+import {
+  PASSIVE_POT_TYPES,
+  POT_BUTTONS,
+  PortsSchema,
+  type PotType,
+  TemplateRefSchema,
+  TriggerSchema,
+} from "./potBasics.js";
 import type { PotNodeView } from "./potNode.js";
 
 export { isRiskyEntity, LIGHT_STATES, type LightState, LightStateSchema, type StatusLightColors };
@@ -260,6 +267,8 @@ export type NodeListItem = {
   rack_id?: string | null;
   has_unbound?: boolean;
   light_state?: LightState;
+  /** A pot node: the kind of pot it sits on (while it is attached to one). */
+  pot_type?: PotType;
 };
 
 export type EntityView = {

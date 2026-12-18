@@ -7,6 +7,8 @@ import {
   type NodeListItem,
   type NodeStatus,
   type NodeView,
+  PASSIVE_POT_TYPES,
+  type PotType,
   SETTINGS_DEFAULTS,
   type StatusLightQuiet,
   type WatchView,
@@ -35,10 +37,13 @@ import { potWatch } from "./watch.js";
 type NodeRow = typeof node.$inferSelect;
 
 /** The system each node is attached to now (through its open system/reservoir bindings). */
-export async function attachedSystems(db: Executor, ids: string[]): Promise<Map<string, { id: string; name: string }>> {
+export async function attachedSystems(
+  db: Executor,
+  ids: string[],
+): Promise<Map<string, { id: string; name: string; type: string }>> {
   if (!ids.length) return new Map();
   const rows = await db
-    .selectDistinct({ nodeId: binding.nodeId, id: system.id, name: system.name })
+    .selectDistinct({ nodeId: binding.nodeId, id: system.id, name: system.name, type: system.type })
     .from(binding)
     .leftJoin(reservoir, and(eq(binding.targetType, "reservoir"), eq(reservoir.id, binding.targetId)))
     .innerJoin(
@@ -46,7 +51,7 @@ export async function attachedSystems(db: Executor, ids: string[]): Promise<Map<
       sql`${system.id} = case when ${binding.targetType} = 'reservoir' then ${reservoir.systemId} when ${binding.targetType} = 'system' then ${binding.targetId} else null end`,
     )
     .where(and(inArray(binding.nodeId, ids), isNull(binding.validTo)));
-  return new Map(rows.map((r) => [r.nodeId, { id: r.id, name: r.name }]));
+  return new Map(rows.map((r) => [r.nodeId, { id: r.id, name: r.name, type: r.type }]));
 }
 
 /** Nodes with status='attached' that have at least one live (non-gone) entity with no open binding. */
@@ -79,7 +84,7 @@ const iso = (d: Date | null) => d?.toISOString() ?? null;
 
 function item(
   r: NodeRow,
-  sys: { id: string; name: string } | undefined,
+  sys: { id: string; name: string; type: string } | undefined,
   bat: { pct: number | null } | undefined,
   missing: Set<string>,
   hasUnbound: boolean,
@@ -107,7 +112,11 @@ function item(
     last_seen_at: iso(r.lastSeenAt),
     next_wake_at: iso(r.nextWakeAt),
     battery_pct: bat?.pct ?? null,
-    system: sys ?? null,
+    system: sys ? { id: sys.id, name: sys.name } : null,
+    // A battery node on a passive pot: what kind of pot, for the list.
+    ...(r.power === "battery" &&
+      sys &&
+      PASSIVE_POT_TYPES.some((t) => t === sys.type) && { pot_type: sys.type as PotType }),
     login_missing: missing.has(r.id),
     rack_id: r.rackId ?? null,
     has_unbound: hasUnbound,
