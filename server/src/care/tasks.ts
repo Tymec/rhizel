@@ -143,11 +143,13 @@ async function collectTasks(db: Executor, config: Config, { days, now = clockNow
 
   for (const s of scopes) {
     const kinds = cares.get(key(s))!.kinds;
-    // One look per pot: while the tray check is running, a plain "Check" would be a second task for the same look.
-    const trayChecked = kinds.some((k) => k.kind === "check_trays" && k.rule_id && k.due);
+    // One look per pot: while the tray check is listed for the same day or sooner, a plain "Check" would be a second
+    // task for the same look. Once the tray check is done the Check comes back on its own (it is never lost).
+    const tray = kinds.find((k) => k.kind === "check_trays" && k.rule_id && k.due);
+    const trayDue = tray && !(s.type === "system" && watched.get(s.id)?.has("check_trays")) ? tray.due : null;
     for (const k of kinds) {
       if (!k.rule_id || !k.due || k.due > until) continue;
-      if (k.kind === "check" && trayChecked) continue;
+      if (k.kind === "check" && trayDue && trayDue <= (k.due > today ? k.due : today)) continue;
       // A node watching the kind (water level, a pot's moisture or float) decides when; the timed one is the
       // fallback while it isn't watching (offline, uncalibrated, unverified, trigger off).
       if (s.type === "system" && watched.get(s.id)?.has(k.kind)) continue;

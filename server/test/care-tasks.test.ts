@@ -55,6 +55,19 @@ describe("tasks", () => {
     expect(kinds).not.toContain("check");
   });
 
+  it("the plain Check comes back once the tray check isn't due: it is never lost", async () => {
+    const sys = await tote(roomId, { type: "kratky", name: "Mint jar", layout: { type: "single" } });
+    await makeDue(sys.id, "check", 1, 7);
+    // The tray check was just done: next due in two days, after the Check's day.
+    await t.db
+      .update(careRule)
+      .set({ everyDays: 2, anchorAt: new Date() })
+      .where(and(eq(careRule.scopeId, sys.id), eq(careRule.kind, "check_trays")));
+    const kinds = (await forScope(sys.id, 0)).map((x) => x.kind);
+    expect(kinds).toContain("check");
+    expect(kinds).not.toContain("check_trays");
+  });
+
   it("a task of a pot with one plant carries the plant's name and the pot type", async () => {
     const sys = await tote(roomId, { name: "Aloe vera pot", layout: { type: "single" } });
     await makeDue(sys.id, "top_up", 1);
