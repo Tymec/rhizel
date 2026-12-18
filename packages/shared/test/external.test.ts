@@ -219,8 +219,18 @@ describe("input shapes", () => {
     ).toBe(false);
     for (const t of ["node", "entity", "reservoir", "rack"])
       expect(ExtReadingInputSchema.safeParse({ metric: "lux", target_type: t, target_id: target }).success).toBe(false);
-    for (const m of ["leak", "ph", "ec", "water_c", "water_level", "level_low", "flow", "soil_moisture"])
+    for (const m of ["leak", "ph", "ec", "water_c", "water_level", "level_low", "flow"])
       expect(ExtReadingInputSchema.safeParse({ metric: m }).success).toBe(false);
+    // Soil moisture: on a system or a plant (the server checks it's a soil pot), without limits.
+    for (const t of ["system", "plant"])
+      expect(
+        ExtReadingInputSchema.safeParse({ metric: "soil_moisture", target_type: t, target_id: target }).success,
+      ).toBe(true);
+    for (const t of ["area", "vessel", "equipment"])
+      expect(
+        ExtReadingInputSchema.safeParse({ metric: "soil_moisture", target_type: t, target_id: target }).success,
+      ).toBe(false);
+    expect(ExtReadingInputSchema.safeParse({ metric: "soil_moisture", alert_min: 20 }).success).toBe(false);
     expect(ExtReadingInputSchema.safeParse({ metric: "lux", target_type: "area" }).success).toBe(false);
     expect(ExtReadingInputSchema.safeParse({ metric: "lux" }).success).toBe(true);
   });
