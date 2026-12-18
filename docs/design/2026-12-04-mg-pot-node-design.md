@@ -109,7 +109,8 @@ A **node template** is a saved node setup. It is not an automation and not a car
   nothing.
 - Any log of the kind on the pot in the last 10 minutes (app, button, assistant) makes a press do nothing.
   Activity still shows the ignored press, with the reason.
-  Redeliveries are deduped by node + press `ts`. A wrong press is undone by deleting the log entry.
+  Redeliveries are deduped by node + press `ts`; one whose earlier delivery failed to log its care tries again.
+  A wrong press is undone by deleting the log entry.
 - Hold 3 s (setup) and 10 s (re-pair) are fixed.
 - Accepted only from an attached battery pot node. Shown in Activity with the node as the actor.
 
