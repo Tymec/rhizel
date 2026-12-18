@@ -3,6 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { USER, withActor } from "../src/activity/context.js";
 import { addMaintenance } from "../src/care/logs.js";
+import { completeTask } from "../src/care/tasks.js";
 import { potHooks } from "../src/care/potTasks.js";
 import { maintenance, node, nodeEvent, system, task } from "../src/db/schema.js";
 import { EventBus } from "../src/events/bus.js";
@@ -283,5 +284,37 @@ describe("button press", () => {
     await app;
     expect(await pressing).toBe("ignored");
     expect(await logsOn(p.systemId)).toHaveLength(1);
+  });
+
+  it("concurrent: a press and the app's Done on the same Water task log once, the later is refused", async () => {
+    const p = await pot("soil_pot");
+    await dry(p.nodeId, ago(30));
+    const [open] = (await readingTasks(p.systemId)).filter((x) => x.state === "open");
+    // Hold the pot so both queue on it: the press first, then the app's Done (which has read the task as open).
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    let locked!: () => void;
+    const holding = new Promise<void>((r) => (locked = r));
+    const holder = t.db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT id FROM system WHERE id = ${p.systemId} FOR UPDATE`);
+      locked();
+      await held;
+    });
+    await holding;
+    const pressing = press(p.nodeId, ago(0));
+    await new Promise((r) => setTimeout(r, 200));
+    const done = withActor(USER, () => completeTask(t.db, t.app.config, open!.id, {})).then(
+      () => "done",
+      (e: Error) => e.message,
+    );
+    await new Promise((r) => setTimeout(r, 200));
+    release();
+    await holder;
+    expect(await pressing).toBe("logged");
+    expect(await done).toBe("That task is already done");
+    const logs = await logsOn(p.systemId);
+    expect(logs).toHaveLength(1);
+    const [tk] = await readingTasks(p.systemId);
+    expect(tk).toMatchObject({ state: "done", maintenanceId: logs[0]!.id });
   });
 });

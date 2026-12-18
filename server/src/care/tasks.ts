@@ -346,6 +346,12 @@ export async function completeTask(
         data: { ...(input.data ?? {}), ...usesData(m.uses) },
       };
     }
+    if (found.row) {
+      // The log above waited for the pot's lock: a node's button press may have done this task meanwhile. Locks
+      // the row and looks again, so only one of them logs and closes it (the rollback drops this log).
+      const [fresh] = await tx.select().from(task).where(eq(task.id, found.row.id)).for("update");
+      assertOpen({ row: fresh ?? { ...found.row, state: "done" } });
+    }
     if (found.rule) await tx.update(careRule).set({ snoozedUntil: null }).where(eq(careRule.id, found.rule.id));
     else
       await tx
