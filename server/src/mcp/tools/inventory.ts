@@ -8,6 +8,7 @@ import {
   HealthIssuePatchSchema,
   PLANT_TRACKING,
   PlantPatchSchema,
+  ProfileSchema,
   RecoveryInputSchema,
   SeedBatchInputSchema,
   SeedBatchPatchSchema,
@@ -21,7 +22,7 @@ import {
 import { z } from "zod";
 import { addHealthIssue, listHealthIssues, patchHealthIssue, resolveIssue } from "../../plants/logs.js";
 import { setRecovery } from "../../plants/recovery.js";
-import { getPlantView, patchPlant } from "../../plants/service.js";
+import { answerDrySuggestion, getPlantView, patchPlant } from "../../plants/service.js";
 import { addCount, createBatch, graduate, patchBatch, setBatchStatus } from "../../propagation/batches.js";
 import { createVessel, patchVessel } from "../../propagation/vessels.js";
 import { timezoneFor } from "../../settings/service.js";
@@ -230,6 +231,12 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
         species_id: z.string().min(1).optional(),
         acquired_at: z.iso.date().optional().describe("YYYY-MM-DD"),
         parent_plant_id: z.uuid().nullable().optional(),
+        care_overrides: z
+          .record(z.string(), ProfileSchema.nullable())
+          .optional()
+          .describe(
+            "The plant's own care values per stage. Each stage you send replaces that stage's values (send all of them for it, read get_plant first); stages you leave out stay as they are, and null (or {}) clears a stage. dry_pct is the soil moisture (%) at or below which a soil pot node makes Water due, e.g. { vegetative: { dry_pct: 38 } }.",
+          ),
         tracking: z
           .enum(PLANT_TRACKING)
           .optional()
@@ -238,7 +245,30 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
       },
       annotations: WRITE,
     },
-    ({ plant_id, ...patch }) => run(() => patchPlant(db, plant_id, PlantPatchSchema.parse(patch))),
+    ({ plant_id, care_overrides, ...patch }) =>
+      run(async () => {
+        let merged: Record<string, z.infer<typeof ProfileSchema>> | undefined;
+        if (care_overrides) {
+          merged = { ...(await getPlantView(db, plant_id)).care_overrides };
+          for (const [stage, profile] of Object.entries(care_overrides)) {
+            if (profile === null || Object.keys(profile).length === 0) delete merged[stage];
+            else merged[stage] = profile;
+          }
+        }
+        return patchPlant(db, plant_id, PlantPatchSchema.parse({ ...patch, care_overrides: merged }));
+      }),
+  );
+
+  server.registerTool(
+    "answer_dry_level_suggestion",
+    {
+      title: "Answer dry level suggestion",
+      description:
+        "A soil-pot plant's get_plant shows dry_level (pct, source, suggestion): the app learns a new level from the readings before its last 5 waterings. accept sets it for the plant's current stage (the same as care_overrides dry_pct); dismiss keeps the level and waits for 5 more waterings. Refused when there is no suggestion. Whether suggestions are made is a setting, app-only.",
+      inputSchema: { plant_id: z.uuid(), answer: z.enum(["accept", "dismiss"]) },
+      annotations: WRITE,
+    },
+    ({ plant_id, answer }) => run(() => answerDrySuggestion(db, plant_id, answer)),
   );
 
   server.registerTool(

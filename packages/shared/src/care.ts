@@ -177,6 +177,30 @@ export type CareStatus = {
   paused: { reason: "settling" | "resting" | "display" | "empty" | "sensor_covered"; until: string | null } | null;
   /** A line about how to do it now ("Only when the top few cm are dry"). */
   hint: string | null;
+  /** A pot node's readings decide this kind (MG design, Behaviour); absent when no pot node is attached. */
+  watch?: WatchView;
+};
+/**
+ * Is a pot node deciding a care kind? `schedule`: not now, the interval runs instead (soil, Kratky); `not_watched`:
+ * not now and the type has no interval (hydroculture, water culture). `since`: last heard, when offline.
+ */
+export type WatchView = {
+  state: "watched" | "schedule" | "not_watched";
+  kind: CareKind;
+  node_id: string;
+  node_name: string | null;
+  reason: "offline" | "uncalibrated" | "unverified" | "trigger_off" | null;
+  since: string | null;
+};
+/** GET /api/care/not-watched: pots with a living plant whose node isn't watching and that have no interval. */
+export type NotWatchedView = {
+  system_id: string;
+  name: string;
+  room: string | null;
+  node_id: string;
+  node_name: string | null;
+  reason: WatchView["reason"];
+  since: string | null;
 };
 export type CareScopeRef = { type: UpkeepScope; id: string };
 /** GET /api/care/status: a plant's own care, then its system's or vessel's. */

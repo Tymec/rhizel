@@ -25,6 +25,13 @@ describe("settings", () => {
     expect((await api("GET", "/api/settings")).json()).toMatchObject({ timezone: "Europe/Warsaw" });
   });
 
+  it("suggest_dry_levels: on by default and saved", async () => {
+    expect((await api("GET", "/api/settings")).json()).toMatchObject({ suggest_dry_levels: true });
+    expect((await api("PATCH", "/api/settings", { suggest_dry_levels: false })).statusCode).toBe(200);
+    expect((await api("GET", "/api/settings")).json()).toMatchObject({ suggest_dry_levels: false });
+    await api("PATCH", "/api/settings", { suggest_dry_levels: true });
+  });
+
   it("light_display: defaults to lux, an invalid stored value reads as lux, patches are logged", async () => {
     expect((await api("GET", "/api/settings")).json()).toMatchObject({ light_display: "lux" });
     expect((await api("PATCH", "/api/settings", { light_display: "both" })).statusCode).toBe(200);

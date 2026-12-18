@@ -239,6 +239,75 @@ describe("System page care", () => {
     expect(within(reminders).getByText(strings.care.every(21))).toBeInTheDocument();
   });
 
+  describe("what watches a pot's care", () => {
+    const watch = (over: object) => ({
+      state: "watched",
+      kind: "water",
+      node_id: "n1",
+      node_name: "Fig pot node",
+      reason: null,
+      since: null,
+      ...over,
+    });
+    const status = (kind: string, state: string, w: object, over: object = {}) => [
+      {
+        scope: { type: "system", id: SYS_ID, name: "DWC tote A" },
+        kinds: [
+          {
+            kind,
+            rule_id: null,
+            every_days: null,
+            learned: false,
+            text: null,
+            last_done: null,
+            due: null,
+            state,
+            watch: w,
+            ...over,
+          },
+        ],
+      },
+    ];
+
+    it("the pot's care row says it is watched by the node", async () => {
+      careApi({
+        "GET /api/care/status": status("water", "overdue", watch({}), {
+          due: today,
+          hint: "Dry now · 27 %, dry at 30 %",
+        }),
+      });
+      open();
+      expect(await screen.findByText(new RegExp(strings.care.watch.watchedBy("Fig pot node")))).toBeInTheDocument();
+    });
+
+    it("schedule state shows the offline sentence", async () => {
+      const since = new Date(Date.now() - 2 * 86_400_000).toISOString();
+      careApi({
+        "GET /api/care/status": status("water", "ok", watch({ state: "schedule", reason: "offline", since }), {
+          every_days: 7,
+          last_done: today,
+          rule_id: "r1",
+        }),
+      });
+      open();
+      expect(await screen.findByText(/Every 7 d while Fig pot node has been offline since /)).toBeInTheDocument();
+    });
+
+    it("a pot with nothing to fall back on says not watched and to check the gauge", async () => {
+      const since = new Date(Date.now() - 2 * 86_400_000).toISOString();
+      careApi({
+        "GET /api/care/status": status(
+          "top_up",
+          "none",
+          watch({ state: "not_watched", kind: "top_up", node_name: "Peace lily node", reason: "offline", since }),
+        ),
+      });
+      open();
+      const tile = await screen.findByRole("button", { name: /^Top up: not watched/ });
+      expect(tile).toHaveTextContent(/Peace lily node has been offline since .*Check the water gauge yourself\./);
+    });
+  });
+
   it("tapping a reading opens its chart", async () => {
     const series = {
       points: [[Date.now() - 60_000, 6.1]],

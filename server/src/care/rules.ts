@@ -21,6 +21,7 @@ import {
   todayIn,
   type UpkeepScope,
   type VesselKind,
+  type WatchView,
   type WaterRisk,
   waterRisk,
 } from "@rhizel/shared";
@@ -43,27 +44,29 @@ import {
   site,
   species,
   system,
+  task,
   vessel,
 } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
+import { potWatch } from "../nodes/watch.js";
+import { leadPlant } from "../plants/dryLevel.js";
 import { isActive, recoveriesOf } from "../plants/recovery.js";
 import { timezoneFor } from "../settings/service.js";
 import { assertEquipmentKind, assertScope, plantHome, type ScopeRef, scopeTarget } from "./logs.js";
 
 export const order = (k: string) => CARE_KINDS.indexOf(k as CareKind);
 
-/** Watering and feeding intervals from the first living plant in a soil pot (species stage profile + overrides). */
+/** Watering and feeding intervals from the pot's lead plant (earliest placed living one; species stage profile + overrides). */
 async function soilDefaults(
   tx: Executor,
   systemId: string,
 ): Promise<{ waterEvery?: number; fertilizeEvery?: number } | undefined> {
+  const leadId = await leadPlant(tx, systemId);
+  if (!leadId) return undefined;
   const [p] = await tx
     .select({ id: plant.id, speciesId: plant.speciesId, overrides: plant.careOverrides })
-    .from(placement)
-    .innerJoin(site, eq(site.id, placement.siteId))
-    .innerJoin(plant, eq(plant.id, placement.plantId))
-    .where(and(eq(site.systemId, systemId), isNull(placement.validTo), eq(plant.status, "alive")))
-    .limit(1);
+    .from(plant)
+    .where(eq(plant.id, leadId));
   if (!p) return undefined;
   const [sp] = await tx.select({ data: species.data }).from(species).where(eq(species.id, p.speciesId));
   const [stage] = await tx
@@ -542,6 +545,35 @@ async function careScopes(tx: Executor, type: UpkeepScope, id: string): Promise<
   return home ? [{ type, id }, home] : [{ type, id }];
 }
 
+/** The due day of the system's open reading task of a kind (a node's reading opened it), unless it is snoozed past today. */
+async function openReadingDue(db: Executor, systemId: string, kind: CareKind, today: string): Promise<string | null> {
+  const [row] = await db
+    .select({ due: task.due, snoozedUntil: task.snoozedUntil })
+    .from(task)
+    .where(
+      and(
+        eq(task.scopeType, "system"),
+        eq(task.scopeId, systemId),
+        eq(task.kind, kind),
+        eq(task.source, "reading"),
+        eq(task.state, "open"),
+      ),
+    )
+    .limit(1);
+  if (!row) return null;
+  return row.snoozedUntil && row.snoozedUntil > today ? null : row.due;
+}
+
+/**
+ * A kind a node watches: the node decides when, so an open reading task makes it due now and, without one, the
+ * interval's due date is not promised (it is only the fallback while the node isn't watching).
+ */
+function watchedKind(k: CareStatus, watch: WatchView, openDue: string | null): CareStatus {
+  if (watch.state !== "watched" || k.paused) return { ...k, watch };
+  if (openDue) return { ...k, watch, due: openDue, state: "overdue" };
+  return { ...k, watch, due: null, state: k.state === "none" ? "none" : "ok" };
+}
+
 export async function careStatus(
   db: Executor,
   config: Config,
@@ -552,10 +584,17 @@ export async function careStatus(
   const tz = await timezoneFor(db, config);
   const today = todayIn(tz, now);
   const groups: ScopeCareView[] = [];
-  for (const scope of await careScopes(db, type, id)) {
+  const scopes = await careScopes(db, type, id);
+  const watch = scopes.some((s) => s.type === "system") ? await potWatch(db, now) : new Map<string, WatchView>();
+  for (const scope of scopes) {
     const { kinds } = await scopeCare(db, scope, tz, today, now);
     const info = await assertScope(db, scope.type, scope.id);
-    groups.push({ scope: { ...scope, name: info.name }, kinds });
+    const w = scope.type === "system" ? watch.get(scope.id) : undefined;
+    const open = w?.state === "watched" ? await openReadingDue(db, scope.id, w.kind, today) : null;
+    groups.push({
+      scope: { ...scope, name: info.name },
+      kinds: w ? kinds.map((k) => (k.kind === w.kind ? watchedKind(k, w, open) : k)) : kinds,
+    });
   }
   return groups;
 }

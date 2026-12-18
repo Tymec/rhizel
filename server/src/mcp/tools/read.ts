@@ -12,6 +12,7 @@ import { lightOf } from "../../env/light.js";
 import { latestEnvMany } from "../../env/readings.js";
 import { affectsOf, heatedBy } from "../../gear/reach.js";
 import { systemNodeCards, systemReadings } from "../../nodes/values.js";
+import { notWatched } from "../../nodes/watch.js";
 import { getSystemView } from "../../places/service.js";
 import { listHarvests, listHealthIssues } from "../../plants/logs.js";
 import { getPlantView, listPlants } from "../../plants/service.js";
@@ -74,6 +75,18 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
           upcoming: byRoom(tasks.filter((t) => t.due > today)),
         };
       }),
+  );
+
+  server.registerTool(
+    "list_not_watched",
+    {
+      title: "Pots nobody is watching",
+      description:
+        "Pots with a living plant whose pot node isn't watching now (offline, not calibrated or verified, or its trigger is off) and that have no watering interval to fall back on (hydroculture, water culture): the grower has to check them by hand. Each has the system_id (for get_system), room, node and the reason (offline, uncalibrated, unverified, trigger_off) with since when it was last heard. Empty when every pot is watched or on its schedule.",
+      inputSchema: {},
+      annotations: READ,
+    },
+    () => run(async () => ({ pots: await notWatched(db, clockNow()) })),
   );
 
   server.registerTool(

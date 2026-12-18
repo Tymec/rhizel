@@ -106,10 +106,28 @@ export type Effective = {
   ownerSystemId: string;
 };
 
-function effective(metric: TargetMetric, row: TargetRow | undefined, plants: PlantRanges, owner: string): Effective {
+/**
+ * Pots whose water sits in a stone bed or a jar, not a reservoir the grower can chill or heat: the built-in water
+ * temperature limits would alert on every warm room, so only the grower's own target alerts (MG). Kratky keeps them.
+ */
+const NO_BUILT_IN_WATER_C: readonly string[] = ["hydroculture", "water_culture"];
+
+async function systemType(db: Executor, id: string): Promise<string | null> {
+  const [s] = await db.select({ type: system.type }).from(system).where(eq(system.id, id));
+  return s?.type ?? null;
+}
+
+function effective(
+  metric: TargetMetric,
+  row: TargetRow | undefined,
+  plants: PlantRanges,
+  owner: string,
+  ownerType: string | null,
+): Effective {
   const band = metric === "air_c" ? null : (plants[metric] ?? null);
   if (row) return { limits: rowLimits(row), from: "yours", band, ownerSystemId: owner };
-  if (metric === "water_c") return { limits: { ...WATER_DEFAULT }, from: "built_in", band, ownerSystemId: owner };
+  if (metric === "water_c" && !NO_BUILT_IN_WATER_C.includes(ownerType ?? ""))
+    return { limits: { ...WATER_DEFAULT }, from: "built_in", band, ownerSystemId: owner };
   // Humidity from the plants only draws the chart band: a heated room is outside most houseplants' range for months,
   // so only the grower's own humidity target raises alerts. Water chemistry stays as built.
   if (band && metric !== "humidity_pct")
@@ -128,7 +146,8 @@ export async function effectiveLimits(db: Executor, systemId: string, metric: Ta
     .select()
     .from(target)
     .where(and(eq(target.systemId, owner), eq(target.metric, metric)));
-  return effective(metric, row, await plantRanges(db, scope?.systemIds ?? [systemId]), owner);
+  const ownerType = metric === "water_c" && !row ? await systemType(db, owner) : null;
+  return effective(metric, row, await plantRanges(db, scope?.systemIds ?? [systemId]), owner, ownerType);
 }
 
 async function systemName(db: Executor, id: string): Promise<string> {
@@ -141,11 +160,12 @@ async function systemName(db: Executor, id: string): Promise<string> {
 export async function listTargets(db: Executor, systemId: string): Promise<SystemTargetView[]> {
   await systemName(db, systemId);
   const scope = await waterScope(db, systemId);
-  const [ownRows, ownerRows, ownPlants, waterPlants] = await Promise.all([
+  const [ownRows, ownerRows, ownPlants, waterPlants, ownerType] = await Promise.all([
     db.select().from(target).where(eq(target.systemId, systemId)),
     db.select().from(target).where(eq(target.systemId, scope.ownerSystemId)),
     plantRanges(db, [systemId]),
     plantRanges(db, scope.systemIds),
+    systemType(db, scope.ownerSystemId),
   ]);
   const shared = scope.ownerSystemId !== systemId;
   const setOn = shared ? { system_id: scope.ownerSystemId, name: await systemName(db, scope.ownerSystemId) } : null;
@@ -156,6 +176,7 @@ export async function listTargets(db: Executor, systemId: string): Promise<Syste
       (water ? ownerRows : ownRows).find((r) => r.metric === metric),
       water ? waterPlants : ownPlants,
       water ? scope.ownerSystemId : systemId,
+      ownerType,
     );
     return { metric, limits: e.limits, from: e.from, plants: e.band, set_on: water ? setOn : null };
   });

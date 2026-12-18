@@ -203,6 +203,11 @@
 .kit-row-current .kit-row-title {
   color: var(--accent);
 }
+/* The tick on a picker's chosen row: colour alone is not enough. */
+.kit-row-check {
+  flex: none;
+  color: var(--accent);
+}
 .gallery-pick-thumb {
   width: 40px;
   height: 40px;

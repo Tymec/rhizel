@@ -16,6 +16,7 @@ import { z } from "zod";
 import { inGroup } from "../activity/context.js";
 import { clockNow } from "../clock.js";
 import { systemReadings } from "../nodes/values.js";
+import { notWatched } from "../nodes/watch.js";
 import { withIdempotency } from "../offline/idempotency.js";
 import { addMaintenance, deleteMaintenance, deleteReading, latestReadings, listMaintenance } from "./logs.js";
 import { careStatus, createRule, deleteRule, listRules, patchRule } from "./rules.js";
@@ -132,4 +133,5 @@ export const careRoutes: FastifyPluginAsyncZod = async (app) => {
     }),
   );
   app.get("/api/care/summary", async () => careSummary(db, app.config));
+  app.get("/api/care/not-watched", async () => notWatched(db, clockNow()));
 };

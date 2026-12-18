@@ -2,6 +2,7 @@ import { z } from "zod";
 import { aliasesField } from "./aliases.js";
 import type { HeatedBy } from "./gear.js";
 import { UsesSchema } from "./gear.js";
+import type { DryLevelView } from "./potNode.js";
 import { type Profile, ProfileSchema, SPECIES_STAGES, type Species, type SpeciesStage } from "./species.js";
 
 export const PLANT_ORIGINS = ["seed", "cutting", "division", "bought"] as const;
@@ -398,6 +399,8 @@ export type PlantView = {
   modifiers: CareModifierKind[];
   /** The last repot logged on the plant or its pot. */
   last_repot: string | null;
+  /** Its dry level and a suggested change; null unless it is the lead plant of a soil pot with a moisture probe. */
+  dry_level: DryLevelView | null;
 };
 export type PlantRecovery = {
   started_at: string;

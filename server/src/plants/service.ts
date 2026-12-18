@@ -1,5 +1,6 @@
 import {
   type CareModifierKind,
+  type DryLevelView,
   type EndStatus,
   type MoveResult,
   type NewHome,
@@ -47,6 +48,7 @@ import { assertPlaceable } from "../places/occupancy.js";
 import { findOrCreateRoom } from "../places/rooms.js";
 import { insertSystem } from "../places/service.js";
 import { markGot } from "../wishes/got.js";
+import { dryLevelView, drySuggestion } from "./dryLevel.js";
 import { resolveEndedIssues } from "./logs.js";
 import { isActive, mediumOf, recoveriesOf, recoveryView, startRecovery } from "./recovery.js";
 
@@ -97,7 +99,11 @@ async function currentStage(tx: Executor, plantId: string): Promise<SpeciesStage
 // ------------------------------------------------------------------------------------ views
 
 /** Views for plant rows in a fixed number of queries. */
-export async function toPlantViews(tx: Executor, rows: PlantRow[]): Promise<PlantView[]> {
+export async function toPlantViews(
+  tx: Executor,
+  rows: PlantRow[],
+  opts: { drySuggestion?: boolean } = {},
+): Promise<PlantView[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
   const speciesIds = [...new Set(rows.map((r) => r.speciesId))];
@@ -205,6 +211,11 @@ export async function toPlantViews(tx: Executor, rows: PlantRow[]): Promise<Plan
     .groupBy(maintenance.scopeId);
   const repotAt = new Map(repots.map((r) => [r.scopeId, r.time]));
 
+  const dry = new Map<string, DryLevelView | null>();
+  for (const r of rows)
+    if (r.status === "alive" && placeById.get(r.id)?.type === "site")
+      dry.set(r.id, await dryLevelView(tx, r.id, opts.drySuggestion));
+
   return rows.map((r) => {
     const sp = speciesById.get(r.speciesId);
     const st = stageById.get(r.id)!;
@@ -236,6 +247,7 @@ export async function toPlantViews(tx: Executor, rows: PlantRow[]): Promise<Plan
         repotAt.get(r.id),
         place ? repotAt.get(place.type === "site" ? place.system_id : place.vessel_id) : undefined,
       ),
+      dry_level: dry.get(r.id) ?? null,
     };
   });
 }
@@ -269,7 +281,7 @@ function parentOf(p: PlantRow | undefined): PlantParent | null {
 export async function getPlantView(tx: Executor, id: string): Promise<PlantView> {
   const [row] = await tx.select().from(plant).where(eq(plant.id, id));
   if (!row) throw new NotFoundError("No such plant");
-  return (await toPlantViews(tx, [row]))[0]!;
+  return (await toPlantViews(tx, [row], { drySuggestion: true }))[0]!;
 }
 
 /** SQL: the plant's open placement matches `cond` (on placement p, site s, system sy, vessel v). */
@@ -483,62 +495,65 @@ async function moveAcquired(tx: Tx, row: PlantRow, date: string) {
 }
 
 export async function patchPlant(db: Db, id: string, input: PlantPatch): Promise<PlantView> {
-  return db.transaction(async (tx) => {
-    const row = await lockPlant(tx, id);
-    const speciesId = input.species_id ?? row.speciesId;
-    const sp = await loadSpecies(tx, speciesId);
-    if (input.species_id && input.species_id !== row.speciesId) {
-      const stage = await currentStage(tx, id);
-      if (!sp.stages.includes(stage)) throw invalid(PLANT_MESSAGES.notAStage(stage, sp.names.common));
-    }
-    if (input.care_overrides) {
-      const allowed = new Set<string>([...sp.stages, "default"]);
-      const bad = Object.keys(input.care_overrides).find((k) => !allowed.has(k));
-      if (bad) throw invalid(PLANT_MESSAGES.notAStage(bad, sp.names.common));
-    }
-    if (input.parent_plant_id) await assertParent(tx, id, input.parent_plant_id);
-    if (input.acquired_at && input.acquired_at !== row.acquiredAt) await moveAcquired(tx, row, input.acquired_at);
-    const after = {
-      name: input.name ?? row.name,
-      aliases: aliasPatch(row.aliases, input.aliases, input.name ?? row.name),
-      cultivar: input.cultivar !== undefined ? input.cultivar || null : row.cultivar,
-      speciesId,
-      careOverrides: input.care_overrides ?? row.careOverrides,
-      acquiredAt: input.acquired_at ?? row.acquiredAt,
-      parentPlantId: input.parent_plant_id !== undefined ? input.parent_plant_id : row.parentPlantId,
-      tracking: input.tracking ?? row.tracking,
-    };
-    await tx.update(plant).set(after).where(eq(plant.id, id));
-    const fields = (p: typeof after) => ({
-      name: p.name,
-      aliases: p.aliases,
-      cultivar: p.cultivar,
-      species_id: p.speciesId,
-      care_overrides: p.careOverrides,
-      acquired_at: p.acquiredAt,
-      parent_plant_id: p.parentPlantId,
-      tracking: p.tracking,
-    });
-    const diff = changes(fields(row), fields(after), [
-      "name",
-      "aliases",
-      "cultivar",
-      "species_id",
-      "care_overrides",
-      "acquired_at",
-      "parent_plant_id",
-      "tracking",
-    ]);
-    const view = await getPlantView(tx, id);
-    if (diff)
-      await record(tx, {
-        action: "plant.update",
-        target: plantRef(view),
-        placeId: view.placement?.location_id ?? null,
-        data: { changes: diff },
-      });
-    return view;
+  return db.transaction((tx) => patchPlantIn(tx, id, input));
+}
+
+/** `quiet`: the caller logs the change in its own words (accepting a dry level), so it is not logged twice. */
+async function patchPlantIn(tx: Tx, id: string, input: PlantPatch, quiet = false): Promise<PlantView> {
+  const row = await lockPlant(tx, id);
+  const speciesId = input.species_id ?? row.speciesId;
+  const sp = await loadSpecies(tx, speciesId);
+  if (input.species_id && input.species_id !== row.speciesId) {
+    const stage = await currentStage(tx, id);
+    if (!sp.stages.includes(stage)) throw invalid(PLANT_MESSAGES.notAStage(stage, sp.names.common));
+  }
+  if (input.care_overrides) {
+    const allowed = new Set<string>([...sp.stages, "default"]);
+    const bad = Object.keys(input.care_overrides).find((k) => !allowed.has(k));
+    if (bad) throw invalid(PLANT_MESSAGES.notAStage(bad, sp.names.common));
+  }
+  if (input.parent_plant_id) await assertParent(tx, id, input.parent_plant_id);
+  if (input.acquired_at && input.acquired_at !== row.acquiredAt) await moveAcquired(tx, row, input.acquired_at);
+  const after = {
+    name: input.name ?? row.name,
+    aliases: aliasPatch(row.aliases, input.aliases, input.name ?? row.name),
+    cultivar: input.cultivar !== undefined ? input.cultivar || null : row.cultivar,
+    speciesId,
+    careOverrides: input.care_overrides ?? row.careOverrides,
+    acquiredAt: input.acquired_at ?? row.acquiredAt,
+    parentPlantId: input.parent_plant_id !== undefined ? input.parent_plant_id : row.parentPlantId,
+    tracking: input.tracking ?? row.tracking,
+  };
+  await tx.update(plant).set(after).where(eq(plant.id, id));
+  const fields = (p: typeof after) => ({
+    name: p.name,
+    aliases: p.aliases,
+    cultivar: p.cultivar,
+    species_id: p.speciesId,
+    care_overrides: p.careOverrides,
+    acquired_at: p.acquiredAt,
+    parent_plant_id: p.parentPlantId,
+    tracking: p.tracking,
   });
+  const diff = changes(fields(row), fields(after), [
+    "name",
+    "aliases",
+    "cultivar",
+    "species_id",
+    "care_overrides",
+    "acquired_at",
+    "parent_plant_id",
+    "tracking",
+  ]);
+  const view = await getPlantView(tx, id);
+  if (diff && !quiet)
+    await record(tx, {
+      action: "plant.update",
+      target: plantRef(view),
+      placeId: view.placement?.location_id ?? null,
+      data: { changes: diff },
+    });
+  return view;
 }
 
 export async function movePlant(db: Db, id: string, target: PlacementTarget | null, at?: string): Promise<MoveResult> {
@@ -635,5 +650,37 @@ export async function endPlant(
       placeId: before.placement?.location_id ?? null,
     });
     return { plant: await getPlantView(tx, id), emptied_vessel: emptied };
+  });
+}
+
+/**
+ * Accepting writes the stage's `dry_pct` through the plant update; either answer starts the count again. One
+ * transaction, logged as `plant.dry_level` with the answer and the suggested level.
+ */
+export async function answerDrySuggestion(db: Db, plantId: string, answer: "accept" | "dismiss"): Promise<PlantView> {
+  return db.transaction(async (tx) => {
+    await lockPlant(tx, plantId);
+    const now = clockNow();
+    const s = await drySuggestion(tx, plantId, now);
+    if (!s) throw new NotFoundError("There is no dry level suggestion for this plant");
+    if (answer === "accept") {
+      const view = await getPlantView(tx, plantId);
+      const stage = view.stage.stage;
+      await patchPlantIn(
+        tx,
+        plantId,
+        { care_overrides: { ...view.care_overrides, [stage]: { ...view.care_overrides[stage], dry_pct: s.pct } } },
+        true,
+      );
+    }
+    await tx.update(plant).set({ drySuggestAfter: now }).where(eq(plant.id, plantId));
+    const view = await getPlantView(tx, plantId);
+    await record(tx, {
+      action: "plant.dry_level",
+      target: plantRef(view),
+      placeId: view.placement?.location_id ?? null,
+      data: { answer, pct: s.pct },
+    });
+    return view;
   });
 }

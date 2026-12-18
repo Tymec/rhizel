@@ -6,6 +6,7 @@ import {
   type LightState,
   type NodeLightConfig,
   type NodeView,
+  PORT_ENTITY,
   type QuietMode,
   SETTINGS_DEFAULTS,
   TDS_FACTOR_PRESETS,
@@ -39,6 +40,7 @@ import {
   sensorValue,
   statusText,
 } from "../components/nodes/nodeWords";
+import { PotGroup } from "../components/nodes/PotGroup";
 import { WakeEvery } from "../components/nodes/WakeEvery";
 import { OtherNames } from "../components/OtherNames";
 import { errorText, loadErrorText } from "../components/SaveForm";
@@ -149,9 +151,15 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
   ].filter((x): x is string => Boolean(x));
   const next = clock(n.next_wake_at, tz);
   const colors = settings?.status_light_colors ?? SETTINGS_DEFAULTS.status_light_colors;
-  const lightState: LightState = n.light_state ?? "ok";
+  const lightState: LightState = n.pot?.last_attention ?? n.light_state ?? "ok";
   const lightHex = colors[lightState];
   const liveEntities = n.entities.filter((e) => !e.gone);
+  // A pot node's own ports are what setup is about; air, light, battery and the other sensors are optional.
+  const portEntities: string[] = n.pot?.ports
+    ? [n.pot.ports.a, n.pot.ports.b].filter((k) => k !== "none").map((k) => PORT_ENTITY[k as keyof typeof PORT_ENTITY])
+    : [];
+  const onlyOptionalUnbound =
+    n.role === "pot" && Boolean(n.pot?.ports) && liveEntities.every((e) => e.bound || !portEntities.includes(e.id));
   const hasChem = liveEntities.some((e) => e.id === "ph" || e.id === "ec" || e.class === "ph" || e.class === "ec");
   const hasTds = liveEntities.some((e) => e.id === "ec" || e.id === "tds" || e.class === "ec" || e.class === "tds");
 
@@ -246,14 +254,18 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
         )}
       </div>
 
-      {n.has_unbound && n.status === "attached" && (
-        <div className="notice-warn node-unbound-bar">
-          <span className="small">{P.newUnbound}</span>
-          <button type="button" className="button-soft" onClick={() => setSheet("bindings")}>
-            {P.editBindings}
-          </button>
-        </div>
-      )}
+      {n.has_unbound &&
+        n.status === "attached" &&
+        (onlyOptionalUnbound ? (
+          <p className="muted small">{P.optionalUnbound}</p>
+        ) : (
+          <div className="notice-warn node-unbound-bar">
+            <span className="small">{P.newUnbound}</span>
+            <button type="button" className="button-soft" onClick={() => setSheet("bindings")}>
+              {P.editBindings}
+            </button>
+          </div>
+        ))}
 
       {n.status !== "removed" && <AlertBanners nodeId={n.id} />}
 
@@ -337,9 +349,11 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
           })}
         </div>
       </section>
-      <ChartSheet source={chart} sub={n.name ?? n.id} onClose={() => setChart(null)} />
+      <ChartSheet source={chart} sub={nodeName(n)} onClose={() => setChart(null)} />
 
-      {n.power === "battery" && n.status !== "removed" && (
+      {n.pot && n.status !== "removed" && <PotGroup n={n} next={next} />}
+
+      {!n.pot && n.power === "battery" && n.status !== "removed" && (
         <section aria-label={N.wakeEvery} className="stack-tight">
           <h2 className="settings-group-title">{N.wakeEvery}</h2>
           <WakeEvery id={n.id} value={n.report_s} />

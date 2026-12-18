@@ -1,7 +1,9 @@
 import { clockNow } from "../clock.js";
+import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import type { EventBus } from "../events/bus.js";
 import type { NodesRuntime } from "../nodes/runtime.js";
+import { WakeReply } from "../nodes/wakeReply.js";
 import type { IngestLog } from "./bad.js";
 import { handleMessage } from "./handle.js";
 import { SampleWriter } from "./writer.js";
@@ -50,13 +52,21 @@ export class NodeQueues {
 const QUEUE_MAX = 1000;
 
 /** Stored values, connection changes and the broker going up or down go on `bus` (M5a). */
-export async function startIngest(db: Db, rt: NodesRuntime, log: IngestLog, bus?: EventBus): Promise<Ingest> {
+export async function startIngest(
+  db: Db,
+  rt: NodesRuntime,
+  log: IngestLog,
+  bus?: EventBus,
+  wakeDeps?: { config: Config; settle: () => Promise<void> },
+): Promise<Ingest> {
   const writer = new SampleWriter(db, {
     onError: (err) => log.warn({ err: String(err) }, "writing node values failed"),
     onWritten: (rows) => {
       for (const row of rows) bus?.emit({ type: "sample", row });
     },
   });
+  // Every battery wake gets its attention state back, after this node's samples and the engine (contract change 3).
+  const wake = wakeDeps ? new WakeReply({ db, writer, log, runtime: () => rt, ...wakeDeps }) : undefined;
   const droppedAt = new Map<string, number>();
   const queues = new NodeQueues(QUEUE_MAX, (key) => {
     const last = droppedAt.get(key) ?? 0;
@@ -68,9 +78,12 @@ export async function startIngest(db: Db, rt: NodesRuntime, log: IngestLog, bus?
   const onMessage = (topic: string, payload: Buffer, packet: { retain?: boolean }) => {
     if (!topic.startsWith("rhizel/")) return;
     queues.push(topic.split("/")[1] ?? "", () =>
-      handleMessage({ db, writer, bus, rpc: rt.rpc, now: clockNow, log }, topic, payload, Boolean(packet.retain)).catch(
-        (err) => log.warn({ err: String(err), topic }, "handling an MQTT message failed"),
-      ),
+      handleMessage(
+        { db, writer, bus, rpc: rt.rpc, now: clockNow, log, wake },
+        topic,
+        payload,
+        Boolean(packet.retain),
+      ).catch((err) => log.warn({ err: String(err), topic }, "handling an MQTT message failed")),
     );
   };
   rt.client.on("message", onMessage);
@@ -87,6 +100,8 @@ export async function startIngest(db: Db, rt: NodesRuntime, log: IngestLog, bus?
       rt.client.off("close", onClose);
       if (rt.client.connected) await rt.client.unsubscribeAsync("rhizel/#").catch(() => {});
       await queues.idle();
+      wake?.stop();
+      await wake?.idle();
       await writer.close();
     },
   };

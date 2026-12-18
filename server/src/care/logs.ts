@@ -6,6 +6,7 @@ import {
   type LatestReadings,
   type MaintenanceEntry,
   type MaintenanceInput,
+  PASSIVE_POT_TYPES,
   READING_METRICS,
   RESERVOIR_KINDS,
   type ReadingInput,
@@ -220,14 +221,34 @@ export async function scopeTarget(tx: Executor, scope: ScopeRef) {
 const sourceOfActor = () =>
   currentActor()?.type === "automation" ? "automation" : currentActor()?.type === "assistant" ? "assistant" : "user";
 
+/** Care kinds a pot node's button can log (MG design, Button). */
+const PRESS_KINDS: readonly CareKind[] = ["water", "top_up", "fertilize", "mist", "check"];
+
+/**
+ * A log of a button kind on a passive pot (or a plant in one) locks the pot's row until the transaction ends: a
+ * press takes the same lock before it checks for a recent log, so an app log and a press at the same moment see
+ * each other (the press then does nothing). Other systems and kinds take no lock.
+ */
+async function lockPot(tx: Executor, scope: ScopeRef, kind: CareKind): Promise<void> {
+  if (!PRESS_KINDS.includes(kind)) return;
+  const home = scope.type === "plant" ? await plantHome(tx, scope.id) : scope;
+  if (home?.type !== "system") return;
+  await tx
+    .select({ id: system.id })
+    .from(system)
+    .where(and(eq(system.id, home.id), inArray(system.type, [...PASSIVE_POT_TYPES])))
+    .for("update");
+}
+
 /** `quiet`: the caller writes the activity entry itself (a task done → one "task.done" entry). */
 export async function addMaintenance(
   tx: Executor,
   input: MaintenanceInput,
-  opts: { quiet?: boolean } = {},
+  opts: { quiet?: boolean; source?: "node" } = {},
 ): Promise<{ id: string; time: string; scope: ScopeRef; uses: UseView[] }> {
   assertEquipmentKind(input.scope_type, input.kind);
   const scope = await resolveScope(tx, input.scope_type, input.scope_id, input.kind);
+  await lockPot(tx, scope, input.kind);
   const [row] = await tx
     .insert(maintenance)
     .values({
@@ -237,7 +258,7 @@ export async function addMaintenance(
       time: when(input.at),
       data: input.data ?? {},
       note: input.note?.trim() || null,
-      source: sourceOfActor(),
+      source: opts.source ?? sourceOfActor(),
     })
     .returning();
   const uses = await writeUses(tx, input.uses ?? [], {
@@ -287,6 +308,16 @@ export async function addMaintenanceMany(
     kept.push({ ...input, scope_type: scope.type, scope_id: scope.id });
   }
   if (kept.length > 1 && kept.some((i) => i.uses?.length)) throw invalid(MANY_USES);
+  // The pots these logs lock, taken in id order up front: two batches over the same pots never wait on each other
+  // in a circle (a press takes one pot's lock only).
+  const pots = new Set<string>();
+  for (const input of kept) {
+    if (!PRESS_KINDS.includes(input.kind)) continue;
+    const scope = { type: input.scope_type, id: input.scope_id } as ScopeRef;
+    const home = scope.type === "plant" ? await plantHome(tx, scope.id) : scope;
+    if (home?.type === "system") pots.add(home.id);
+  }
+  for (const id of [...pots].sort()) await lockPot(tx, { type: "system", id }, "water");
   const out = [];
   for (const input of kept) out.push(await addMaintenance(tx, input));
   return out;

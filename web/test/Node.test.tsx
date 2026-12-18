@@ -1,10 +1,11 @@
+import { BUILTIN_TEMPLATES, type NodeView } from "@rhizel/shared";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Node } from "../src/pages/Node";
 import { strings } from "../src/strings";
-import { potView, waiting } from "./nodeFixtures";
-import { mockApi, renderAt } from "./render";
+import { OWN_TEMPLATE_ID, ownTemplate, potView, waiting } from "./nodeFixtures";
+import { httpError, mockApi, renderAt } from "./render";
 
 vi.mock("uplot", () => ({
   default: class {
@@ -43,6 +44,16 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const soilPot = {
+  pot_type: "soil_pot",
+  template: null,
+  ports: { a: "moisture", b: "none" },
+  trigger: { mode: "now" },
+  button: "watered",
+  watch: { state: "ok" },
+  last_attention: null,
+};
+
 describe("node page", () => {
   it("shows status, battery with volts, the pending wake interval, sensors and recent events", async () => {
     mockApi({ [`GET /api/nodes/${potView.id}`]: potView, "GET /api/settings": { timezone: "UTC" } });
@@ -76,6 +87,30 @@ describe("node page", () => {
     expect(await screen.findByText("Leak detected (leak tray 2)")).toBeInTheDocument();
     // The notice's button and the link by "Sensors" stay; the old row in the list at the bottom is gone.
     expect(screen.getAllByRole("button", { name: N.page.editBindings })).toHaveLength(2);
+  });
+
+  it("a pot node whose only unassigned sensors are optional shows a calm line, not a warning", async () => {
+    const view = {
+      ...potView,
+      has_unbound: true,
+      pot: soilPot,
+    } as unknown as NodeView;
+    mockApi({ [`GET /api/nodes/${potView.id}`]: view, "GET /api/settings": { timezone: "UTC" } });
+    open();
+    expect(await screen.findByText(N.page.optionalUnbound)).toBeInTheDocument();
+    expect(screen.queryByText(N.page.newUnbound)).toBeNull();
+  });
+
+  it("a pot node whose own port sensor is unassigned still warns", async () => {
+    const view = {
+      ...potView,
+      has_unbound: true,
+      pot: soilPot,
+      entities: potView.entities.map((e) => (e.id === "soil_moisture" ? { ...e, bound: false } : e)),
+    } as unknown as NodeView;
+    mockApi({ [`GET /api/nodes/${potView.id}`]: view, "GET /api/settings": { timezone: "UTC" } });
+    open();
+    expect(await screen.findByText(N.page.newUnbound)).toBeInTheDocument();
   });
 
   it("a sensor opens its chart", async () => {
@@ -270,5 +305,171 @@ describe("node page", () => {
     await userEvent.click(await screen.findByRole("button", { name: N.removeConfirm }));
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
     await waitFor(() => expect(router.state.location.pathname).toBe("/settings/nodes"));
+  });
+});
+
+describe("pot group", () => {
+  const PG = strings.nodes.pot;
+  const soilPot = {
+    pot_type: "soil_pot" as const,
+    template: { key: "soil_pot", name: "Soil pot", edited: false },
+    ports: { a: "moisture" as const, b: "none" as const },
+    trigger: { mode: "now" as const },
+    button: "watered" as const,
+    watch: { state: "watched" as const, reason: null, since: null },
+    last_attention: "attention" as const,
+  };
+  const view = { ...potView, pot: soilPot };
+  const templates = [{ ...BUILTIN_TEMPLATES.soil_pot }, { ...BUILTIN_TEMPLATES.hydroculture }, { ...ownTemplate }];
+
+  it("shows the template, the chips, the hint and the light the node got", async () => {
+    mockApi({ [`GET /api/nodes/${potView.id}`]: view, "GET /api/settings": { timezone: "UTC" } });
+    open();
+    const group = await screen.findByRole("region", { name: PG.group });
+    expect(within(group).getByText("Soil pot")).toBeInTheDocument();
+    expect(within(group).getByRole("button", { name: PG.triggerNow })).toHaveAttribute("aria-pressed", "true");
+    expect(within(group).getByRole("button", { name: "Watered" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(group).getByText(PG.buttonHint)).toBeInTheDocument();
+    expect(screen.getByText(N.page.light(N.page.lightStates.attention))).toBeInTheDocument();
+  });
+
+  it("a chip tap saves the button and marks Edited", async () => {
+    let cur: NodeView = view;
+    const calls = mockApi({
+      [`GET /api/nodes/${potView.id}`]: () => cur,
+      "GET /api/settings": { timezone: "UTC" },
+      [`PATCH /api/nodes/${potView.id}/pot`]: () => {
+        cur = { ...view, pot: { ...soilPot, button: "fed", template: { ...soilPot.template, edited: true } } };
+        return cur;
+      },
+    });
+    open();
+    const group = await screen.findByRole("region", { name: PG.group });
+    expect(within(group).queryByText(PG.edited, { exact: false })).not.toBeInTheDocument();
+    await userEvent.click(within(group).getByRole("button", { name: "Fed" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ button: "fed" }));
+    expect(await within(group).findByText(/Edited/)).toBeInTheDocument();
+    expect(within(group).getByRole("button", { name: "Fed" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("an after-days trigger saves with its days", async () => {
+    const calls = mockApi({
+      [`GET /api/nodes/${potView.id}`]: view,
+      "GET /api/settings": { timezone: "UTC" },
+      [`PATCH /api/nodes/${potView.id}/pot`]: view,
+    });
+    open();
+    const group = await screen.findByRole("region", { name: PG.group });
+    await userEvent.click(within(group).getByRole("button", { name: PG.triggerAfter }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ trigger: { mode: "after_days", days: 2 } }),
+    );
+  });
+
+  it("trigger off shows neither chip pressed, with the hint", async () => {
+    mockApi({
+      [`GET /api/nodes/${potView.id}`]: { ...view, pot: { ...soilPot, trigger: { mode: "off" } } },
+      "GET /api/settings": { timezone: "UTC" },
+    });
+    open();
+    const group = await screen.findByRole("region", { name: PG.group });
+    expect(within(group).getByRole("button", { name: PG.triggerNow })).toHaveAttribute("aria-pressed", "false");
+    expect(within(group).getByRole("button", { name: PG.triggerAfter })).toHaveAttribute("aria-pressed", "false");
+    expect(within(group).getByText(PG.triggerOffHint)).toBeInTheDocument();
+  });
+
+  it("wake every sits in the group and saves at once", async () => {
+    const calls = mockApi({
+      [`GET /api/nodes/${potView.id}`]: view,
+      "GET /api/settings": { timezone: "UTC" },
+      [`PATCH /api/nodes/${potView.id}`]: view,
+    });
+    open();
+    const group = await screen.findByRole("region", { name: PG.group });
+    await userEvent.click(within(group).getByRole("button", { name: "6 h" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ report_s: 21600 }));
+  });
+
+  it("Apply a template lists only this pot type and applies", async () => {
+    const calls = mockApi({
+      [`GET /api/nodes/${potView.id}`]: view,
+      "GET /api/settings": { timezone: "UTC" },
+      "GET /api/node-templates": templates,
+      "POST /api/node-templates/apply": { nodes: [view] },
+    });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: PG.applyLink }));
+    const sheet = await screen.findByRole("dialog");
+    expect(await within(sheet).findByText("Big terracotta")).toBeInTheDocument();
+    expect(within(sheet).queryByText("Hydroculture")).not.toBeInTheDocument();
+    expect(within(sheet).getByText(PG.applyHint)).toBeInTheDocument();
+    await userEvent.click(within(sheet).getByText("Big terracotta"));
+    await userEvent.click(within(sheet).getByRole("button", { name: PG.applyAction }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.path === "/api/node-templates/apply")?.body).toEqual({
+        template: { id: OWN_TEMPLATE_ID },
+        node_ids: [potView.id],
+      }),
+    );
+  });
+
+  it("Apply starts on the node's own template with a Current badge, and says when the list fails", async () => {
+    mockApi({
+      [`GET /api/nodes/${potView.id}`]: view,
+      "GET /api/settings": { timezone: "UTC" },
+      "GET /api/node-templates": templates,
+    });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: PG.applyLink }));
+    const sheet = await screen.findByRole("dialog");
+    const group = await within(sheet).findByRole("radiogroup", { name: PG.applyTitle });
+    expect(within(group).getByRole("radio", { name: /Soil pot/ })).toHaveAttribute("aria-checked", "true");
+    expect(within(group).getByRole("radio", { name: /Big terracotta/ })).toHaveAttribute("aria-checked", "false");
+    expect(within(group).getByText(PG.current)).toBeInTheDocument();
+    // It is the template in use and unedited: nothing to apply until another one is picked.
+    expect(within(sheet).getByRole("button", { name: PG.applyAction })).toBeDisabled();
+  });
+
+  it("Apply shows an error when the templates don't load", async () => {
+    mockApi({
+      [`GET /api/nodes/${potView.id}`]: view,
+      "GET /api/settings": { timezone: "UTC" },
+      "GET /api/node-templates": httpError(500, "Could not load", "internal"),
+    });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: PG.applyLink }));
+    expect(await within(await screen.findByRole("dialog")).findByRole("alert")).toBeInTheDocument();
+  });
+
+  it("Save as template sends this node's settings under a name", async () => {
+    const calls = mockApi({
+      [`GET /api/nodes/${potView.id}`]: view,
+      "GET /api/settings": { timezone: "UTC" },
+      "POST /api/node-templates": ownTemplate,
+    });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: PG.saveLink }));
+    const sheet = await screen.findByRole("dialog");
+    await userEvent.type(within(sheet).getByRole("textbox", { name: strings.nodes.templates.name }), "Windowsill");
+    await userEvent.click(within(sheet).getByRole("button", { name: strings.nodes.templates.save }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toBeDefined());
+    expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({
+      name: "Windowsill",
+      pot_type: "soil_pot",
+      ports: { a: "moisture", b: "none" },
+      trigger: { mode: "now" },
+      button: "watered",
+      report_s: 3600,
+    });
+  });
+
+  it("a usb node has no Pot group", async () => {
+    mockApi({
+      [`GET /api/nodes/${potView.id}`]: { ...potView, power: "usb", pot: null },
+      "GET /api/settings": { timezone: "UTC" },
+    });
+    open();
+    await screen.findByRole("heading", { name: "Monstera pot" });
+    expect(screen.queryByRole("region", { name: PG.group })).not.toBeInTheDocument();
   });
 });

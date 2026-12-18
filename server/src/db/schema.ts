@@ -26,10 +26,13 @@ import {
   NODE_STATUSES,
   type NodeLightConfig,
   PACKET_COUNT_KINDS,
+  PASSIVE_POT_TYPES,
   PHOTO_OWNER_TYPES,
   PLANT_ORIGINS,
   PLANT_STATUSES,
   PLANT_TRACKING,
+  POT_BUTTONS,
+  type Ports,
   PRODUCT_ROLES,
   PRODUCT_UNITS,
   READING_METRICS,
@@ -46,12 +49,15 @@ import {
   SYSTEM_STATUSES,
   SYSTEM_TYPES,
   TARGET_METRICS,
+  type Trigger,
   UPKEEP_SCOPES,
   USE_CONTEXTS,
   USE_TARGETS,
   VESSEL_KINDS,
   VESSEL_MEDIA,
   VESSEL_STATUSES,
+  WAKE_MAX_S,
+  WAKE_MIN_S,
   WATER_RISK_LEVELS,
   WISH_FORMS,
 } from "@rhizel/shared";
@@ -399,6 +405,8 @@ export const plant = pgTable(
     endReason: text("end_reason"),
     careOverrides: jsonb("care_overrides").notNull().default({}),
     tracking: text("tracking").notNull().default("full"),
+    /** Only waterings after this count toward a dry-level suggestion; set on accept and on dismiss (MG). */
+    drySuggestAfter: ts("dry_suggest_after"),
     aliases: aliasesCol(),
     createdAt: createdAt(),
   },
@@ -804,6 +812,35 @@ export const idempotencyKey = pgTable("idempotency_key", {
 
 // ---------------------------------------------------------------------------------- nodes (M2)
 
+/** A grower's own pot node template (MG); the built-ins live in `@rhizel/shared` (`BUILTIN_TEMPLATES`). */
+export const nodeTemplate = pgTable(
+  "node_template",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    icon: text("icon").notNull(),
+    potType: text("pot_type").notNull(),
+    ports: jsonb("ports").$type<Ports>().notNull(),
+    trigger: jsonb("trigger").$type<Trigger>().notNull(),
+    button: text("button").notNull(),
+    reportS: integer("report_s").notNull(),
+    /** Null: follow the global status light settings. */
+    light: jsonb("light").$type<NodeLightConfig>(),
+    createdAt: createdAt(),
+    updatedAt: ts("updated_at").notNull().defaultNow().$defaultFn(appNow),
+  },
+  (t) => [
+    check("node_template_name_check", sql`char_length(${t.name}) between 1 and 40`),
+    check("node_template_pot_type_check", oneOf(t.potType, PASSIVE_POT_TYPES)),
+    check("node_template_button_check", oneOf(t.button, POT_BUTTONS)),
+    check(
+      "node_template_report_s_check",
+      sql`${t.reportS} >= ${sql.raw(String(WAKE_MIN_S))} and ${t.reportS} <= ${sql.raw(String(WAKE_MAX_S))}`,
+    ),
+    uniqueIndex("node_template_name_uq").on(sql`lower(${t.name})`),
+  ],
+);
+
 /** A Rhizel ESP32 board (07 §0). The id is the node's own (`rz-<role>-<mac6>`); history is never deleted. */
 export const node = pgTable(
   "node",
@@ -834,12 +871,24 @@ export const node = pgTable(
     /** `app`: made by the app (pairing, setup code); `outside`: the script or by hand. */
     credential: text("credential").notNull().default("outside"),
     credentialAt: ts("credential_at"),
+    /** Pot node settings (MG), null on other nodes. A built-in template key or a grower's template, never both. */
+    templateKey: text("template_key"),
+    templateId: uuid("template_id").references(() => nodeTemplate.id, { onDelete: "set null" }),
+    potPorts: jsonb("pot_ports").$type<Ports>(),
+    /** `{ mode: "off" }` on pot nodes from before MG: their readings make nothing due until the grower picks one. */
+    potTrigger: jsonb("pot_trigger").$type<Trigger>(),
+    potButton: text("pot_button"),
+    /** The light state last sent in a wake's `set_attention` reply, for the node page. */
+    lastAttention: text("last_attention"),
     aliases: aliasesCol(),
     createdAt: createdAt(),
     removedAt: ts("removed_at"),
   },
   (t) => [
     aliasCap("node", t),
+    check("node_template_one_check", sql`${t.templateKey} is null or ${t.templateId} is null`),
+    check("node_template_key_check", sql`${t.templateKey} is null or ${oneOf(t.templateKey, PASSIVE_POT_TYPES)}`),
+    check("node_pot_button_check", sql`${t.potButton} is null or ${oneOf(t.potButton, POT_BUTTONS)}`),
     check("node_status_check", oneOf(t.status, NODE_STATUSES)),
     check("node_conn_check", oneOf(t.conn, NODE_CONN)),
     check("node_power_check", oneOf(t.power, ["usb", "battery"])),
@@ -975,7 +1024,11 @@ export const nodeEvent = pgTable(
     entityId: text("entity_id"),
     data: jsonb("data").$type<Record<string, unknown>>().notNull().default({}),
   },
-  (t) => [index("node_event_node_idx").on(t.nodeId, t.time)],
+  (t) => [
+    index("node_event_node_idx").on(t.nodeId, t.time),
+    /** A press the node re-sends after a failed connect is the same press (MG dedupe by node and time). */
+    uniqueIndex("node_event_button_press_uq").on(t.nodeId, t.time).where(sql`${t.type} = 'button_press'`),
+  ],
 );
 
 /** The config the server wants on a node and what it last reported (03 §3). `rev` = Unix seconds of the change. */

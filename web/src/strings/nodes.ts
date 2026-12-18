@@ -45,6 +45,7 @@ export const nodes = {
       string,
       string
     >,
+    unnamed: (role: string) => `New ${role.toLowerCase()}`,
     live: {
       online: "online",
       asleep: (next: string | null) => (next ? `asleep · next wake ${next}` : "asleep"),
@@ -72,7 +73,8 @@ export const nodes = {
     onSystem: "on",
     wakeEvery: "Wake every",
     wakeLabel: (s: number) => (s % 3600 === 0 ? `${s / 3600} h` : s % 60 === 0 ? `${s / 60} min` : `${s} s`),
-    custom: "Custom",
+    custom: "Other…",
+    setMinutes: "Set",
     customHint: "1 minute to 24 hours",
     minutes: "Minutes",
     appliesAtWake: (t: string) => `Applies at next wake (~${t})`,
@@ -129,9 +131,7 @@ export const nodes = {
       water_temp: "Water temperature",
       level_low: "Low mark",
       level_critical: "Critical mark",
-      level_min: "Float at MIN",
-      level_roots_dry: "Roots-dry float",
-      level_top_up: "Top-up float",
+      level_pot: "Water level float",
       air_temp: "Air temperature",
       air_rh: "Air humidity",
       light: "Light",
@@ -140,19 +140,161 @@ export const nodes = {
       battery: "Battery",
     } as Record<string, string>,
     levelWords: (above: boolean) => (above ? "Water above" : "Water below"),
+    /** A pot's float, as a value next to its name: where the water is. Not a level alert. */
+    potFloatWords: (reached: boolean) => (reached ? "Water reached it" : "Water below it"),
     leakWords: (wet: boolean) => (wet ? "Wet" : "Dry"),
     card: {
       levelLow: (above: boolean) => (above ? "Water above low mark" : "Water below low mark"),
       levelCritical: (above: boolean) => (above ? "Above critical mark" : "Below critical mark"),
+      /** A pot's float is not a level alert: it only says whether the water reaches it. */
+      potFloat: (reached: boolean) => `Water level float: ${reached ? "water reached it" : "water below it"}`,
       onOff: (name: string, on: boolean) => `${name}: ${on ? "on" : "off"}`,
       leak: (name: string, wet: boolean) => `${name}: ${wet ? "wet" : "dry"}`,
       battery: (pct: number) => `battery ${pct} %`,
       fromNode: (when: string) => `node · ${when}`,
       fromYou: (when: string) => `you · ${when}`,
     },
+    /** Pot node settings, shared by templates, setup and the node page. Words follow the pot type. */
+    pot: {
+      portA: "Port A",
+      portB: "Port B",
+      portKinds: {
+        moisture: "Moisture probe",
+        float: "Water level float",
+        water_temp: "Water temperature",
+        soil_temp: "Soil temperature",
+        none: "Nothing plugged in",
+      } as Record<string, string>,
+      potTypes: {
+        soil_pot: "Soil",
+        hydroculture: "Hydroculture",
+        kratky: "Kratky",
+        water_culture: "Water culture",
+      } as Record<string, string>,
+      potTypeWords: {
+        soil_pot: "Soil pot",
+        hydroculture: "Hydroculture",
+        kratky: "Kratky",
+        water_culture: "Water culture",
+      } as Record<string, string>,
+      trigger: (potType: string) =>
+        potType === "soil_pot"
+          ? "Water when dry"
+          : potType === "hydroculture"
+            ? "Top up at MIN"
+            : "Top up when the water drops",
+      /** A trigger in the words of the "Update nodes?" sheet: "at once", "after 2 days", "off". */
+      triggerWords: {
+        now: "at once",
+        off: "off",
+        unset: "not set",
+        afterDays: (n: number) => (n === 1 ? "after 1 day" : `after ${n} days`),
+      },
+      /** A port kind in a sentence about the pot's ports ("moisture + soil temp"). */
+      portShort: {
+        moisture: "moisture",
+        float: "float",
+        water_temp: "water temp",
+        soil_temp: "soil temp",
+        none: "nothing",
+      } as Record<string, string>,
+      unset: "not set",
+      current: "Current",
+
+      triggerNow: "At once",
+      triggerAfter: "After a few days",
+      triggerOffHint: "Readings don't make anything due yet. Pick one to turn it on.",
+      restDays: (potType: string) =>
+        potType === "soil_pot" ? "Days to wait before watering" : "Days to wait before topping up",
+      days: (n: number) => `${n} d`,
+      button: "When the button is pressed",
+      buttons: (soil: boolean) =>
+        ({
+          watered: soil ? "Watered" : "Topped up",
+          fed: "Fed",
+          misted: "Misted",
+          checked: "Checked",
+          nothing: "Nothing",
+        }) as Record<string, string>,
+      buttonHint: "Hold 3 s for setup and 10 s to pair again. These always work.",
+      wakeHint: "Battery lasts longer with fewer wakes",
+      group: "Pot",
+      template: "Template",
+      templateOwn: "Own settings",
+      edited: "Edited",
+      applyLink: "Apply a template…",
+      applyTitle: "Apply a template",
+      applySub: "Replaces this node's pot settings",
+      applyHint: "Changes ports, trigger, button, wake interval and status light. Sensor assignments you made stay.",
+      applyNone: "No templates for this kind of pot yet.",
+      applyAction: "Apply",
+      applied: "Template applied",
+      saveLink: "Save as template",
+      saveTitle: "Save as template",
+      saveSub: "Use this node's settings on other pots",
+      saved: (name: string) => `Saved ${name}`,
+      noPot: "Attach the node to a soil, hydroculture, Kratky or water culture pot to set these.",
+      statusLight: "Status light",
+      followsGlobal: "Follows the global quiet hours",
+      ownLight: "Has its own quiet hours",
+      useGlobal: "Use the global quiet hours",
+    },
+    /** Settings › Nodes › Templates. */
+    templates: {
+      add: "New template",
+      summary: (n: number, own: number) => (own === 0 ? `${n} templates` : `${n} templates · ${own} of yours`),
+      yours: "Yours",
+      builtIn: "Built in",
+      nodes: (n: number) => (n === 0 ? "No nodes" : n === 1 ? "1 node" : `${n} nodes`),
+      duplicate: "Duplicate",
+      duplicateOf: (name: string) => `${name} copy`,
+      newTitle: "New template",
+      usedBy: (n: number) => (n === 1 ? "Used by 1 node" : `Used by ${n} nodes`),
+      name: "Name",
+      icon: "Icon",
+      potType: "Pot type",
+      potTypeLocked: "A template's pot type can't change while nodes use it.",
+      save: "Save",
+      delete: "Delete template",
+      deleteAsk: (name: string) => `Delete ${name}?`,
+      deleteBody: (n: number) =>
+        n === 0
+          ? "No node uses it."
+          : n === 1
+            ? "1 node keeps its settings. It just stops pointing to this template."
+            : `${n} nodes keep their settings. They just stop pointing to this template.`,
+      deleted: (name: string) => `Deleted ${name}`,
+      deleteConfirm: "Delete",
+      update: {
+        title: (n: number) => (n === 1 ? "Update 1 node?" : `Update ${n} nodes?`),
+        sub: (name: string) => `${name} is saved`,
+        body: "These nodes still have the old settings. Pick which get the new ones.",
+        editedSince: "Edited since",
+        note: "A sleeping node takes them at its next wake.",
+        notNow: "Not now",
+        submit: (n: number) => `Update ${n}`,
+        done: (n: number) => (n === 1 ? "Updated 1 node" : `Updated ${n} nodes`),
+      },
+      fields: {
+        ports: "Ports",
+        trigger: "When it's due",
+        button: "Button",
+        report_s: "Wake every",
+        light: "Status light",
+      } as Record<string, string>,
+    },
+    /** Settings › Nodes: Nodes, Templates and Defaults tabs. */
+    tabs: { label: "Nodes sections", nodes: "Nodes", templates: "Templates", defaults: "Defaults" },
     /** Settings › Nodes: the defaults for every node. */
     defaults: {
       title: "Status lights & defaults",
+      intro: "For every node",
+      statusLights: "Status lights",
+      readings: "Readings",
+      suggestSwitch: "Suggest dry levels",
+      suggestHint: "Learn from when you water and offer a better level for each plant",
+      suggestNote:
+        "Turning Suggest dry levels off hides every suggestion card and stops new ones. Dry levels you set stay.",
       quietSub: "Dims non-critical node lights at night; safety alerts always override",
       quietSwitch: "Status light quiet hours",
       stateColours: "State colours",
@@ -181,6 +323,7 @@ export const nodes = {
       syncPending: "Sync pending",
       synced: "Synced",
       newUnbound: "New sensor not assigned yet.",
+      optionalUnbound: "Optional sensors not assigned",
       editBindings: "Assign sensors",
       unverified: "Unverified",
       unverifiedHint: "Run trigger check to verify this sensor",
@@ -220,6 +363,22 @@ export const nodes = {
       skip: "Skip for now",
       finish: "Finish",
       blinkLight: "Blink light",
+      wherePot: "Where it goes",
+      wherePotNone: "Pick a pot…",
+      template: "Node template",
+      templateSub: (ports: string, wake: string) => `${ports} · every ${wake}`,
+      noPots: "Add a pot in Spaces to choose its template. You can attach this node later.",
+      yours: "Yours",
+      builtIn: "Built in",
+      customTemplate: "Custom",
+      customSub: "Choose the settings for this node",
+      saveAsTemplate: "Save as template",
+      saveAsTemplateHint: "Use these settings on other pots",
+      templateName: "Template name",
+      filledFrom: (name: string) => `Filled in from ${name}. Change any you like.`,
+      filledFromCustom: "Filled in from the ports you chose. Change any you like.",
+      needsCalibrating:
+        "The moisture probe needs calibrating (dry and wet) before it can make Water due. Until then the pot keeps its watering schedule.",
       nodeName: "Node name",
       nodeNamePlaceholder: "e.g. Pepper bucket",
       triggerHint:
@@ -229,6 +388,8 @@ export const nodes = {
       triggered: "Triggered ✓",
       waitingSignal: "Waiting for signal…",
       waitingChange: "Waiting for state change…",
+      /** A battery node sleeps between reports, so it can't answer a trigger check at once. */
+      sleepingNode: "The node answers when it next wakes. You can skip this and test later.",
       alreadyVerified: "Already verified",
       waitingMore: "Waiting…",
       verifiedBadge: "Verified",

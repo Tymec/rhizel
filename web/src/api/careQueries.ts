@@ -7,6 +7,7 @@ import type {
   Logged,
   MaintenanceEntry,
   MaintenanceInput,
+  NotWatchedView,
   PenMismatchHint,
   Range,
   ReadingInput,
@@ -337,3 +338,11 @@ export function useTaskAction() {
     onSettled: () => invalidateCare(qc, { tasks: qc.isMutating({ mutationKey: TASK_ACTION }) <= 1 }),
   });
 }
+
+/** Pots with a living plant whose node isn't watching and that have no schedule to fall back on (Today's quiet line). */
+export const useNotWatched = () =>
+  useQuery({
+    queryKey: ["care", "not-watched"],
+    queryFn: () => apiFetch<NotWatchedView[]>("/api/care/not-watched"),
+    refetchInterval: liveFallback,
+  });

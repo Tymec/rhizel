@@ -39,6 +39,7 @@ const PREFS = [
   "currency",
   "extras",
   "light_display",
+  "suggest_dry_levels",
 ] as const;
 
 /** The Settings values; a missing or invalid stored value falls back to its default. */

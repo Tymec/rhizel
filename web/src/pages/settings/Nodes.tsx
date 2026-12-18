@@ -1,12 +1,14 @@
 import { type LightState, SETTINGS_DEFAULTS, TDS_FACTOR_PRESETS } from "@rhizel/shared";
 import { useState } from "react";
+import { useSearchParams } from "react-router";
 import { usePatchSettings, useSettings } from "../../api/careQueries";
-import { useBroker, useNodes } from "../../api/nodeQueries";
+import { useBroker, useNodes, useNodeTemplates } from "../../api/nodeQueries";
 import { Icon } from "../../components/icons";
-import { EmptyBox } from "../../components/kit";
+import { EmptyBox, Segmented } from "../../components/kit";
 import { AddNodeSheet } from "../../components/nodes/AddNodeSheet";
 import { NodeRow } from "../../components/nodes/NodeRow";
 import { nodeName } from "../../components/nodes/nodeWords";
+import { TemplatesTab } from "../../components/nodes/TemplateList";
 import { errorText, loadErrorText } from "../../components/SaveForm";
 import { Skeleton } from "../../components/Skeleton";
 import { Switch } from "../../components/Switch";
@@ -31,11 +33,79 @@ const SWATCHES = [
 
 const STATES: LightState[] = ["ok", "attention", "warn", "critical"];
 
-/** Settings › Nodes (M2 + M5b): nodes list + global status-light quiet hours, colour palette & TDS default. */
+type Tab = "nodes" | "templates" | "defaults";
+
+/**
+ * Settings › Nodes: three tabs (`?tab=templates|defaults`), like Propagate's. Beside a node on a wide screen
+ * (`current`) it is just the list.
+ */
 export function Nodes({ current, children }: { current?: string; children?: React.ReactNode }) {
-  const broker = useBroker();
-  const [showRemoved, setShowRemoved] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const [creating, setCreating] = useState(false);
   const [adding, setAdding] = useState(false);
+  const broker = useBroker();
+  if (current) return <NodesTab current={current}>{children}</NodesTab>;
+  const raw = params.get("tab");
+  const tab: Tab = raw === "templates" || raw === "defaults" ? raw : "nodes";
+  return (
+    <>
+      {children}
+      <Segmented
+        label={N.tabs.label}
+        value={tab}
+        options={[
+          { value: "nodes", label: N.tabs.nodes },
+          { value: "templates", label: N.tabs.templates },
+          { value: "defaults", label: N.tabs.defaults },
+        ]}
+        onChange={(t) => setParams(t === "nodes" ? {} : { tab: t }, { replace: true })}
+      />
+      <div className="nodes-intro-row">
+        {tab === "nodes" && <p className="muted settings-intro">{N.intro}</p>}
+        {tab === "templates" && <TemplatesIntro />}
+        {tab === "defaults" && <p className="muted settings-intro">{D.intro}</p>}
+        {tab === "nodes" && broker.data?.configured && (
+          <button type="button" className="link-button settings-add" onClick={() => setAdding(true)}>
+            <Icon name="plus" size={16} />
+            {N.add.button}
+          </button>
+        )}
+        {tab === "templates" && (
+          <button type="button" className="link-button settings-add" onClick={() => setCreating(true)}>
+            <Icon name="plus" size={16} />
+            {N.templates.add}
+          </button>
+        )}
+      </div>
+      {tab === "nodes" && <NodesTab adding={adding} onAddingDone={() => setAdding(false)} />}
+      {tab === "templates" && <TemplatesTab creating={creating} onCreatingDone={() => setCreating(false)} />}
+      {tab === "defaults" && <DefaultsTab />}
+    </>
+  );
+}
+
+/** "5 templates · 1 yours" in the Templates tab's intro row (the list below shares the cached query). */
+function TemplatesIntro() {
+  const q = useNodeTemplates();
+  if (!q.data) return <span />;
+  const own = q.data.filter((t) => !t.builtin).length;
+  return <p className="muted settings-intro">{N.templates.summary(q.data.length, own)}</p>;
+}
+
+function NodesTab({
+  current,
+  children,
+  adding = false,
+  onAddingDone,
+}: {
+  current?: string;
+  children?: React.ReactNode;
+  adding?: boolean;
+  onAddingDone?: () => void;
+}) {
+  const broker = useBroker();
+  const [addingHere, setAddingHere] = useState(false);
+  const [showRemoved, setShowRemoved] = useState(false);
   const nodes = useNodes(showRemoved);
   const settings = useSettings().data;
   const tz = settings?.timezone ?? "UTC";
@@ -59,18 +129,27 @@ export function Nodes({ current, children }: { current?: string; children?: Reac
     );
   return (
     <>
-      {children}
-      <div className="nodes-intro-row">
-        <p className="muted settings-intro">{N.intro}</p>
-        {broker.data?.configured && (
-          <button type="button" className="link-button settings-add" onClick={() => setAdding(true)}>
-            <Icon name="plus" size={16} />
-            {N.add.button}
-          </button>
-        )}
-      </div>
+      {current && children}
+      {current && (
+        <div className="nodes-intro-row">
+          <p className="muted settings-intro">{N.intro}</p>
+          {broker.data?.configured && (
+            <button type="button" className="link-button settings-add" onClick={() => setAddingHere(true)}>
+              <Icon name="plus" size={16} />
+              {N.add.button}
+            </button>
+          )}
+        </div>
+      )}
       {broker.data && !broker.data.configured && <EmptyBox icon="node" text={N.noBroker} />}
-      {adding && <AddNodeSheet onClose={() => setAdding(false)} />}
+      {(adding || addingHere) && (
+        <AddNodeSheet
+          onClose={() => {
+            setAddingHere(false);
+            onAddingDone?.();
+          }}
+        />
+      )}
       {nodes.isPending ? (
         <Skeleton kind="rows" rows={2} />
       ) : nodes.isError ? (
@@ -93,7 +172,24 @@ export function Nodes({ current, children }: { current?: string; children?: Reac
           </button>
         </>
       )}
-      {!current && settings && <StatusLightDefaults />}
+    </>
+  );
+}
+
+/** Defaults for every node: status lights, the TDS factor, and whether dry levels are suggested. */
+function DefaultsTab() {
+  const q = useSettings();
+  if (q.isError)
+    return (
+      <p className="form-error" role="alert">
+        {loadErrorText(q.error)}
+      </p>
+    );
+  if (!q.data) return <Skeleton kind="rows" rows={2} />;
+  return (
+    <>
+      <StatusLightDefaults />
+      <ReadingDefaults />
     </>
   );
 }
@@ -104,14 +200,13 @@ function StatusLightDefaults() {
   const toast = useToast();
   const quiet = settings?.status_light_quiet ?? SETTINGS_DEFAULTS.status_light_quiet;
   const colors = settings?.status_light_colors ?? SETTINGS_DEFAULTS.status_light_colors;
-  const tds = settings?.tds_factor ?? SETTINGS_DEFAULTS.tds_factor;
 
   const save = (body: Parameters<typeof patch.mutate>[0]) =>
     patch.mutate(body, { onError: (err) => toast.show(errorText(err)) });
 
   return (
-    <section aria-label={D.title} className="stack-tight">
-      <h2 className="settings-group-title">{D.title}</h2>
+    <section aria-label={D.statusLights} className="stack-tight">
+      <h2 className="settings-group-title">{D.statusLights}</h2>
       <div className="kit-card node-settings-card">
         <div className="node-setting-block">
           <div className="node-setting-row">
@@ -190,7 +285,23 @@ function StatusLightDefaults() {
             })}
           </div>
         </div>
+      </div>
+    </section>
+  );
+}
 
+function ReadingDefaults() {
+  const settings = useSettings().data;
+  const patch = usePatchSettings();
+  const toast = useToast();
+  const tds = settings?.tds_factor ?? SETTINGS_DEFAULTS.tds_factor;
+  const suggest = settings?.suggest_dry_levels ?? SETTINGS_DEFAULTS.suggest_dry_levels;
+  const save = (body: Parameters<typeof patch.mutate>[0]) =>
+    patch.mutate(body, { onError: (err) => toast.show(errorText(err)) });
+  return (
+    <section aria-label={D.readings} className="stack-tight">
+      <h2 className="settings-group-title">{D.readings}</h2>
+      <div className="kit-card node-settings-card">
         <div className="node-setting-block">
           <span className="kit-row-title">{D.tdsFactor}</span>
           <div className="chip-row">
@@ -207,6 +318,17 @@ function StatusLightDefaults() {
               </button>
             ))}
           </div>
+        </div>
+
+        <div className="node-setting-block">
+          <div className="node-setting-row">
+            <span className="kit-row-main">
+              <span className="kit-row-title">{D.suggestSwitch}</span>
+              <span className="kit-row-sub">{D.suggestHint}</span>
+            </span>
+            <Switch on={suggest} onChange={(v) => save({ suggest_dry_levels: v })} label={D.suggestSwitch} />
+          </div>
+          <small className="muted">{D.suggestNote}</small>
         </div>
       </div>
     </section>

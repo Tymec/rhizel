@@ -1,0 +1,12 @@
+{
+  "topic": "rhizel/rz-pot-9f04e1/cmd",
+  "payload": {
+    "req": "a1b2c3d7",
+    "cmd": "set_attention",
+    "args": {
+      "state": "attention",
+      "color": "#3b82f6",
+      "since": 1794650000
+    }
+  }
+}

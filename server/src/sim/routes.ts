@@ -39,7 +39,9 @@ export const simRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post("/api/dev/sims", { schema: { body: SimCreateSchema } }, async (req, reply) => {
     const rt = requireRuntime(app.nodes);
     const tz = await timezoneFor(app.db, app.config);
-    return reply.code(201).send(await as(req, () => createSim(app.db, rt, app.sims, req.body.kind, tz)));
+    return reply
+      .code(201)
+      .send(await as(req, () => createSim(app.db, rt, app.sims, req.body.kind, tz, req.body.pot_type)));
   });
   app.delete("/api/dev/sims/:id", { schema: { params: Params } }, async (req, reply) => {
     const rt = requireRuntime(app.nodes);
@@ -75,6 +77,7 @@ export const simRoutes: FastifyPluginAsyncZod = async (app) => {
   fault("offline", z.object({ for_s: seconds }), (b) => ({ action: "offline", ...b }));
   fault("online", z.object({}), () => ({ action: "online" }));
   fault("wake", z.object({}), () => ({ action: "wake" }));
+  fault("press", z.object({}), () => ({ action: "press" }));
   fault("reset", z.object({}), () => ({ action: "reset" }));
   fault(
     "raw",

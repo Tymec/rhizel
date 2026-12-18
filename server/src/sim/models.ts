@@ -1,5 +1,5 @@
 import type { Meta, SafetyPayload, SafetyState } from "@rhizel/protocol";
-import { type SimKind, WAKE_DEFAULT_S } from "@rhizel/shared";
+import { type PotType, type SimKind, WAKE_DEFAULT_S } from "@rhizel/shared";
 
 /** A value the fault script holds, a sensor it silences, or a quality it forces, until `until` (ms). */
 type Override = { value?: number | boolean; quality?: string; drop?: true; until: number };
@@ -31,6 +31,8 @@ export type SimState = {
   password: string;
   /** Battery nodes: the wake interval it runs with (from its config). */
   report_s?: number;
+  /** Pot nodes: what kind of pot it sits in. Absent in older states, which read as soil. */
+  pot_type?: PotType;
   /** Unit nodes: chemistry cycle interval (from config/desired). */
   chem_s?: number;
   /** Unit nodes: TDS conversion factor (from config/desired). */
@@ -50,11 +52,30 @@ export type SimState = {
   overrides: Record<string, Override>;
   /** The node is off the network until then (ms). */
   offline_until?: number;
+  /** Pot nodes: what a wake that couldn't connect kept for the next one (oldest first). */
+  buffer?: SimBuffer;
+  /** Pot nodes: the last `set_attention` the server answered a wake with. */
+  attention?: { state: string; color: string; since?: number };
   /** Last config rev it applied. */
   rev?: number;
 };
 
 export type SimReading = { entity: string; val: number | boolean; q: string; volts?: number };
+/** A reading kept while offline, with the time (whole seconds) it was taken. */
+export type BufferedReading = SimReading & { ts: number };
+export type SimBuffer = { readings: BufferedReading[]; presses: number[] };
+/** The most readings a node keeps while it can't connect; the oldest go first. */
+export const BUFFER_MAX = 200;
+
+/** Float pots: the level fraction above which the float reads "wet". Hydroculture's mark sits lower. */
+const FLOAT_MARK: Record<Exclude<PotType, "soil_pot">, number> = {
+  hydroculture: 0.15,
+  kratky: 0.4,
+  water_culture: 0.4,
+};
+const FLOAT_DROP_PER_DAY = 0.06;
+
+export const potTypeOf = (s: SimState): PotType => s.pot_type ?? "soil_pot";
 
 const DAY_S = 86_400;
 const START: Record<SimKind, Record<string, number>> = {
@@ -88,13 +109,18 @@ export function initialSafetyState(kind: "rack" | "bus_member", now: Date): SimS
   };
 }
 
-export function initialState(kind: SimKind, password: string, now: Date): SimState {
+export function initialState(kind: SimKind, password: string, now: Date, potType: PotType = "soil_pot"): SimState {
+  const base = { ...START[kind] };
+  if (kind === "pot" && potType !== "soil_pot") {
+    delete base.soil_moisture;
+    base.level = 1;
+  }
   return {
     kind,
     password,
-    ...(kind === "pot" && { report_s: WAKE_DEFAULT_S }),
+    ...(kind === "pot" && { report_s: WAKE_DEFAULT_S, pot_type: potType }),
     ...((kind === "rack" || kind === "bus_member") && { safety: initialSafetyState(kind, now) }),
-    base: { ...START[kind] },
+    base,
     offset: {},
     drift: {},
     ramps: {},
@@ -133,7 +159,8 @@ export function step(prev: SimState, dt: number, now: Date): SimState {
     b.ec! += ((b.ec! * 0.02) / DAY_S) * dt;
     b.level = clamp(b.level! - (0.04 / DAY_S) * dt, 0, 1);
   } else if (s.kind === "pot") {
-    b.soil_moisture = clamp(b.soil_moisture! - (8 / DAY_S) * dt, 5, 100);
+    if (potTypeOf(s) === "soil_pot") b.soil_moisture = clamp(b.soil_moisture! - (8 / DAY_S) * dt, 5, 100);
+    else b.level = clamp(b.level! - (FLOAT_DROP_PER_DAY / DAY_S) * dt, 0, 1);
     b.battery = clamp(b.battery! - (0.3 / DAY_S) * dt, 0, 100);
   }
   for (const [entity, perHour] of Object.entries(s.drift)) {
@@ -172,8 +199,9 @@ export function onCare(prev: SimState, kind: string, data: Record<string, unknow
       Object.assign(b, START.unit);
       s.ramps = {};
     }
-  } else if (s.kind === "pot" && kind === "water") {
-    b.soil_moisture = 80;
+  } else if (s.kind === "pot") {
+    if (potTypeOf(s) === "soil_pot" && kind === "water") b.soil_moisture = 80;
+    if (potTypeOf(s) !== "soil_pot" && kind === "top_up") b.level = 1;
   }
   return s;
 }
@@ -194,7 +222,8 @@ export function readings(s: SimState, now: Date): SimReading[] {
       { entity: "level_critical", val: b.level! > CRITICAL_MARK, q: "ok" },
     ];
   } else if (s.kind === "pot") {
-    model = [
+    const type = potTypeOf(s);
+    const ambient: SimReading[] = [
       { entity: "air_temp", val: round(21.5 + 2.5 * wave + off("air_temp"), 1), q: "ok" },
       { entity: "air_rh", val: round(clamp(55 - 10 * wave + off("air_rh"), 0, 100), 0), q: "ok" },
       {
@@ -202,9 +231,29 @@ export function readings(s: SimState, now: Date): SimReading[] {
         val: round(Math.max(0, h >= 6 && h <= 20 ? 8400 * Math.sin((Math.PI * (h - 6)) / 14) : 0) + off("light"), 0),
         q: "ok",
       },
-      { entity: "soil_moisture", val: round(b.soil_moisture!, 0), q: "ok" },
-      { entity: "battery", val: round(b.battery!, 1), q: "ok", volts: round(3.4 + (0.8 * b.battery!) / 100, 2) },
     ];
+    const battery: SimReading = {
+      entity: "battery",
+      val: round(b.battery!, 1),
+      q: "ok",
+      volts: round(3.4 + (0.8 * b.battery!) / 100, 2),
+    };
+    if (type === "soil_pot")
+      model = [
+        ...ambient,
+        { entity: "soil_moisture", val: round(b.soil_moisture!, 0), q: "ok" },
+        { entity: "soil_temp", val: round(19 + 1.5 * wave + off("soil_temp"), 1), q: "ok" },
+        battery,
+      ];
+    else
+      model = [
+        { entity: "level_pot", val: b.level! > FLOAT_MARK[type], q: "ok" },
+        ...(type === "hydroculture"
+          ? []
+          : [{ entity: "water_temp", val: round(20 + 1.5 * wave + off("water_temp"), 1), q: "ok" }]),
+        ...ambient,
+        battery,
+      ];
   } else if (s.kind === "rack") {
     model = [
       { entity: "leak_tray_1", val: false, q: "ok" },
@@ -285,12 +334,30 @@ export function simMeta(id: string, s: SimState): Meta {
     ...fw,
     power: "battery",
     report_s: s.report_s ?? WAKE_DEFAULT_S,
-    entities: [
-      { id: "air_temp", kind: "sensor", class: "temperature", unit: "°C" },
-      { id: "air_rh", kind: "sensor", class: "humidity", unit: "%" },
-      { id: "light", kind: "sensor", class: "illuminance", unit: "lux" },
-      { id: "soil_moisture", kind: "sensor", class: "moisture", unit: "%" },
-      { id: "battery", kind: "sensor", class: "battery", unit: "%" },
-    ],
+    entities: potEntities(potTypeOf(s)),
   };
+}
+
+function potEntities(type: PotType): Meta["entities"] {
+  const ambient: Meta["entities"] = [
+    { id: "air_temp", kind: "sensor", class: "temperature", unit: "°C" },
+    { id: "air_rh", kind: "sensor", class: "humidity", unit: "%" },
+    { id: "light", kind: "sensor", class: "illuminance", unit: "lux" },
+  ];
+  const battery: Meta["entities"] = [{ id: "battery", kind: "sensor", class: "battery", unit: "%" }];
+  if (type === "soil_pot")
+    return [
+      ...ambient,
+      { id: "soil_moisture", kind: "sensor", class: "moisture", unit: "%" },
+      { id: "soil_temp", kind: "sensor", class: "temperature", unit: "°C" },
+      ...battery,
+    ];
+  return [
+    { id: "level_pot", kind: "binary_sensor", class: "water_level" },
+    ...(type === "hydroculture"
+      ? []
+      : [{ id: "water_temp", kind: "sensor" as const, class: "temperature", unit: "°C" }]),
+    ...ambient,
+    ...battery,
+  ];
 }

@@ -45,6 +45,19 @@ export type AdjustHook = (input: {
 /** `level_low` held ("low"), cleared ("ok") or not yet held long enough ("pending"): the top-up task follows it. */
 export type LevelHook = (input: { systemId: string; state: "low" | "ok" | "pending"; at: Date }) => Promise<void>;
 
+/**
+ * A pot node's moisture or float on a system (MG design, Behaviour): the hook opens and closes the pot's Water /
+ * Top up. It gets every quality (an uncalibrated probe must reach it so the pot can say why it isn't watching).
+ */
+export type PotHook = (input: {
+  nodeId: string;
+  systemId: string;
+  role: "soil_moisture" | "level_pot";
+  value: number | null;
+  quality: string;
+  at: Date;
+}) => Promise<void>;
+
 export type EngineDeps = {
   db: Db;
   config: Config;
@@ -54,6 +67,7 @@ export type EngineDeps = {
   now?: () => Date;
   onAdjust?: AdjustHook;
   onLevel?: LevelHook;
+  onPot?: PotHook;
 };
 
 /** What one condition is about and its newest value. */
@@ -158,6 +172,14 @@ export class RulesEngine {
     while (this.chains.size) await Promise.allSettled([...this.chains.values()]);
   }
 
+  /**
+   * Resolves once what is queued right now has been handled; checks queued after this call aren't waited for, so it
+   * ends under steady traffic (a battery wake's reply waits on this).
+   */
+  async settled(): Promise<void> {
+    await this.chains.get("all")?.catch(() => {});
+  }
+
   /** One check at a time, in arrival order: ingest and the sweep never race on a condition. */
   private queue(key: string, fn: () => Promise<void>): Promise<void> {
     const prev = this.chains.get("all") ?? Promise.resolve();
@@ -230,10 +252,25 @@ export class RulesEngine {
         if (r) await this.changed(r.alert, r.change);
       }
     }
+    // Pot readings are care, never an alert: neither role is in the metric map below, so no alert logic is skipped.
+    // Before the quality check so an uncalibrated probe still reaches the hook.
+    if (b.targetType === "system" && (b.role === "soil_moisture" || b.role === "level_pot")) {
+      await this.deps.onPot?.({
+        nodeId: row.nodeId,
+        systemId: b.targetId,
+        role: b.role,
+        value: row.value ?? null,
+        quality: row.quality ?? "ok", // the column's default, what was stored
+        at: new Date(row.time as Date),
+      });
+      return;
+    }
     if (row.quality !== "ok" || row.value === null || row.value === undefined) return;
     if ((b.targetType as string) === "rack") return;
     const metric = ROLE_METRIC[b.role] ?? (b.role === "level_low" || b.role === "level_critical" ? b.role : null);
     if (!metric) return;
+    // WS-DET-04: a pot float is never a safety level, even if a binding made before the guard says so.
+    if (row.entityId === "level_pot" && (metric === "level_low" || metric === "level_critical")) return;
     let systemId = b.targetId;
     if (b.targetType === "reservoir") {
       const [r] = await this.deps.db

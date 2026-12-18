@@ -88,6 +88,60 @@ describe("Activity", () => {
     );
   });
 
+  it("a logged press reads with the node as the actor and says what it closed", async () => {
+    const user = userEvent.setup();
+    const press = entry({
+      action: "node.button",
+      actor: { type: "automation", id: null, label: "Monstera pot node" },
+      target: { type: "system", id: SYS_ID, label: "Monstera pot" },
+      data: { result: "logged", kinds: ["water"], task_ids: ["t1"], node_id: "n1" },
+    });
+    mockApi(routes([press]));
+    show();
+    const row = await screen.findByRole("button", { name: /Watered with the button · Monstera pot/ });
+    expect(within(row).getByText("Monstera pot node")).toBeInTheDocument();
+    await user.click(row);
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByText(T.actor("automation", "Monstera pot node"))).toBeInTheDocument();
+    expect(within(sheet).getByText(strings.activity.press.closed("Water"))).toBeInTheDocument();
+  });
+
+  it("a press that logged two kinds and closed one task names the closed one", async () => {
+    const user = userEvent.setup();
+    const press = entry({
+      action: "node.button",
+      actor: { type: "automation", id: null, label: "Monstera pot node" },
+      target: { type: "system", id: SYS_ID, label: "Monstera pot" },
+      data: {
+        result: "logged",
+        kinds: ["fertilize", "water"],
+        closed_kinds: ["water"],
+        task_ids: ["t1"],
+        node_id: "n1",
+      },
+    });
+    mockApi(routes([press]));
+    show();
+    await user.click(await screen.findByRole("button", { name: /Fed and watered with the button/ }));
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByText(strings.activity.press.closed("Water"))).toBeInTheDocument();
+    expect(within(sheet).queryByText(strings.activity.press.closedMany)).toBeNull();
+  });
+
+  it("an ignored press shows its reason", async () => {
+    const press = entry({
+      action: "node.button",
+      actor: { type: "automation", id: null, label: "Monstera pot node" },
+      target: { type: "system", id: SYS_ID, label: "Monstera pot" },
+      data: { result: "ignored", reason: "recent_log", minutes_ago: 1, kinds: ["water"], node_id: "n1" },
+    });
+    mockApi(routes([press]));
+    show();
+    expect(
+      await screen.findByRole("button", { name: /Button ignored: already watered 1 min ago · Monstera pot/ }),
+    ).toBeInTheDocument();
+  });
+
   it("an area entry's Open link goes to its room, scrolled to the area", async () => {
     const user = userEvent.setup();
     const AREA = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
@@ -242,6 +296,44 @@ describe("via labels", () => {
       { path: "/", url: "/" },
     );
     expect(screen.getByText("via Claude Code on PC")).toBeInTheDocument();
+  });
+});
+
+describe("history of a pot's care", () => {
+  it("a log the button made says which node it came from", () => {
+    mockApi({});
+    renderAt(
+      <TimelineList
+        events={[
+          {
+            id: "maintenance:2",
+            time: "2026-11-24T09:02:00Z",
+            kind: "maintenance",
+            data: { kind: "water", via: "button", via_button: "Fig pot node", scope_name: "Fig pot" },
+          },
+        ]}
+      />,
+      { path: "/", url: "/" },
+    );
+    expect(screen.getByText("Water · Fig pot · with Fig pot node's button")).toBeInTheDocument();
+  });
+
+  it("a button log from a node with no name says the pot node", () => {
+    mockApi({});
+    renderAt(
+      <TimelineList
+        events={[
+          {
+            id: "maintenance:3",
+            time: "2026-11-24T09:02:00Z",
+            kind: "maintenance",
+            data: { kind: "water", via: "button", via_button: null, scope_name: "Fig pot" },
+          },
+        ]}
+      />,
+      { path: "/", url: "/" },
+    );
+    expect(screen.getByText("Water · Fig pot · with the pot node's button")).toBeInTheDocument();
   });
 });
 

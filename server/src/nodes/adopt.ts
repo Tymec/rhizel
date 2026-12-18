@@ -1,5 +1,14 @@
 import { isRiskyEntity } from "@rhizel/protocol";
-import { covers, entityWords, type NodeAdopt, type NodeBindings } from "@rhizel/shared";
+import {
+  covers,
+  entityWords,
+  type NodeAdopt,
+  type NodeBindings,
+  PASSIVE_POT_TYPES,
+  type PotSettings,
+  type PotType,
+  portFitsPotType,
+} from "@rhizel/shared";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { record } from "../activity/record.js";
 import { clockNow } from "../clock.js";
@@ -10,8 +19,12 @@ import { ConflictError, NotFoundError } from "../errors.js";
 import { listTargets, targetView } from "../notify/channels.js";
 import { listDevices } from "../notify/push.js";
 import { publishConfig, republishRackMasters } from "./config.js";
+import { nodeCopyOf, POT_WORDS, refColumns, resolveTemplate } from "./potView.js";
 import type { NodesRuntime } from "./runtime.js";
 import { nodeRef } from "./service.js";
+import { assertFits } from "./templates.js";
+
+export const POT_FLOAT_ROLE = "A pot float can't be a safety level";
 
 /** WS-ALR-05: at least one tested destination receiving Urgent alerts. */
 export async function isPushReady(db: Executor, config: Config): Promise<boolean> {
@@ -19,6 +32,22 @@ export async function isPushReady(db: Executor, config: Config): Promise<boolean
   const devices = await listDevices(db);
   const services = config.appriseUrl ? targets.filter((t) => t.enabled) : [];
   return [...services, ...devices].some((d) => Boolean(d.status.ok_at) && covers(d.topics, "urgent"));
+}
+
+const POT_TYPES_MIXED = "A pot node's sensors go on pots of one type";
+
+/**
+ * The pot type the bindings put a node on: that of the passive pots among `sysIds` (other systems it also reads
+ * don't count). Pots of two types are refused: the node's ports and template fit one.
+ */
+async function bindingsPotType(tx: Executor, sysIds: string[]): Promise<PotType | null> {
+  if (sysIds.length === 0) return null;
+  const rows = await tx.select({ type: system.type }).from(system).where(inArray(system.id, sysIds));
+  const types = [
+    ...new Set(rows.map((r) => r.type).filter((t) => (PASSIVE_POT_TYPES as readonly string[]).includes(t))),
+  ];
+  if (types.length > 1) throw new ConflictError(POT_TYPES_MIXED);
+  return (types[0] as PotType | undefined) ?? null;
 }
 
 async function applyAdoptOrBindings(
@@ -46,6 +75,9 @@ async function applyAdoptOrBindings(
     if (seenEntities.has(b.entity_id))
       throw new ConflictError(`The ${entityWords(b.entity_id)} sensor is assigned twice`);
     seenEntities.add(b.entity_id);
+    // WS-DET-04: a pot node moves no water, so its float only says "the pot needs water", never a safety level.
+    if (b.entity_id === "level_pot" && (b.role === "level_low" || b.role === "level_critical"))
+      throw new ConflictError(POT_FLOAT_ROLE);
   }
 
   // WS-ALR-05: binding a risky entity (leak / pump / water_mover) requires a tested Urgent notification channel.
@@ -107,6 +139,36 @@ async function applyAdoptOrBindings(
     for (const rid of rackIds) if (!found.has(rid)) throw new NotFoundError("No such rack");
   }
 
+  // A pot node's template or own settings (MG): checked against the pot before anything changes or is sent.
+  const potInput = "template" in input || "pot" in input ? (input as NodeAdopt) : null;
+  let pot: { settings: PotSettings; ref: ReturnType<typeof refColumns> } | null = null;
+  if (potInput && (potInput.template !== undefined || potInput.pot !== undefined)) {
+    if (r.power !== "battery") throw new ConflictError("Only battery nodes take a template");
+    const template = potInput.template ? await resolveTemplate(tx, potInput.template) : null;
+    if (potInput.template && !template) throw new NotFoundError("No such template");
+    const settings = potInput.pot ?? (template ? nodeCopyOf(template) : null);
+    if (settings) {
+      const potType = await bindingsPotType(tx, sysIds);
+      if (template) assertFits(template, potType);
+      else if (!potType)
+        throw new ConflictError(
+          "Pot settings go on a node attached to a soil, hydroculture, Kratky or water culture pot",
+        );
+      for (const side of ["a", "b"] as const)
+        if (!portFitsPotType(settings.ports[side], potType!))
+          throw new ConflictError(`This port doesn't fit a ${POT_WORDS[potType!]} pot`);
+      pot = { settings, ref: refColumns(potInput.pot ? null : (potInput.template ?? null)) };
+    }
+  }
+  // Ports the node already has (set while it was on no pot or on another pot type) must fit the pot it goes on.
+  if (!pot && r.potPorts && sysIds.length) {
+    const potType = await bindingsPotType(tx, sysIds);
+    if (potType)
+      for (const side of ["a", "b"] as const)
+        if (!portFitsPotType(r.potPorts[side], potType))
+          throw new ConflictError(`This port doesn't fit a ${POT_WORDS[potType]} pot`);
+  }
+
   const now = clockNow();
   const existingOpen = await tx
     .select()
@@ -158,9 +220,23 @@ async function applyAdoptOrBindings(
 
   const nextName = input.name ?? r.name;
   const nextRackId = input.rack_id !== undefined ? input.rack_id : r.rackId;
-  await tx.update(node).set({ status: "attached", name: nextName, rackId: nextRackId }).where(eq(node.id, id));
+  await tx
+    .update(node)
+    .set({
+      status: "attached",
+      name: nextName,
+      rackId: nextRackId,
+      ...(pot && {
+        potPorts: pot.settings.ports,
+        potTrigger: pot.settings.trigger,
+        potButton: pot.settings.button,
+        lightConfig: pot.settings.light,
+        ...pot.ref,
+      }),
+    })
+    .where(eq(node.id, id));
 
-  await publishConfig(tx, rt, id, tz);
+  await publishConfig(tx, rt, id, tz, pot ? { reportS: pot.settings.report_s } : {});
   if (nextRackId !== r.rackId) {
     await republishRackMasters(tx, rt, [r.rackId, nextRackId], tz, id);
   }

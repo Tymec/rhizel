@@ -59,8 +59,8 @@ const checkDef = async (name: string) =>
     | undefined;
 
 describe("0030 upkeep, photos and aliases", () => {
-  it("is the newest migration", () => {
-    expect(migrationJournal().at(-1)?.tag).toBe(TAG);
+  it("is in the journal", () => {
+    expect(migrationJournal().some((m) => m.tag === TAG)).toBe(true);
   });
 
   it("adds aliases to all twelve tables with an empty default", async () => {
@@ -134,7 +134,7 @@ describe("0030 upkeep, photos and aliases", () => {
       string,
       string,
     ];
-    const latest = migrationJournal().length - 1;
+    const latest = migrationJournal().findIndex((m) => m.tag === TAG);
     const rollback = new Error("rollback");
     let checked = false;
     // DDL is transactional: replay 0000..0029, fill them, apply 0030, look, then roll the whole thing back.

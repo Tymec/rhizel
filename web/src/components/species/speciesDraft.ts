@@ -17,6 +17,8 @@ export type ProfileDraft = {
   /** Settling-in days: no field for it here, carried through so a save or a copy doesn't drop it. */
   recovery_days: string;
   light: string;
+  /** The moisture level, in percent, a soil pot is dry at. */
+  dry_pct: string;
   notes: string;
 };
 export type Draft = {
@@ -37,8 +39,16 @@ const emptyProfile = (): ProfileDraft => ({
   fertilize_every_days: "",
   recovery_days: "",
   light: "",
+  dry_pct: "",
   notes: "",
 });
+
+/** A dry level is empty (left to the default) or a whole number of percent, 0 to 100. */
+export function dryPctValid(s: string): boolean {
+  if (!s.trim()) return true;
+  const n = num(s);
+  return n !== undefined && Number.isInteger(n) && n >= 0 && n <= 100;
+}
 
 function profileDraft(p: Profile | undefined): ProfileDraft {
   const d = emptyProfile();
@@ -49,6 +59,7 @@ function profileDraft(p: Profile | undefined): ProfileDraft {
     fertilize_every_days: str(p.fertilize_every_days),
     recovery_days: str(p.recovery_days),
     light: p.light ?? "",
+    dry_pct: str(p.dry_pct),
     notes: p.notes ?? "",
   };
 }
@@ -86,6 +97,7 @@ function toProfile(d: ProfileDraft): Profile | undefined {
   if (d.fertilize_every_days.trim()) p.fertilize_every_days = num(d.fertilize_every_days);
   if (d.recovery_days.trim()) p.recovery_days = num(d.recovery_days);
   if (d.light) p.light = d.light;
+  if (d.dry_pct.trim()) p.dry_pct = num(d.dry_pct);
   if (d.notes.trim()) p.notes = d.notes.trim();
   return Object.keys(p).length ? (p as Profile) : undefined;
 }

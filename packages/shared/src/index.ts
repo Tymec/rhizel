@@ -19,6 +19,7 @@ export * from "./packets.js";
 export * from "./photos.js";
 export * from "./places.js";
 export * from "./plants.js";
+export * from "./potNode.js";
 export * from "./propagation.js";
 export * from "./safety.js";
 export * from "./sensors.js";

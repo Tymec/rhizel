@@ -331,6 +331,19 @@ describe("Row current", () => {
   });
 });
 
+describe("Row radio", () => {
+  it("ticks only the chosen row, not just colours it", () => {
+    render(
+      <div role="radiogroup" aria-label="Pick">
+        <Row title="A" radio current onClick={() => {}} />
+        <Row title="B" radio onClick={() => {}} />
+      </div>,
+    );
+    expect(screen.getByRole("radio", { name: "A" }).querySelector(".kit-row-check")).not.toBeNull();
+    expect(screen.getByRole("radio", { name: "B" }).querySelector(".kit-row-check")).toBeNull();
+  });
+});
+
 describe("Stacked sheets", () => {
   it("escape closes only the top sheet", async () => {
     const lower = vi.fn();

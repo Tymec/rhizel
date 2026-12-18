@@ -204,6 +204,17 @@
 .alert-card b {
   color: var(--warn);
 }
+/* A question to answer, not a warning: the accent border on a soft background, the title in the normal colour. */
+.alert-card.is-suggest {
+  background: var(--soft);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.alert-card.is-suggest b {
+  color: var(--text);
+}
+.alert-card.is-suggest .alert-actions .button-soft {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--edge));
+}
 .alert-actions {
   display: flex;
   flex-wrap: wrap;
@@ -281,6 +292,10 @@
   justify-content: space-between;
   padding: 8px 0;
   box-shadow: inset 0 1px 0 var(--line);
+}
+/* A hairline between rows, never above the first. */
+.target-row:first-child {
+  box-shadow: none;
 }
 .filter-chips {
   display: flex;

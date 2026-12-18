@@ -120,6 +120,18 @@ export const useAddHealthIssue = (id: string) =>
   );
 export const useSetStage = (id: string) =>
   useLog<{ stage: SpeciesStage; at?: string }, PlantView>(id, "/stage", "POST");
+/** Answer a suggested dry level: accept it as the plant's own, or not now (both stop it asking for five more waterings). */
+export const useAnswerDryLevel = (id: string) => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (answer: "accept" | "dismiss") =>
+      apiFetch<PlantView>(`${base(id)}/dry-level/${answer}`, { method: "POST" }),
+    onSettled: () => {
+      refresh(qc, id);
+      void qc.invalidateQueries({ queryKey: ["care"] });
+    },
+  });
+};
 export const usePatchPlant = (id: string) => useLog<PlantPatch, PlantView>(id, "", "PATCH");
 export const usePatchJournal = (id: string, entryId: string) =>
   useLog<{ text?: string }, unknown>(id, `/journal/${entryId}`, "PATCH");

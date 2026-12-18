@@ -22,6 +22,8 @@ export async function startNodes(deps: {
   config: Config;
   log: IngestLog & { info?(obj: object, msg: string): void };
   bus?: EventBus;
+  /** Resolves once the rules engine has handled what it was given (the wake reply waits for it). */
+  settle?: () => Promise<void>;
 }): Promise<NodesUp> {
   const { db, config, log, bus } = deps;
   let rt: NodesRuntime;
@@ -35,7 +37,7 @@ export async function startNodes(deps: {
     throw err;
   }
   try {
-    const ingest = await startIngest(db, rt, log, bus);
+    const ingest = await startIngest(db, rt, log, bus, { config, settle: deps.settle ?? (async () => {}) });
     bus?.emit({ type: "broker", up: true, at: clockNow() });
     const sync = () =>
       timezoneFor(db, config)

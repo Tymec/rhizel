@@ -68,6 +68,8 @@ export const SettingsSchema = z.object({
   extras: ExtrasSchema,
   /** Display only: lux, DLI or both. */
   light_display: z.enum(LIGHT_DISPLAYS),
+  /** Suggest a plant's dry level from how dry the pot read when it was watered. */
+  suggest_dry_levels: z.boolean(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 /**
@@ -105,4 +107,5 @@ export const SETTINGS_DEFAULTS: Omit<Settings, "timezone"> = {
   // A missing row shows everything: never hide data by accident. The data migration writes the real values.
   extras: { costs: true, supplies: true, nodes: true, assistants: true },
   light_display: "lux",
+  suggest_dry_levels: true,
 };

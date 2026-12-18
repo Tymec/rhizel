@@ -161,6 +161,23 @@ export const plants = {
     min: "min",
     max: "max",
     noTargets: "No targets for this stage.",
+    dry: {
+      label: "Dry at",
+      dryAt: (pct: number) => `Dry at ${pct} %`,
+      sooner: (name: string) => `Water ${name} a bit sooner?`,
+      later: (name: string) => `Water ${name} a bit later?`,
+      body: (n: number, seen: number, now: number) =>
+        `The last ${n} times you watered, the soil was at about ${seen} %. It's set to dry at ${now} %.`,
+      accept: (pct: number) => `Dry at ${pct} %`,
+      notNow: "Not now",
+      sources: { plant: "yours", species: "species", default: "default" } as Record<string, string>,
+      speciesHint: (pct: number) => `Species: ${pct} %`,
+      defaultHint: (pct: number) => `Default: ${pct} %`,
+      /** The level shown in the targets row, before where it comes from. */
+      value: (pct: number) => `${pct} %`,
+      accepted: (pct: number) => `Dry level set to ${pct} %`,
+      reset: "Reset",
+    },
     endedOn: (status: string, when: string) => `${status} · ${when}`,
     toasts: {
       details: "Details saved",
@@ -243,6 +260,8 @@ export const plants = {
       if (typeof d.litres === "number") parts.push(`${d.litres} L`);
       if (typeof d.ml === "number") parts.push([d.product, `${d.ml} ml`].filter(Boolean).join(" "));
       if (typeof d.scope_name === "string") parts.push(d.scope_name);
+      if (d.via === "button")
+        parts.push(typeof d.via_button === "string" ? `with ${d.via_button}'s button` : "with the pot node's button");
       return parts.join(" · ");
     },
     reading: (ph: number | null, ec: number | null, water: number | null) =>

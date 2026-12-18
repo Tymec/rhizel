@@ -228,6 +228,34 @@ describe("who gets what", () => {
     expect(calls()).toHaveLength(1);
   });
 
+  it("a sensor task due in a few days says nothing until its day, then goes once", async () => {
+    await target("all", ["*"]);
+    const [row] = await t.db
+      .insert(task)
+      .values({
+        scopeType: "system",
+        scopeId: sysId,
+        kind: "top_up",
+        due: "2026-11-30",
+        source: "reading",
+        metric: "level_ok",
+        text: "At MIN since 2026-11-28",
+        createdAt: local("12:00"),
+      })
+      .returning();
+    await notifySensorTask(t.db, t.app.config, row!.id, local("12:00"));
+    await sweepNotifications(t.db, t.app.config, local("12:01"));
+    await sweepNotifications(t.db, t.app.config, local("12:00", "2026-11-29"));
+    expect(calls()).toHaveLength(0);
+    await sweepNotifications(t.db, t.app.config, local("05:00", "2026-11-30"));
+    expect(calls()).toHaveLength(0);
+    await sweepNotifications(t.db, t.app.config, local("07:00", "2026-11-30"));
+    expect(calls()).toHaveLength(1);
+    expect(calls()[0]!.body).toContain("At MIN since 2026-11-28");
+    await sweepNotifications(t.db, t.app.config, local("07:01", "2026-11-30"));
+    expect(calls()).toHaveLength(1);
+  });
+
   it("test systems stay quiet unless the developer setting says otherwise", async () => {
     await target("phone", ["*"]);
     const a = await mkAlert({ test: true });

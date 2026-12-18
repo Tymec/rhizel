@@ -112,6 +112,53 @@ describe("Today", () => {
     expect(await screen.findByRole("link", { name: strings.safety.nav })).toHaveAttribute("href", "/safety");
   });
 
+  it("Today shows one quiet line per not-watched pot and no task", async () => {
+    setup(
+      {
+        "GET /api/care/not-watched": [
+          {
+            system_id: SYS_ID,
+            name: "Peace lily",
+            room: "Living room",
+            node_id: "n1",
+            node_name: "Peace lily node",
+            reason: "offline",
+            since: new Date(Date.now() - 2 * 86_400_000).toISOString(),
+          },
+        ],
+      },
+      [],
+    );
+    const link = await screen.findByRole("link", { name: "Peace lily" });
+    expect(link).toHaveAttribute("href", `/systems/${SYS_ID}`);
+    const line = link.closest("p")!;
+    expect(line.textContent).toMatch(/^Peace lily isn't watched: its node has been offline since \w+/);
+    expect(line.textContent).not.toMatch(/Peace lily node/);
+    expect(line.closest("button")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Done:/ })).toBeNull();
+  });
+
+  it("two not-watched pots with one name are told apart by room", async () => {
+    const pot = (id: string, room: string) => ({
+      system_id: id,
+      name: "Peace lily",
+      room,
+      node_id: `n-${id}`,
+      node_name: null,
+      reason: "trigger_off",
+      since: null,
+    });
+    setup({ "GET /api/care/not-watched": [pot("s1", "Kitchen"), pot("s2", "Hall")] }, []);
+    expect(await screen.findByRole("link", { name: "Peace lily (Kitchen)" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Peace lily (Hall)" })).toBeInTheDocument();
+  });
+
+  it("an empty not-watched list shows nothing", async () => {
+    setup({ "GET /api/care/not-watched": [] });
+    await screen.findByText(/Top up/);
+    expect(screen.queryByText(/isn't watched/)).toBeNull();
+  });
+
   it("today lists to do and coming up", async () => {
     setup();
     const todo = await screen.findByRole("region", { name: strings.today.todo });

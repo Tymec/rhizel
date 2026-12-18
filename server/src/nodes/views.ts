@@ -9,8 +9,10 @@ import {
   type NodeView,
   SETTINGS_DEFAULTS,
   type StatusLightQuiet,
+  type WatchView,
 } from "@rhizel/shared";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import type { Config } from "../config.js";
 import type { Executor } from "../db/client.js";
 import {
   binding,
@@ -25,8 +27,10 @@ import {
   system,
 } from "../db/schema.js";
 import { NotFoundError } from "../errors.js";
-import { computeNodeAttention, resolveQuietHours } from "./light.js";
+import { nodeAttention, resolveQuietHours } from "./light.js";
 import { liveness } from "./liveness.js";
+import { potNodeView } from "./potView.js";
+import { potWatch } from "./watch.js";
 
 type NodeRow = typeof node.$inferSelect;
 
@@ -130,7 +134,26 @@ export async function listNodes(
   return rows.map((r) => item(r, systems.get(r.id), bats.get(r.id), missing, unbound.has(r.id), now));
 }
 
-export async function getNode(db: Executor, missing: Set<string>, id: string, now: Date): Promise<NodeView> {
+/** Several nodes' full views, with the pots' watch state worked out once for all of them. */
+export async function getNodes(
+  db: Executor,
+  config: Config,
+  missing: Set<string>,
+  ids: string[],
+  now: Date,
+): Promise<NodeView[]> {
+  const watches = await potWatch(db, now);
+  return Promise.all(ids.map((id) => getNode(db, config, missing, id, now, watches)));
+}
+
+export async function getNode(
+  db: Executor,
+  config: Config,
+  missing: Set<string>,
+  id: string,
+  now: Date,
+  watches?: Map<string, WatchView>,
+): Promise<NodeView> {
   const [r] = await db.select().from(node).where(eq(node.id, id));
   if (!r) throw new NotFoundError("No such node");
   const [systems, bats, ents, openBindings, latest, day, [cfg], events, cals, [quietSetting], [rk], attention] =
@@ -156,7 +179,7 @@ export async function getNode(db: Executor, missing: Set<string>, id: string, no
       db.select().from(calibration).where(eq(calibration.nodeId, id)).orderBy(desc(calibration.time)).limit(20),
       db.select().from(setting).where(eq(setting.key, "status_light_quiet")),
       r.rackId ? db.select({ name: rack.name }).from(rack).where(eq(rack.id, r.rackId)) : Promise.resolve([]),
-      computeNodeAttention(db, id, now),
+      nodeAttention(db, config, id, now),
     ]);
 
   // Resolve human-readable target names for open bindings.
@@ -267,5 +290,6 @@ export async function getNode(db: Executor, missing: Set<string>, id: string, no
     risky: ents.some((e) => !e.goneAt && isRiskyEntity({ kind: e.kind, class: e.class ?? undefined })),
     safety: r.safety ?? null,
     safety_at: iso(r.safetyAt),
+    pot: await potNodeView(db, r, cfg?.desired, systems.get(id)?.id, now, watches),
   };
 }

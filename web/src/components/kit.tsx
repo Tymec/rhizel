@@ -59,14 +59,16 @@ type RowProps = {
   danger?: boolean;
   /** The row that is selected right now (a picker's current choice). */
   current?: boolean;
+  /** One of a radio group's choices (wrap the rows in `role="radiogroup"`): announced as selected or not. */
+  radio?: boolean;
 };
 
 /** A list row inside a Card: a link, a button, or plain. Title and sub are ellipsized. */
-export function Row({ to, onClick, lead, title, sub, badges, side, chevron, dim, danger, current }: RowProps) {
+export function Row({ to, onClick, lead, title, sub, badges, side, chevron, dim, danger, current, radio }: RowProps) {
   const cls = ["kit-row", dim && "kit-row-dim", danger && "kit-row-danger", current && "kit-row-current"]
     .filter(Boolean)
     .join(" ");
-  const cur = current ? ("true" as const) : undefined;
+  const cur = current && !radio ? ("true" as const) : undefined;
   const body = (
     <>
       {lead}
@@ -77,6 +79,7 @@ export function Row({ to, onClick, lead, title, sub, badges, side, chevron, dim,
       </span>
       {side && <span className="kit-row-side">{side}</span>}
       {chevron && <Icon name="forward" size={16} className="kit-row-chevron" />}
+      {radio && current && <Icon name="check" size={18} className="kit-row-check" />}
     </>
   );
   if (to)
@@ -84,6 +87,12 @@ export function Row({ to, onClick, lead, title, sub, badges, side, chevron, dim,
       <Link to={to} className={cls} aria-current={cur}>
         {body}
       </Link>
+    );
+  if (onClick && radio)
+    return (
+      <button type="button" role="radio" aria-checked={Boolean(current)} className={cls} onClick={onClick}>
+        {body}
+      </button>
     );
   if (onClick)
     return (

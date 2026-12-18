@@ -31,7 +31,7 @@ import { activity, careRule, equipment, maintenance, plant, reservoir, system, t
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { usesData } from "../gear/uses.js";
 import { checkPenMismatch } from "../nodes/calibration.js";
-import { levelWatched } from "../nodes/watch.js";
+import { watchedKinds } from "../nodes/watch.js";
 import { settlingByScope } from "../plants/recovery.js";
 import { effectiveLimits } from "../rules/targets.js";
 import { timezoneFor } from "../settings/service.js";
@@ -114,7 +114,7 @@ async function collectTasks(db: Executor, config: Config, { days, now = clockNow
       .select()
       .from(task)
       .where(or(eq(task.state, "open"), eq(task.state, "snoozed"))),
-    levelWatched(db, now),
+    watchedKinds(db, now),
   ]);
   const out: TaskView[] = [];
   const settling = await settlingByScope(db, now);
@@ -132,8 +132,9 @@ async function collectTasks(db: Executor, config: Config, { days, now = clockNow
   for (const s of scopes) {
     for (const k of cares.get(key(s))!.kinds) {
       if (!k.rule_id || !k.due || k.due > until) continue;
-      // A node watching the water level decides when to top up; the timed one is back while it's offline.
-      if (k.kind === "top_up" && s.type === "system" && watched.has(s.id)) continue;
+      // A node watching the kind (water level, a pot's moisture or float) decides when; the timed one is the
+      // fallback while it isn't watching (offline, uncalibrated, unverified, trigger off).
+      if (s.type === "system" && watched.get(s.id)?.has(k.kind)) continue;
       out.push(
         view(s, {
           id: `rule:${k.rule_id}`,
@@ -344,6 +345,12 @@ export async function completeTask(
         entry: { type: "maintenance", id: m.id },
         data: { ...(input.data ?? {}), ...usesData(m.uses) },
       };
+    }
+    if (found.row) {
+      // The log above waited for the pot's lock: a node's button press may have done this task meanwhile. Locks
+      // the row and looks again, so only one of them logs and closes it (the rollback drops this log).
+      const [fresh] = await tx.select().from(task).where(eq(task.id, found.row.id)).for("update");
+      assertOpen({ row: fresh ?? { ...found.row, state: "done" } });
     }
     if (found.rule) await tx.update(careRule).set({ snoozedUntil: null }).where(eq(careRule.id, found.rule.id));
     else

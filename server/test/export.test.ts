@@ -134,6 +134,7 @@ describe("export", () => {
       "release_check",
       "status_light_colors",
       "status_light_quiet",
+      "suggest_dry_levels",
       "tds_factor",
       "timezone",
     ]);

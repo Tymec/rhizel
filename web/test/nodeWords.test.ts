@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { sensorName, sensorValue } from "../src/components/nodes/nodeWords";
 
 describe("sensor values in words", () => {
+  it("a pot's float says where the water is, not 'above' or 'below' a mark", () => {
+    expect(sensorValue({ id: "level_pot", value: true, unit: null, class: "water_level" })).toBe("Water reached it");
+    expect(sensorValue({ id: "level_pot", value: false, unit: null, class: "water_level" })).toBe("Water below it");
+  });
+
   it("pH and EC keep a decimal, other numbers their unit, levels in words", () => {
     expect(sensorValue({ value: 6, unit: null, class: "ph" })).toBe("6.0");
     expect(sensorValue({ value: 6.12, unit: null, class: "ph" })).toBe("6.12");

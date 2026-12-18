@@ -10,8 +10,9 @@ import {
   localClock,
   type Message,
   type Settings,
+  todayIn,
 } from "@rhizel/shared";
-import { and, eq, isNotNull, isNull, like, lte } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, like, lte, sql } from "drizzle-orm";
 import type { Config } from "../config.js";
 import type { Executor } from "../db/client.js";
 import { alert, notifyLog, system, task } from "../db/schema.js";
@@ -97,12 +98,16 @@ async function taskMessage(db: Executor, config: Config, t: typeof task.$inferSe
 
 const taskKey = (id: string) => `sensor-task:${id}`;
 
-/** A node made a task due: "Sensor tasks" hear about it once, after quiet hours if need be. */
+/**
+ * A node made a task due: "Sensor tasks" hear about it once, after quiet hours if need be. A task due on a later day
+ * (a pot trigger's rest days) says nothing yet: the sweep sends it on its day.
+ */
 export async function notifySensorTask(db: Executor, config: Config, taskId: string, now: Date): Promise<void> {
   const [t] = await db.select().from(task).where(eq(task.id, taskId));
   if (t?.scopeType !== "system") return;
-  const [sys] = await db.select({ isTest: system.isTest }).from(system).where(eq(system.id, t.scopeId));
   const s = await getSettings(db, config);
+  if (t.due > todayIn(s.timezone, now)) return;
+  const [sys] = await db.select({ isTest: system.isTest }).from(system).where(eq(system.id, t.scopeId));
   if (!mayNotify(s, !!sys?.isTest)) return;
   const key = taskKey(taskId);
   const [log] = await db.select().from(notifyLog).where(eq(notifyLog.key, key));
@@ -174,6 +179,22 @@ export async function sweepNotifications(db: Executor, config: Config, now: Date
       .set(retry ? { heldAt: now } : { notifiedAt: now, heldAt: null })
       .where(eq(alert.id, a.id));
   }
+
+  // Reading tasks opened for a later day (a pot trigger's rest days) go once on that day; the open said nothing.
+  const deferred = await db
+    .select({ id: task.id })
+    .from(task)
+    .where(
+      and(
+        eq(task.source, "reading"),
+        eq(task.scopeType, "system"),
+        eq(task.state, "open"),
+        eq(task.due, todayIn(s.timezone, now)),
+        sql`${task.due} > (${task.createdAt} AT TIME ZONE ${s.timezone})::date`,
+        sql`NOT EXISTS (SELECT 1 FROM notify_log n WHERE n.key = 'sensor-task:' || ${task.id}::text)`,
+      ),
+    );
+  for (const d of deferred) await notifySensorTask(db, config, d.id, now);
 
   const tasks = await db
     .select()

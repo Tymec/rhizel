@@ -1,6 +1,6 @@
 import { daysBetween } from "@rhizel/shared";
 import { type Scope, useCareStatus } from "../../api/careQueries";
-import { CARE_ICON, kindLabel, useToday } from "../../components/care/careWords";
+import { CARE_ICON, careLabel, useToday } from "../../components/care/careWords";
 import { Icon } from "../../components/icons";
 import { Card, Row } from "../../components/kit";
 import { strings } from "../../strings";
@@ -19,7 +19,7 @@ export function FocusCard({ scope, log, inline }: { scope: Scope; log: Log; inli
   const cls = ["kit-card", "plant-focus", inline && "plant-focus-inline"].filter(Boolean).join(" ");
   if (focus) {
     const { k } = focus;
-    const label = kindLabel(k.kind, k.text);
+    const label = careLabel(k);
     const late = daysBetween(k.due!, today);
     return (
       <section className={cls} aria-label={S.focusLabel}>
@@ -43,7 +43,7 @@ export function FocusCard({ scope, log, inline }: { scope: Scope; log: Log; inli
   return (
     <section className={cls} aria-label={S.focusLabel}>
       <div className="plant-focus-text">
-        <b>{S.nothing(kindLabel(nothing.k.kind, nothing.k.text), daysBetween(today, nothing.k.due!))}</b>
+        <b>{S.nothing(careLabel(nothing.k), daysBetween(today, nothing.k.due!))}</b>
       </div>
     </section>
   );
@@ -69,7 +69,7 @@ export function ComingUp({ scope, log }: { scope: Scope; log: Log }) {
             <Row
               key={`${sc.id}:${k.rule_id ?? k.kind}`}
               lead={<Icon name={CARE_ICON[k.kind]} size={20} />}
-              title={kindLabel(k.kind, k.text)}
+              title={careLabel(k)}
               sub={days <= 0 ? S.dueNow : S.inDays(days)}
               chevron
               onClick={() => log({ scope: sc, place: sc.name, kind: k.kind, text: k.text })}

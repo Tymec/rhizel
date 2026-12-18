@@ -95,7 +95,14 @@ describe("pot node model", () => {
     let st = initialState("pot", "x", t0);
     const meta = simMeta("rz-pot-0a1b2c", st);
     expect(meta).toMatchObject({ power: "battery", report_s: 10_800 });
-    expect(meta.entities.map((e) => e.id)).toEqual(["air_temp", "air_rh", "light", "soil_moisture", "battery"]);
+    expect(meta.entities.map((e) => e.id)).toEqual([
+      "air_temp",
+      "air_rh",
+      "light",
+      "soil_moisture",
+      "soil_temp",
+      "battery",
+    ]);
     const soil0 = val(st, "soil_moisture") as number;
     st = step(st, 86_400, later(86_400));
     expect(soil0 - (val(st, "soil_moisture", later(86_400)) as number)).toBeCloseTo(8, 0);
@@ -109,5 +116,77 @@ describe("pot node model", () => {
   it("the battery reading carries volts", () => {
     const st = initialState("pot", "x", t0);
     expect(readings(st, t0).find((r) => r.entity === "battery")?.volts).toBeGreaterThan(3.5);
+  });
+});
+
+describe("a pot node for each pot type", () => {
+  const ids = (st: ReturnType<typeof initialState>) => simMeta("rz-pot-0a1b2c", st).entities.map((e) => e.id);
+
+  it("an existing pot state without pot_type reads as soil", () => {
+    const st = initialState("pot", "x", t0);
+    delete st.pot_type;
+    expect(val(st, "soil_moisture")).toBe(60);
+    expect(val(st, "soil_temp")).toBeTypeOf("number");
+    expect(readings(st, t0).find((r) => r.entity === "level_pot")).toBeUndefined();
+    expect(ids(st)).toContain("soil_moisture");
+  });
+
+  it("a new pot state remembers its type; soil is the default", () => {
+    expect(initialState("pot", "x", t0).pot_type).toBe("soil_pot");
+    expect(initialState("pot", "x", t0, "kratky").pot_type).toBe("kratky");
+  });
+
+  it("kratky readings carry level_pot and water_temp", () => {
+    const st = initialState("pot", "x", t0, "kratky");
+    expect(val(st, "level_pot")).toBe(true);
+    expect(val(st, "water_temp")).toBeTypeOf("number");
+    expect(val(st, "soil_moisture")).toBeUndefined();
+    expect(ids(st)).toEqual(["level_pot", "water_temp", "air_temp", "air_rh", "light", "battery"]);
+    expect(ids(initialState("pot", "x", t0, "water_culture"))).toContain("water_temp");
+  });
+
+  it("hydroculture has level_pot but no water temperature", () => {
+    const st = initialState("pot", "x", t0, "hydroculture");
+    expect(val(st, "water_temp")).toBeUndefined();
+    expect(ids(st)).toEqual(["level_pot", "air_temp", "air_rh", "light", "battery"]);
+  });
+
+  it("level_pot turns false once the level falls under the mark", () => {
+    const at = (d: number) => later(d * 86_400);
+    // 0.06 a day: kratky's mark is 0.4 (10 days), hydroculture's 0.15 (about 14 days).
+    let k = initialState("pot", "x", t0, "kratky");
+    k = step(k, 9 * 86_400, at(9));
+    expect(val(k, "level_pot", at(9))).toBe(true);
+    k = step(k, 2 * 86_400, at(11));
+    expect(val(k, "level_pot", at(11))).toBe(false);
+    let h = initialState("pot", "x", t0, "hydroculture");
+    h = step(h, 12 * 86_400, at(12));
+    expect(val(h, "level_pot", at(12))).toBe(true);
+    h = step(h, 3 * 86_400, at(15));
+    expect(val(h, "level_pot", at(15))).toBe(false);
+  });
+
+  it("top_up refills a float pot; water does not", () => {
+    let st = initialState("pot", "x", t0, "kratky");
+    st = step(st, 12 * 86_400, later(12 * 86_400));
+    expect(val(st, "level_pot", later(12 * 86_400))).toBe(false);
+    st = onCare(st, "water", {}, later(12 * 86_400));
+    expect(val(st, "level_pot", later(12 * 86_400))).toBe(false);
+    st = onCare(st, "top_up", {}, later(12 * 86_400));
+    expect(val(st, "level_pot", later(12 * 86_400))).toBe(true);
+  });
+
+  it("a soil pot ignores top_up", () => {
+    const st = onCare(initialState("pot", "x", t0), "top_up", {}, t0);
+    expect(val(st, "soil_moisture")).toBe(60);
+    expect(st.base.level).toBeUndefined();
+  });
+
+  it("simMeta lists level_pot for hydroculture as a water-level binary sensor", () => {
+    const meta = simMeta("rz-pot-0a1b2c", initialState("pot", "x", t0, "hydroculture"));
+    expect(meta.entities.find((e) => e.id === "level_pot")).toMatchObject({
+      kind: "binary_sensor",
+      class: "water_level",
+    });
   });
 });

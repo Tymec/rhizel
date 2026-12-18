@@ -17,8 +17,10 @@ import { eq } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { node, nodeConfig, nodeEvent } from "../db/schema.js";
 import type { EventBus } from "../events/bus.js";
+import { handleButtonPress } from "../nodes/button.js";
 import { applyMeta } from "../nodes/meta.js";
 import type { RpcRunner } from "../nodes/rpc.js";
+import type { WakeReply } from "../nodes/wakeReply.js";
 import { logSafetyMaintenanceCare } from "../safety/careLog.js";
 import { type IngestLog, recordBad } from "./bad.js";
 import type { SampleWriter } from "./writer.js";
@@ -34,6 +36,8 @@ export type IngestContext = {
   rpc?: RpcRunner;
   /** When each node's last_seen_at was last written (throttle). */
   seen?: Map<string, number>;
+  /** Answers a battery node's wake with its attention state (MG design, contract change 3). */
+  wake?: WakeReply;
 };
 
 /** A node's clock before this is no clock yet (no NTP): its readings take the time they arrived. */
@@ -70,11 +74,19 @@ export async function handleMessage(ctx: IngestContext, topic: string, payload: 
     case "status":
       return onStatus(ctx, n, parsed.value as Status, retained, now);
     case "state":
-      return onState(ctx, n, t.entity!, parsed.value as EntityState, now, retained);
+      onState(ctx, n, t.entity!, parsed.value as EntityState, now, retained);
+      if (!retained && n.power === "battery") ctx.wake?.touch(n.id);
+      return;
     case "safety":
       return onSafety(ctx, n, parsed.value as SafetyPayload, now);
     case "event":
-      return onEvent(ctx, n.id, parsed.value as { type: string; entity?: string; ts?: number; data?: object }, now);
+      // The wake is answered even if handling the event failed: its light must not wait for the next wake.
+      try {
+        await onEvent(ctx, n.id, parsed.value as { type: string; entity?: string; ts?: number; data?: object }, now);
+      } finally {
+        if (!retained && n.power === "battery") ctx.wake?.touch(n.id);
+      }
+      return;
     case "config_reported":
       return onReported(ctx, n.id, parsed.value as { rev: number }, now);
     case "cmd_result":
@@ -231,6 +243,17 @@ async function onEvent(
     return;
   }
   const evTime = nodeTime(e.ts, now);
+  if (e.type === "button_press") {
+    // Its own event row (deduped by node + time), then what the press means (MG design, Button). Handled before
+    // the wake's states: the node publishes it first and this node's queue keeps the order.
+    await handleButtonPress(ctx.db, {
+      nodeId,
+      pressAt: evTime,
+      emit: (event) => ctx.bus?.emit({ type: "live", event }),
+      log: ctx.log,
+    });
+    return;
+  }
   await event(ctx, nodeId, e.type, evTime, e.data, e.entity);
   if (e.type === "sensor_tested" && e.entity) {
     const parsed = SensorTestedDataSchema.safeParse(e.data);

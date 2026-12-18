@@ -36,6 +36,40 @@ export const activity = {
     keptRule: (what: string, every: number | null) =>
       every ? `Reminder: ${what} every ${every === 1 ? "day" : `${every} days`}` : `Reminder: ${what}`,
     keptTask: (what: string, due: string, skipped: boolean) => `${skipped ? "Skipped" : "Done"}: ${what}, due ${due}`,
+    /** A pot node's button (what it logged, or why a press did nothing) and the pot node's own settings. */
+    press: {
+      done: { water: "watered", top_up: "topped up", fertilize: "fed", mist: "misted", check: "checked" } as Record<
+        string,
+        string
+      >,
+      logged: (what: string) => `${what.replace(/^./, (c) => c.toUpperCase())} with the button`,
+      ignored: (why: string) => `Button ignored: ${why}`,
+      already: (what: string, minutes: number) => `already ${what} ${minutes < 1 ? "just now" : `${minutes} min ago`}`,
+      newer: "logged later in the app",
+      pressed: "Pressed the node's button",
+      closed: (kind: string) => `${kind} done`,
+      closedMany: "Tasks done",
+      skipped: (kind: string) => `${kind} left out: logged a moment ago`,
+    },
+    templateDeleted: (nodes: number) =>
+      `Deleted node template${nodes > 0 ? ` (${count(nodes, "node")} keep${nodes === 1 ? "s" : ""} their own copy)` : ""}`,
+    templateApplied: (name: string) => (name ? `Applied the node template ${name}` : "Applied a node template"),
+    dryLevelSet: (pct: number) => `Dry level set to ${pct} %`,
+    dryLevelKept: (pct: number) => `Turned down a dry level of ${pct} %`,
+    templateAdded: "Added node template",
+    templateChanged: "Changed node template",
+    potChanged: "Changed pot node settings",
+    portSides: (a: string, b: string) => `A ${a}, B ${b}`,
+    triggerOff: "Off",
+    triggerNow: "At once",
+    triggerAfter: (days: number) => `After ${days} d`,
+    buttonWords: {
+      watered: "Water or top up",
+      fed: "Fed",
+      misted: "Misted",
+      checked: "Checked",
+      nothing: "Nothing",
+    } as Record<string, string>,
     hidden: "(hidden)",
     probe: "probe",
     calibrated: (sensor: string) => `Calibrated ${sensor}`,
@@ -86,6 +120,17 @@ export const activity = {
       digest_time: "Digest time",
       quiet_hours: "Quiet hours",
       escalate_after_days: "Late after (days)",
+    } as Record<string, string>,
+    /** Field names of a pot node's settings and of a node template: only those entries use them. */
+    potFields: {
+      name: "Name",
+      icon: "Icon",
+      pot_type: "Pot kind",
+      ports: "Ports",
+      trigger: "When it's due",
+      button: "Button",
+      report_s: "Wake every",
+      light: "Status light",
     } as Record<string, string>,
   },
 } as const;

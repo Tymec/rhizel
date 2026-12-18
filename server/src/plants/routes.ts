@@ -41,7 +41,16 @@ import {
   restoreJournal,
 } from "./logs.js";
 import { setRecovery } from "./recovery.js";
-import { createPlantView, endPlant, getPlantView, listPlants, movePlant, patchPlant, setStage } from "./service.js";
+import {
+  answerDrySuggestion,
+  createPlantView,
+  endPlant,
+  getPlantView,
+  listPlants,
+  movePlant,
+  patchPlant,
+  setStage,
+} from "./service.js";
 import { plantTimeline } from "./timeline.js";
 
 const IdParams = z.object({ id: z.uuid() });
@@ -73,6 +82,12 @@ export const plantRoutes: FastifyPluginAsyncZod = async (app) => {
   );
   app.post("/api/plants/:id/stage", { schema: { params: IdParams, body: StageSchema } }, async (req) =>
     setStage(db, req.params.id, req.body.stage, req.body.at),
+  );
+  app.post("/api/plants/:id/dry-level/accept", { schema: { params: IdParams } }, async (req) =>
+    answerDrySuggestion(db, req.params.id, "accept"),
+  );
+  app.post("/api/plants/:id/dry-level/dismiss", { schema: { params: IdParams } }, async (req) =>
+    answerDrySuggestion(db, req.params.id, "dismiss"),
   );
   app.post("/api/plants/:id/recovery", { schema: { params: IdParams, body: RecoveryInputSchema } }, async (req) =>
     db.transaction(async (tx) => {
