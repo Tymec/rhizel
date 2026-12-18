@@ -161,5 +161,6 @@ export type DryLevelView = {
   pct: number;
   source: "plant" | "species" | "default";
   species_pct: number | null;
+  /** A learned level to answer; always null in plant lists (only one plant's view works it out). */
   suggestion: { pct: number; median_of: number } | null;
 };

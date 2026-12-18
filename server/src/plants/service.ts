@@ -99,7 +99,11 @@ async function currentStage(tx: Executor, plantId: string): Promise<SpeciesStage
 // ------------------------------------------------------------------------------------ views
 
 /** Views for plant rows in a fixed number of queries. */
-export async function toPlantViews(tx: Executor, rows: PlantRow[]): Promise<PlantView[]> {
+export async function toPlantViews(
+  tx: Executor,
+  rows: PlantRow[],
+  opts: { drySuggestion?: boolean } = {},
+): Promise<PlantView[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
   const speciesIds = [...new Set(rows.map((r) => r.speciesId))];
@@ -209,7 +213,8 @@ export async function toPlantViews(tx: Executor, rows: PlantRow[]): Promise<Plan
 
   const dry = new Map<string, DryLevelView | null>();
   for (const r of rows)
-    if (r.status === "alive" && placeById.get(r.id)?.type === "site") dry.set(r.id, await dryLevelView(tx, r.id));
+    if (r.status === "alive" && placeById.get(r.id)?.type === "site")
+      dry.set(r.id, await dryLevelView(tx, r.id, opts.drySuggestion));
 
   return rows.map((r) => {
     const sp = speciesById.get(r.speciesId);
@@ -276,7 +281,7 @@ function parentOf(p: PlantRow | undefined): PlantParent | null {
 export async function getPlantView(tx: Executor, id: string): Promise<PlantView> {
   const [row] = await tx.select().from(plant).where(eq(plant.id, id));
   if (!row) throw new NotFoundError("No such plant");
-  return (await toPlantViews(tx, [row]))[0]!;
+  return (await toPlantViews(tx, [row], { drySuggestion: true }))[0]!;
 }
 
 /** SQL: the plant's open placement matches `cond` (on placement p, site s, system sy, vessel v). */

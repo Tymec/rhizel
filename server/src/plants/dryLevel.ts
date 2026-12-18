@@ -59,9 +59,10 @@ export async function dryLevel(db: Executor, plantId: string): Promise<DryLevel>
 export type DrySuggestion = { pct: number; median_of: number };
 
 /** The pot a plant leads (soil pot with a bound moisture probe), or null. */
-async function leadSoilPot(db: Executor, plantId: string): Promise<{ systemId: string; nodeId: string } | null> {
+type SoilPot = { systemId: string; nodeId: string; boundFrom: Date };
+async function leadSoilPot(db: Executor, plantId: string): Promise<SoilPot | null> {
   const [r] = await db
-    .select({ systemId: system.id, nodeId: binding.nodeId })
+    .select({ systemId: system.id, nodeId: binding.nodeId, boundFrom: binding.validFrom })
     .from(placement)
     .innerJoin(site, eq(site.id, placement.siteId))
     .innerJoin(system, eq(system.id, site.systemId))
@@ -87,8 +88,9 @@ async function suggestionsOn(db: Executor): Promise<boolean> {
 
 /**
  * A new dry level learned from the pot's readings just before its last 5 waterings (after the last answer): the
- * median, when it is 5 points or more from the level now. Readings from before the probe's latest calibration or
- * not calibrated never count.
+ * median, when it is 5 points or more from the level now. Only waterings and readings since the probe came to this
+ * pot count, and only a reading from the day before the watering; readings from before the probe's latest
+ * calibration or not calibrated never count.
  */
 export async function drySuggestion(db: Executor, plantId: string, _now: Date): Promise<DrySuggestion | null> {
   if (!(await suggestionsOn(db))) return null;
@@ -97,27 +99,28 @@ export async function drySuggestion(db: Executor, plantId: string, _now: Date): 
   return suggestFor(db, plantId, pot);
 }
 
-async function suggestFor(
-  db: Executor,
-  plantId: string,
-  pot: { systemId: string; nodeId: string },
-): Promise<DrySuggestion | null> {
+async function suggestFor(db: Executor, plantId: string, pot: SoilPot): Promise<DrySuggestion | null> {
   const [p] = await db.select({ after: plant.drySuggestAfter }).from(plant).where(eq(plant.id, plantId));
   const after = p?.after ? sql`AND m.time > ${p.after.toISOString()}::timestamptz` : sql``;
+  const from = pot.boundFrom.toISOString();
   const rows = (await db.execute(sql`
-    SELECT (SELECT s.value FROM sample s
-            WHERE s.node_id = ${pot.nodeId} AND s.entity_id = 'soil_moisture' AND s.quality = 'ok'
-              AND s.time <= m.time - ${SUGGEST_READ_BEFORE_MS} * interval '1 millisecond'
-              AND s.time > coalesce((SELECT max(c.time) FROM calibration c
-                                     WHERE c.node_id = ${pot.nodeId} AND c.entity_id = 'soil_moisture'), '-infinity')
-            ORDER BY s.time DESC LIMIT 1) AS value
-    FROM maintenance m
-    WHERE m.kind = 'water' ${after} AND (
+    SELECT r.value FROM maintenance m
+    CROSS JOIN LATERAL (
+      SELECT s.value FROM sample s
+      WHERE s.node_id = ${pot.nodeId} AND s.entity_id = 'soil_moisture' AND s.quality = 'ok'
+        AND s.time <= m.time - ${SUGGEST_READ_BEFORE_MS} * interval '1 millisecond'
+        AND s.time >= m.time - interval '24 hours'
+        AND s.time >= ${from}::timestamptz
+        AND s.time > coalesce((SELECT max(c.time) FROM calibration c
+                               WHERE c.node_id = ${pot.nodeId} AND c.entity_id = 'soil_moisture'), '-infinity')
+      ORDER BY s.time DESC LIMIT 1) r
+    WHERE m.kind = 'water' AND m.time >= ${from}::timestamptz ${after} AND (
       (m.scope_type = 'system' AND m.scope_id = ${pot.systemId})
       OR (m.scope_type = 'plant' AND m.scope_id IN (
         SELECT pl.plant_id FROM placement pl JOIN site st ON st.id = pl.site_id
         WHERE st.system_id = ${pot.systemId} AND pl.valid_to IS NULL)))
-    ORDER BY m.time DESC`)) as unknown as { value: number | null }[];
+    ORDER BY m.time DESC
+    LIMIT ${SUGGEST_AFTER}`)) as unknown as { value: number | null }[];
   const values = rows.map((r) => r.value).filter((v): v is number => v !== null);
   if (values.length < SUGGEST_AFTER) return null;
   const top = values.slice(0, SUGGEST_AFTER).sort((a, b) => a - b);
@@ -127,12 +130,15 @@ async function suggestFor(
   return { pct: Math.round(median), median_of: SUGGEST_AFTER };
 }
 
-/** `plant.dry_level` of a plant view: null unless it leads a soil pot with a moisture probe. */
-export async function dryLevelView(db: Executor, plantId: string): Promise<DryLevelView | null> {
+/**
+ * `plant.dry_level` of a plant view: null unless it leads a soil pot with a moisture probe. The suggestion is worked
+ * out only for one plant's view (`suggest`); lists leave it null.
+ */
+export async function dryLevelView(db: Executor, plantId: string, suggest = false): Promise<DryLevelView | null> {
   const pot = await leadSoilPot(db, plantId);
   if (!pot) return null;
   return {
     ...(await dryLevel(db, plantId)),
-    suggestion: (await suggestionsOn(db)) ? await suggestFor(db, plantId, pot) : null,
+    suggestion: suggest && (await suggestionsOn(db)) ? await suggestFor(db, plantId, pot) : null,
   };
 }
