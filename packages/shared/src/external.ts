@@ -312,3 +312,160 @@ export type ExtDeviceStatus = "fresh" | "stale" | "never" | "off";
 
 /** Where a value came from: typed in by hand, or a device's reading (MQ). */
 export type EnvSource = "hand" | "device";
+
+/**
+ * A message as a reading reads it: JSON when it looks like JSON (an object, an array or a bare scalar such as
+ * `21.5`, `"ON"`, `true`), else the plain text (Home Assistant's statestream sends `on`). `bad`: it starts like a
+ * JSON object or array but doesn't parse.
+ */
+export function parseExtPayload(text: string): { doc: unknown; bad: boolean } {
+  const head = text.trimStart()[0];
+  if (head === "{" || head === "[") {
+    try {
+      return { doc: JSON.parse(text), bad: false };
+    } catch {
+      return { doc: text, bad: true };
+    }
+  }
+  if (head !== undefined && /^(-?\d|"|true$|false$|null$)/.test(text.trim())) {
+    try {
+      return { doc: JSON.parse(text), bad: false };
+    } catch {
+      return { doc: text, bad: false };
+    }
+  }
+  return { doc: text, bad: false };
+}
+
+/** The devices' API and MCP: a patch carries any of the device's fields; `readings` is the whole list when given. */
+export const ExtDevicePatchSchema = z
+  .object({
+    name: z.string().trim().min(1).max(80),
+    aliases: z.array(z.string().trim().min(1).max(80)).max(ALIAS_MAX),
+    topic: topicField,
+    enabled: z.boolean(),
+    stale_after_s: z.number().int().min(EXT_STALE_RANGE_S[0]).max(EXT_STALE_RANGE_S[1]),
+    on_words: words,
+    off_words: words,
+    readings: z.array(ExtReadingInputSchema).max(20),
+  })
+  .partial();
+export type ExtDevicePatch = z.input<typeof ExtDevicePatchSchema>;
+
+const prefixField = z.string().superRefine((t, ctx) => {
+  const e = validateExtPrefix(t);
+  if (e) ctx.addIssue({ code: "custom", message: EXT_MESSAGES.topic[e] });
+});
+const prefixes = z
+  .array(prefixField)
+  .min(1)
+  .max(EXT_PREFIXES_MAX)
+  .refine((l) => new Set(l).size === l.length, "Give each prefix once");
+
+/** A broker login for an external publisher (app only, like keys). */
+export const ExtLoginInputSchema = z.object({ name: z.string().trim().min(1).max(60), prefixes });
+export const ExtLoginPatchSchema = ExtLoginInputSchema.partial();
+export type ExtLoginInput = z.input<typeof ExtLoginInputSchema>;
+export type ExtLoginPatch = z.input<typeof ExtLoginPatchSchema>;
+
+export const ExtPeekInputSchema = z.object({ topic: topicField, wait_s: z.number().int().min(1).max(30).default(10) });
+export const ExtPreviewInputSchema = z
+  .object({
+    topic: topicField.optional(),
+    payload: z.string().max(EXT_PAYLOAD_MAX_BYTES).optional(),
+    path: z
+      .string()
+      .max(EXT_PATH_MAX_CHARS)
+      .refine((p) => parseExtPath(p) !== null, EXT_MESSAGES.path)
+      .default(""),
+    metric: z.enum(EXT_METRICS),
+    scale: z.number().finite().default(1),
+    offset: z.number().finite().default(0),
+    on_words: words.optional(),
+    off_words: words.optional(),
+  })
+  .refine((p) => (p.topic === undefined) !== (p.payload === undefined), "Give a topic or a payload");
+
+/** The newest message on a topic, for the test view. Shown as text only, never as HTML. */
+export type ExtMessageView = {
+  received_at: string | null;
+  retained: boolean;
+  size: number;
+  /** The first 2 KiB. */
+  text: string;
+  json: boolean;
+  values: ExtLeaf[];
+};
+export type ExtPeekView = { topic: string; message: ExtMessageView | null };
+export type ExtPreviewView = { raw: string | null; value: number | null; unit: string; error: string | null };
+
+export type ExtReadingView = {
+  id: string;
+  path: string;
+  metric: ExtMetric;
+  unit: string;
+  target_type: ExtTargetType | null;
+  target_id: string | null;
+  /** The place's or equipment's name; null when not placed (or gone). */
+  target_name: string | null;
+  scale: number;
+  offset: number;
+  alert_min: number | null;
+  alert_max: number | null;
+  last_value: number | null;
+  last_at: string | null;
+  fresh: boolean;
+};
+
+export type ExtDeviceView = {
+  id: string;
+  name: string;
+  aliases: string[];
+  topic: string;
+  enabled: boolean;
+  stale_after_s: number;
+  on_words: string[];
+  off_words: string[];
+  status: ExtDeviceStatus;
+  last_at: string | null;
+  bad_count: number;
+  last_error: string | null;
+  last_error_at: string | null;
+  /** A broker login here may publish its topic (one of the logins' prefixes covers it). */
+  under_login: boolean;
+  readings: ExtReadingView[];
+  created_at: string;
+  updated_at: string;
+};
+
+export type ExtLoginView = {
+  id: string;
+  name: string;
+  username: string;
+  prefixes: string[];
+  created_at: string;
+  password_set_at: string | null;
+  /** The broker has no login for it (a restore onto a new broker): it works again with a new password. */
+  needs_password: boolean;
+};
+/** Made or given a new password: the password is in this answer only. Rhizel keeps no copy. */
+export type ExtLoginMadeView = { login: ExtLoginView; password: string };
+
+export type ExternalView = {
+  broker: { configured: boolean; connected: boolean; host: string | null; port: number | null };
+  devices: ExtDeviceView[];
+  logins: ExtLoginView[];
+};
+
+/** A plug's newest values on a piece of equipment (MQ): watts and on/off, each from its device. */
+export type PlugView = {
+  watts: number | null;
+  on: boolean | null;
+  time: string;
+  stale: boolean;
+  device: string | null;
+};
+
+/** `topic` sits under one of `prefixes` (a login may publish `prefix` and `prefix/…`). */
+export const underPrefix = (topic: string, prefixes: readonly string[]) =>
+  prefixes.some((p) => topic === p || topic.startsWith(`${p}/`));

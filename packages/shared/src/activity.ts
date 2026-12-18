@@ -150,6 +150,13 @@ export const ACTIVITY_ACTIONS = [
   "safety.maintenance",
   "safety.test_mode",
   "safety.test_record",
+  "external_device.create",
+  "external_device.update",
+  "external_device.delete",
+  "external_login.create",
+  "external_login.update",
+  "external_login.password",
+  "external_login.delete",
 ] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 
