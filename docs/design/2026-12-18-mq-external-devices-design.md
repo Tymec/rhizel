@@ -368,6 +368,10 @@ says `via: "device"` and the device's name); back above the dry level plus the r
 fresh, the pot counts as watched, so the interval Water task stays hidden, and `care` shows the watch with
 `source: "device"`. A **stale** or switched-off device decides nothing: the interval runs again and no task opens.
 A pot node that is watching the pot wins over a device. The lead plant shows its `dry_level` (no learned suggestion).
+Every plant in the pot shows the device's value on its Soil moisture card (`soil_moisture` with `source: "device"`
+and the device's name; no calibration line, no Calibrate link): a stale value is shown as an older reading (how long
+ago, "Quiet", watering on the schedule), never as a fresh one. The pot's probe is shown instead while it watches the
+pot, or while there is no fresh device value.
 
 It is care only: never an interlock, cap, leak or level check, node health or anything in 06 (WS-DET-10). Care reads
 it through a neutral hook (`env/soilHooks.ts`) that the external code fills in, so the import-graph test still holds:
