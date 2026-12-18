@@ -387,6 +387,23 @@ export const ExtLoginPasswordInputSchema = z.object({ take_over: z.boolean().def
 export type ExtLoginPasswordInput = z.input<typeof ExtLoginPasswordInputSchema>;
 
 export const ExtPeekInputSchema = z.object({ topic: topicField, wait_s: z.number().int().min(1).max(30).default(10) });
+
+/** Topic browser bounds: distinct topics kept per prefix, and values listed per topic. */
+export const EXT_BROWSE_TOPICS_MAX = 200;
+export const EXT_BROWSE_VALUES_MAX = 30;
+
+/**
+ * The topic browser: listens under a login's prefixes, or one prefix, for `wait_s` and lists the topics heard. The
+ * prefix is checked like a login's (never `$…`, `rhizel/…` or a wildcard).
+ */
+export const ExtBrowseInputSchema = z
+  .object({
+    login_id: z.uuid().optional(),
+    prefix: prefixField.optional(),
+    wait_s: z.number().int().min(1).max(30).default(10),
+  })
+  .refine((b) => (b.login_id === undefined) !== (b.prefix === undefined), "Give a login or a prefix");
+export type ExtBrowseInput = z.input<typeof ExtBrowseInputSchema>;
 export const ExtPreviewInputSchema = z
   .object({
     topic: topicField.optional(),
@@ -415,6 +432,22 @@ export type ExtMessageView = {
   values: ExtLeaf[];
 };
 export type ExtPeekView = { topic: string; message: ExtMessageView | null };
+/**
+ * One topic the browser heard: its newest message's time, size and values (at most 30; none when it isn't JSON or
+ * is over 16 KiB). `device_id`/`device_name`: the device already reading this topic, if any.
+ */
+export type ExtBrowseTopicView = {
+  topic: string;
+  last_at: string;
+  retained: boolean;
+  size: number;
+  json: boolean;
+  values: ExtLeaf[];
+  device_id: string | null;
+  device_name: string | null;
+};
+/** What a browse heard, by topic. `truncated`: a prefix had more than 200 topics; the rest were not listed. */
+export type ExtBrowseView = { prefixes: string[]; topics: ExtBrowseTopicView[]; truncated: boolean };
 export type ExtPreviewView = { raw: string | null; value: number | null; unit: string; error: string | null };
 
 export type ExtReadingView = {

@@ -77,12 +77,13 @@ afterAll(async () => {
 });
 
 describe("MCP external device tools", () => {
-  it("lists the five tools and no login tool", async () => {
+  it("lists the six tools and no login tool", async () => {
     const tools = (await c.listTools()).tools;
     const names = tools.map((x) => x.name);
     for (const n of [
       "list_external_devices",
       "test_external_topic",
+      "browse_external_topics",
       "add_external_device",
       "update_external_device",
       "delete_external_device",
@@ -92,6 +93,7 @@ describe("MCP external device tools", () => {
     const by = (n: string) => tools.find((x) => x.name === n)!.annotations;
     expect(by("list_external_devices")?.readOnlyHint).toBe(true);
     expect(by("test_external_topic")?.readOnlyHint).toBe(true);
+    expect(by("browse_external_topics")?.readOnlyHint).toBe(true);
     expect(by("add_external_device")?.destructiveHint).toBe(false);
     expect(by("delete_external_device")?.destructiveHint).toBe(true);
   });
@@ -119,6 +121,8 @@ describe("MCP external device tools", () => {
       expect(r.isError, bad).toBe(true);
       expect((await call("test_external_topic", { topic: bad })).isError, bad).toBe(true);
     }
+    for (const bad of ["rhizel", "rhizel/x", "$SYS", "home/+", "home/#", "home/"])
+      expect((await call("browse_external_topics", { prefix: bad, wait_s: 1 })).isError, bad).toBe(true);
     const pairing = await call("add_external_device", {
       name: "bad pairing",
       topic: topic("pairing"),
@@ -131,6 +135,23 @@ describe("MCP external device tools", () => {
         .from(extDevice)
         .where(eq(extDevice.topic, topic("pairing"))),
     ).toEqual([]);
+  });
+
+  it("browse_external_topics: the topics under a prefix with their values", async () => {
+    await pub.publishAsync(topic("browse/sill"), JSON.stringify({ illuminance: 42 }), { retain: true, qos: 1 });
+    try {
+      const r = await okCall("browse_external_topics", { prefix: topic("browse"), wait_s: 1 });
+      expect(r.prefixes).toEqual([topic("browse")]);
+      expect(r.topics).toEqual([
+        expect.objectContaining({
+          topic: topic("browse/sill"),
+          retained: true,
+          values: [{ path: "illuminance", value: 42, metric: "lux" }],
+        }),
+      ]);
+    } finally {
+      await pub.publishAsync(topic("browse/sill"), "", { retain: true, qos: 1 });
+    }
   });
 
   it("test_external_topic: the newest message, and with a path the value it gives", async () => {

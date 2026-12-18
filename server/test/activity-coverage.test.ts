@@ -1278,8 +1278,9 @@ const NOT_LOGGED = new Set([
   // The MCP transport itself; each write tool logs its own entries (mcp-write.test.ts).
   "POST /mcp",
   "DELETE /mcp",
-  // The external devices' test view: listens to a topic or reads a message, changes nothing.
+  // The external devices' test view and topic browser: listen to topics or read a message, change nothing.
   "POST /api/external/peek",
+  "POST /api/external/browse",
   "POST /api/external/preview",
 ]);
 

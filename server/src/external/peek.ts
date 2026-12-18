@@ -50,7 +50,7 @@ export function messageView(m: { payload: Buffer | string; at: Date | null; reta
   };
 }
 
-function ready(ingest: ExternalIngest | null): ExternalIngest {
+export function ready(ingest: ExternalIngest | null): ExternalIngest {
   if (!ingest) throw new HttpError(503, "unavailable", PEEK_MESSAGES.off);
   if (!ingest.client.connected) throw new HttpError(503, "unavailable", PEEK_MESSAGES.down);
   return ingest;

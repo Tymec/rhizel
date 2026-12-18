@@ -135,6 +135,11 @@ export type ExternalIngest = {
   hold(topic: string): Promise<() => Promise<void>>;
   /** The newest message seen on a subscribed topic since start (retained ones too), for the test view. */
   lastMessage(topic: string): LastMessage | undefined;
+  /**
+   * A short-lived connection beside this one, with the server's login (the topic browser): its messages never reach
+   * the device ingest, so a wide subscription can't store values twice. No reconnect; the caller ends it.
+   */
+  aside(name: string): Promise<MqttClient>;
   client: MqttClient;
 };
 
@@ -279,6 +284,13 @@ export async function startExternalIngest(deps: {
     },
     topics: () => [...subscribed],
     lastMessage: (topic) => last.get(topic),
+    aside: (name) =>
+      connectMqtt(deps.url, {
+        clientId: `${deps.clientId}-${name}`,
+        username: SERVER_USER,
+        password: deps.password,
+        onError: (err) => log.warn({ err: String(err) }, `MQTT connection (external ${name})`),
+      }),
     async hold(topic) {
       held.set(topic, (held.get(topic) ?? 0) + 1);
       if (!subscribed.has(topic) && client.connected) await client.subscribeAsync(topic, { qos: 0 }).catch(() => {});

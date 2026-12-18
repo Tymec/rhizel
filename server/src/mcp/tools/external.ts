@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
+  EXT_BROWSE_TOPICS_MAX,
   EXT_MESSAGES,
   EXT_METRICS,
   EXT_STALE_RANGE_S,
@@ -8,10 +9,12 @@ import {
   ExtDevicePatchSchema,
   ExtReadingInputSchema,
   type ExtReadingView,
+  validateExtPrefix,
   validateExtTopic,
 } from "@rhizel/shared";
 import { z } from "zod";
 import { HttpError } from "../../errors.js";
+import { browse } from "../../external/browse.js";
 import { peek, preview } from "../../external/peek.js";
 import {
   createDevice,
@@ -46,6 +49,11 @@ function assertTopic(topic: string): void {
   if (e) throw new HttpError(400, "invalid_input", EXT_MESSAGES.topic[e]);
 }
 
+function assertPrefix(prefix: string): void {
+  const e = validateExtPrefix(prefix);
+  if (e) throw new HttpError(400, "invalid_input", EXT_MESSAGES.topic[e]);
+}
+
 /** “lux on Windowsill, watts (not placed)”: what a list of readings feeds. */
 function readingsText(list: Pick<ExtReadingView, "metric" | "target_name">[]): string {
   return list.map((r) => `${r.metric} ${r.target_name ? `on ${r.target_name}` : "(not placed)"}`).join(", ");
@@ -66,6 +74,24 @@ export function registerExternalTools(server: McpServer, { db, bus, external }: 
       annotations: READ,
     },
     () => run(async () => ({ devices: await deviceViews(db) })),
+  );
+
+  server.registerTool(
+    "browse_external_topics",
+    {
+      title: "Browse external topics",
+      description: `Which MQTT topics publish under a prefix (like zigbee2mqtt), to find a device's topic before adding it: listens for wait_s seconds (1-30, default 10; retained messages come at once) and lists each topic heard with its newest message's time, size and values (paths and values, with a suggested metric), and the device already reading it, if any. At most ${EXT_BROWSE_TOPICS_MAX} topics (truncated says when there were more). The prefix is not a wildcard and never starts with $ or rhizel/ (Rhizel's own). Reads only; stores and creates nothing.`,
+      inputSchema: {
+        prefix: z.string().min(1),
+        wait_s: z.number().int().min(1).max(30).optional(),
+      },
+      annotations: READ,
+    },
+    ({ prefix, wait_s }) =>
+      run(async () => {
+        assertPrefix(prefix);
+        return browse(db, external?.() ?? null, { prefix, wait_s: wait_s ?? 10 });
+      }),
   );
 
   server.registerTool(

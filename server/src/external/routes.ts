@@ -1,6 +1,7 @@
 import {
   ENV_TARGETS,
   EXT_METRICS,
+  ExtBrowseInputSchema,
   ExtDeviceInputSchema,
   ExtDevicePatchSchema,
   type ExternalView,
@@ -14,6 +15,7 @@ import {
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { clockNow } from "../clock.js";
+import { browse } from "./browse.js";
 import { createLogin, deleteLogin, loginViews, newLoginPassword, updateLogin } from "./logins.js";
 import { peek, preview } from "./peek.js";
 import { envSeriesFor } from "./read.js";
@@ -67,6 +69,9 @@ export const externalRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.post("/api/external/peek", { schema: { body: ExtPeekInputSchema } }, async (req) =>
     peek(db, app.external.ingest, req.body.topic, req.body.wait_s),
+  );
+  app.post("/api/external/browse", { schema: { body: ExtBrowseInputSchema } }, async (req) =>
+    browse(db, app.external.ingest, req.body),
   );
   app.post("/api/external/preview", { schema: { body: ExtPreviewInputSchema } }, async (req) =>
     preview(db, app.external.ingest, req.body),
