@@ -27,13 +27,21 @@ export const LOGIN_MESSAGES = {
   noBroker: "Rhizel has no MQTT broker set up (MQTT_URL)",
   down: "The broker isn't reachable right now. Try again in a moment.",
   foreign: "The broker has another login with this name. Delete this one and add it again.",
+  heldElsewhere: "Another Rhizel on this broker holds this login. Take it over to give it a new password here.",
 };
+
+/** The 409 code a new password answers when another Rhizel holds the login: the app asks, then sends `take_over`. */
+export const HELD_ELSEWHERE = "held_elsewhere" as const;
 
 /** What logins need of the broker connection: the node runtime's admin channel. */
 export type LoginBroker = { broker: BrokerAdmin; client: { connected: boolean } };
 
 export const loginRole = (id: string) => `rhizel-ext-${id}`;
-export const loginTextname = (instance: string) => `Rhizel external login ${instance}`;
+const TEXTNAME_PREFIX = "Rhizel external login ";
+export const loginTextname = (instance: string) => `${TEXTNAME_PREFIX}${instance}`;
+/** A broker login another Rhizel instance made (its textname names that instance, not this one). */
+const isOtherRhizel = (textname: string | null | undefined, mine: string) =>
+  !!textname && textname.startsWith(TEXTNAME_PREFIX) && textname !== mine;
 const ROLE_PREFIX = "rhizel-ext-";
 
 /** Publish and subscribe under each prefix (`p/#` also matches `p` itself). */
@@ -69,7 +77,8 @@ const view = (r: LoginRow): ExtLoginView => ({
   prefixes: r.prefixes,
   created_at: r.createdAt.toISOString(),
   password_set_at: r.passwordSetAt ? r.passwordSetAt.toISOString() : null,
-  needs_password: r.passwordSetAt === null,
+  needs_password: r.passwordSetAt === null || r.heldElsewhere,
+  held_elsewhere: r.heldElsewhere,
 });
 
 const loginRef = (r: { id: string; name: string }) => ({ type: "external_login", id: r.id, label: r.name });
@@ -196,29 +205,55 @@ export async function updateLogin(
   return view(row);
 }
 
-/** A new password (shown once). A login the broker lost (a restore onto a new broker) is made again. */
-export async function newLoginPassword(db: Db, b: LoginBroker | null, id: string): Promise<{ password: string }> {
+/**
+ * A new password (shown once). A login the broker lost (a restore onto a new broker) is made again. A login another
+ * Rhizel on the same broker holds (a restore onto a new Rhizel sharing the old broker) is refused (409
+ * `held_elsewhere`) unless `takeOver`: then this instance takes it (new password, its own role and name on it; the
+ * other instance's role is only taken off this login, never deleted). A broker login Rhizel didn't make is never
+ * touched (409). Node logins can't be reached: an external login's username is always `ext-…`.
+ */
+export async function newLoginPassword(
+  db: Db,
+  b: LoginBroker | null,
+  id: string,
+  opts: { takeOver?: boolean } = {},
+): Promise<{ password: string }> {
   const { broker } = ready(b);
   const instance = await instanceId(db);
+  const mine = loginTextname(instance);
   const password = makeLoginPassword();
   await db.transaction(async (tx) => {
     const [row] = await tx.select().from(extLogin).where(eq(extLogin.id, id)).for("update");
     if (!row) throw new NotFoundError(LOGIN_MESSAGES.noLogin);
+    let tookOver = false;
     await onBroker(async () => {
       const client = await broker.getClient(row.username);
-      if (client && client.textname !== loginTextname(instance)) throw new ConflictError(LOGIN_MESSAGES.foreign);
+      if (client && client.textname !== mine) {
+        if (!isOtherRhizel(client.textname, mine)) throw new ConflictError(LOGIN_MESSAGES.foreign);
+        if (!opts.takeOver) throw new HttpError(409, HELD_ELSEWHERE, LOGIN_MESSAGES.heldElsewhere);
+        tookOver = true;
+      }
       await syncRole(broker, loginRole(id), row.prefixes);
       if (client) {
         await broker.setPassword(row.username, password);
+        if (tookOver) {
+          await broker.setClientTextname(row.username, mine);
+          for (const old of client.roles.filter((x) => x.startsWith(ROLE_PREFIX) && x !== loginRole(id)))
+            await broker.removeClientRole(row.username, old);
+        }
         if (!client.roles.includes(loginRole(id))) await broker.addClientRole(row.username, loginRole(id));
       } else
         await broker.createClient(row.username, password, {
           roles: [loginRole(id)],
-          textname: loginTextname(instance),
+          textname: mine,
         });
     });
-    await tx.update(extLogin).set({ passwordSetAt: clockNow() }).where(eq(extLogin.id, id));
-    await record(tx, { action: "external_login.password", target: loginRef(row), data: {} });
+    await tx.update(extLogin).set({ passwordSetAt: clockNow(), heldElsewhere: false }).where(eq(extLogin.id, id));
+    await record(tx, {
+      action: "external_login.password",
+      target: loginRef(row),
+      data: tookOver ? { took_over: true } : {},
+    });
   });
   return { password };
 }
@@ -243,15 +278,20 @@ export async function deleteLogin(db: Db, b: LoginBroker | null, id: string): Pr
 
 /**
  * Logins vs the broker, after connecting, hourly and after a restore. The broker is the truth for passwords and the
- * database for which logins exist: a login the broker lacks (or holds for another Rhizel) is flagged as needing a
- * new password; one it has gets its role's rules back in step; this instance's broker logins without a row are
+ * database for which logins exist: a login the broker lacks is flagged as needing a new password, one it holds for
+ * another Rhizel also as `held_elsewhere` (a new password then needs `take_over`); one it has gets its role's rules back in step; this instance's broker logins without a row are
  * deleted. Node logins and other instances' logins are never touched.
  */
 export async function reconcileLogins(
   db: Db,
   broker: BrokerAdmin,
-): Promise<{ missing: string[]; deleted: string[]; synced: string[] }> {
-  const out = { missing: [] as string[], deleted: [] as string[], synced: [] as string[] };
+): Promise<{ missing: string[]; heldElsewhere: string[]; deleted: string[]; synced: string[] }> {
+  const out = {
+    missing: [] as string[],
+    heldElsewhere: [] as string[],
+    deleted: [] as string[],
+    synced: [] as string[],
+  };
   const instance = await instanceId(db);
   const mine = loginTextname(instance);
   const clients = new Set(await broker.listClients());
@@ -260,10 +300,13 @@ export async function reconcileLogins(
   for (const r of rows) {
     const client = clients.has(r.username) ? await broker.getClient(r.username) : null;
     if (!client || client.textname !== mine) {
-      out.missing.push(r.username);
-      if (r.passwordSetAt) await db.update(extLogin).set({ passwordSetAt: null }).where(eq(extLogin.id, r.id));
+      const elsewhere = isOtherRhizel(client?.textname, mine);
+      (elsewhere ? out.heldElsewhere : out.missing).push(r.username);
+      if (r.passwordSetAt || r.heldElsewhere !== elsewhere)
+        await db.update(extLogin).set({ passwordSetAt: null, heldElsewhere: elsewhere }).where(eq(extLogin.id, r.id));
       continue;
     }
+    if (r.heldElsewhere) await db.update(extLogin).set({ heldElsewhere: false }).where(eq(extLogin.id, r.id));
     const role = loginRole(r.id);
     let changed = await syncRole(broker, role, r.prefixes);
     if (!client.roles.includes(role)) {

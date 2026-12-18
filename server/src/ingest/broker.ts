@@ -42,6 +42,8 @@ export interface BrokerAdmin {
   /** null when there's no such login. */
   getClient(id: string): Promise<{ textname: string | null; roles: string[] } | null>;
   setPassword(id: string, password: string): Promise<void>;
+  /** The login's display name, which marks which Rhizel made it (external logins: take-over, MQ). */
+  setClientTextname(id: string, textname: string): Promise<void>;
   deleteNode(id: string): Promise<void>;
   listClients(): Promise<string[]>;
   /** Any login with the roles named (external device logins, MQ). */
@@ -204,6 +206,9 @@ export async function createBrokerAdmin(client: MqttClient, timeoutMs = 10_000):
     },
     async setPassword(id, password) {
       await one({ command: "setClientPassword", username: id, password });
+    },
+    async setClientTextname(id, textname) {
+      await one({ command: "modifyClient", username: id, textname });
     },
     async deleteNode(id) {
       await one({ command: "deleteClient", username: id });

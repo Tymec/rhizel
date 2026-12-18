@@ -179,7 +179,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
       if (!app.nodes?.client.connected) return;
       try {
         const r = await reconcileLogins(deps.db, app.nodes.broker);
-        if (r.missing.length || r.deleted.length || r.synced.length)
+        if (r.missing.length || r.heldElsewhere.length || r.deleted.length || r.synced.length)
           app.log.info(r, "external device logins reconciled");
       } catch (err) {
         app.log.warn({ err: String(err) }, "reconciling external device logins failed");

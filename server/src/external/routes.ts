@@ -5,6 +5,7 @@ import {
   ExtDevicePatchSchema,
   type ExternalView,
   ExtLoginInputSchema,
+  ExtLoginPasswordInputSchema,
   ExtLoginPatchSchema,
   ExtPeekInputSchema,
   ExtPreviewInputSchema,
@@ -77,8 +78,10 @@ export const externalRoutes: FastifyPluginAsyncZod = async (app) => {
   app.patch("/api/external/logins/:id", { schema: { params: IdParams, body: ExtLoginPatchSchema } }, async (req) =>
     updateLogin(db, app.nodes, req.params.id, req.body),
   );
-  app.post("/api/external/logins/:id/password", { schema: { params: IdParams } }, async (req) =>
-    newLoginPassword(db, app.nodes, req.params.id),
+  app.post(
+    "/api/external/logins/:id/password",
+    { schema: { params: IdParams, body: ExtLoginPasswordInputSchema.nullish() } },
+    async (req) => newLoginPassword(db, app.nodes, req.params.id, { takeOver: req.body?.take_over === true }),
   );
   app.delete("/api/external/logins/:id", { schema: { params: IdParams } }, async (req, reply) => {
     await deleteLogin(db, app.nodes, req.params.id);

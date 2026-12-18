@@ -1251,8 +1251,14 @@ export const envReading = pgTable(
   ],
 );
 
-const SPACE_METRICS = EXT_METRICS.filter((m) => !EXT_METRIC_INFO[m].targets.includes("equipment" as never));
-const GEAR_METRICS = EXT_METRICS.filter((m) => EXT_METRIC_INFO[m].targets.includes("equipment" as never));
+/** The external metrics grouped by the targets they may go on (one group per distinct target list). */
+const EXT_PAIRS = [
+  ...EXT_METRICS.reduce((acc, m) => {
+    const key = [...EXT_METRIC_INFO[m].targets].join(",");
+    acc.set(key, [...(acc.get(key) ?? []), m]);
+    return acc;
+  }, new Map<string, string[]>()),
+].map(([targets, metrics]) => ({ metrics, targets: targets.split(",") }));
 
 /**
  * A broker login for an external publisher (MQ): a Zigbee2MQTT bridge, a plug, a bridge from another broker. It
@@ -1267,6 +1273,11 @@ export const extLogin = pgTable(
     prefixes: text("prefixes").array().notNull(),
     createdAt: createdAt(),
     passwordSetAt: ts("password_set_at"),
+    /**
+     * The broker holds this username for another Rhizel on the same broker (set by reconcile): a new password needs
+     * the grower's yes to take it over. The broker is the truth: reconcile sets it again after a restore.
+     */
+    heldElsewhere: boolean("held_elsewhere").notNull().default(false),
   },
   (t) => [
     check("ext_login_username_check", sql`${t.username} ~ '^ext-[a-z0-9-]{1,40}$'`),
@@ -1342,8 +1353,10 @@ export const extMapping = pgTable(
     check("ext_mapping_target_both_check", sql`(${t.targetType} is null) = (${t.targetId} is null)`),
     check(
       "ext_mapping_pairing_check",
-      sql`${t.targetType} is null or (${oneOf(t.metric, SPACE_METRICS)} and ${t.targetType} <> 'equipment')
-        or (${oneOf(t.metric, GEAR_METRICS)} and ${t.targetType} = 'equipment')`,
+      sql`${t.targetType} is null or ${sql.join(
+        EXT_PAIRS.map((g) => sql`(${oneOf(t.metric, g.metrics)} and ${oneOf(t.targetType, g.targets)})`),
+        sql` or `,
+      )}`,
     ),
     check(
       "ext_mapping_limits_check",

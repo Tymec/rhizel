@@ -10,6 +10,8 @@ export const EXT_TARGET_TYPES = ["area", "system", "vessel", "plant", "equipment
 export type ExtTargetType = (typeof EXT_TARGET_TYPES)[number];
 
 const SPACES = ["area", "system", "vessel", "plant"] as const satisfies readonly ExtTargetType[];
+/** Soil moisture goes on a soil pot (a system of type `soil_pot`) or on a plant, read where the plant is potted. */
+const SOIL = ["system", "plant"] as const satisfies readonly ExtTargetType[];
 
 export type ExtMetricInfo = {
   label: string;
@@ -28,8 +30,14 @@ export const EXT_METRIC_INFO = {
   probe_c: { label: "Heater probe", unit: "°C", range: [-10, 60], targets: ["equipment"], limits: true },
   watts: { label: "Watts", unit: "W", range: [0, 20_000], targets: ["equipment"], limits: true },
   on: { label: "On/off", unit: "", range: [0, 1], targets: ["equipment"], limits: false },
+  /**
+   * A soil pot's moisture, percent (the grower's scale and offset make it 0–100: external devices have no
+   * calibration). A fresh value may make the pot's Water task due at the plant's dry level, as a pot node's probe
+   * does; never a safety input. No limits: the dry level is its threshold.
+   */
+  soil_moisture: { label: "Soil moisture", unit: "%", range: [0, 100], targets: SOIL, limits: false },
 } as const satisfies Record<string, ExtMetricInfo>;
-export const EXT_METRICS = ["lux", "air_c", "rh", "probe_c", "watts", "on"] as const;
+export const EXT_METRICS = ["lux", "air_c", "rh", "probe_c", "watts", "on", "soil_moisture"] as const;
 export type ExtMetric = (typeof EXT_METRICS)[number];
 export const EXT_LIMIT_METRICS = EXT_METRICS.filter((m) => EXT_METRIC_INFO[m].limits);
 
@@ -96,9 +104,12 @@ export const EXT_MESSAGES = {
   } satisfies Record<ExtPrefixError, string>,
   path: 'Use a path like ENERGY.Power, switch[0] or ["switch:0"].apower',
   pairing: (metric: ExtMetric) =>
-    (EXT_METRIC_INFO[metric].targets as readonly string[]).includes("equipment")
-      ? `${EXT_METRIC_INFO[metric].label} is read on equipment`
-      : `${EXT_METRIC_INFO[metric].label} is read on an area, system, vessel or plant`,
+    metric === "soil_moisture"
+      ? "Soil moisture is read on a soil pot or a plant"
+      : (EXT_METRIC_INFO[metric].targets as readonly string[]).includes("equipment")
+        ? `${EXT_METRIC_INFO[metric].label} is read on equipment`
+        : `${EXT_METRIC_INFO[metric].label} is read on an area, system, vessel or plant`,
+  notSoilPot: "Soil moisture is read on a soil pot, or on a plant potted in one",
   noLimits: (metric: ExtMetric) => `${EXT_METRIC_INFO[metric].label} has no limits`,
   limitOrder: "The lower limit has to be below the upper one",
   noValue: (path: string) => (path ? `No value at ${path}` : "The message is empty"),
@@ -205,6 +216,7 @@ const HINTS: [RegExp, ExtMetric][] = [
   [/^(illuminance|illuminance_lux|lux)$/i, "lux"],
   [/^temperature$/i, "air_c"],
   [/^humidity$/i, "rh"],
+  [/^(soil_moisture|moisture)$/i, "soil_moisture"],
   [/^(power|apower)$/i, "watts"],
   [/^(state|output|power)$/, "on"],
 ];
@@ -367,6 +379,12 @@ export const ExtLoginInputSchema = z.object({ name: z.string().trim().min(1).max
 export const ExtLoginPatchSchema = ExtLoginInputSchema.partial();
 export type ExtLoginInput = z.input<typeof ExtLoginInputSchema>;
 export type ExtLoginPatch = z.input<typeof ExtLoginPatchSchema>;
+/**
+ * POST /api/external/logins/:id/password. `take_over`: the grower said yes to taking over a login another Rhizel on
+ * the same broker holds (`held_elsewhere`); without it such a login answers 409 `held_elsewhere`.
+ */
+export const ExtLoginPasswordInputSchema = z.object({ take_over: z.boolean().default(false) });
+export type ExtLoginPasswordInput = z.input<typeof ExtLoginPasswordInputSchema>;
 
 export const ExtPeekInputSchema = z.object({ topic: topicField, wait_s: z.number().int().min(1).max(30).default(10) });
 export const ExtPreviewInputSchema = z
@@ -447,6 +465,11 @@ export type ExtLoginView = {
   password_set_at: string | null;
   /** The broker has no login for it (a restore onto a new broker): it works again with a new password. */
   needs_password: boolean;
+  /**
+   * The broker holds this username for another Rhizel sharing the broker (a restore onto a new Rhizel): a new
+   * password with `take_over: true` makes it this one's. Implies `needs_password`.
+   */
+  held_elsewhere: boolean;
 };
 /** Made or given a new password: the password is in this answer only. Rhizel keeps no copy. */
 export type ExtLoginMadeView = { login: ExtLoginView; password: string };

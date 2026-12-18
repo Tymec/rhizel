@@ -185,6 +185,91 @@ describe("device broker logins", () => {
     ]);
   });
 
+  it("a login another Rhizel holds is flagged and taken over only with the grower's yes", async () => {
+    const instance = await instanceId(t.db);
+    const held = await login("Held", [pre("held")]);
+    const otherRole = `rhizel-ext-${randomUUID()}`;
+    const user = held.login.username;
+    // Another Rhizel on the same broker made this username (a restore onto a new Rhizel sharing the old broker).
+    const setup = await dynsec(inject("mqttUrl"), inject("mqttAdminPassword"), [
+      { command: "modifyClient", username: user, textname: loginTextname("another-instance") },
+      { command: "createRole", rolename: otherRole },
+      { command: "addClientRole", username: user, rolename: otherRole },
+    ]);
+    for (const a of setup) expect(a.error).toBeUndefined();
+
+    await t.app.external.reconcileLogins();
+    const flagged = (await ok("GET", "/api/external")) as ExternalView;
+    expect(flagged.logins.find((l) => l.id === held.login.id)).toMatchObject({
+      held_elsewhere: true,
+      needs_password: true,
+    });
+    // The other Rhizel's login was left as it was.
+    const [kept] = await dynsec(inject("mqttUrl"), inject("mqttAdminPassword"), [
+      { command: "getClient", username: user },
+    ]);
+    expect(kept!.data?.client).toMatchObject({ textname: loginTextname("another-instance") });
+
+    // Without the yes: still refused, nothing changes on the broker.
+    for (const body of [undefined, { take_over: false }]) {
+      const res = await api("POST", `/api/external/logins/${held.login.id}/password`, body);
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toMatchObject({ error: { code: "held_elsewhere" } });
+    }
+    const old = await connectAs(user, held.password);
+    expect(old.connected).toBe(true);
+    old.end(true);
+
+    // With it: a new password, this instance's name and role on it, the other's role taken off but not deleted.
+    const { password } = (await ok("POST", `/api/external/logins/${held.login.id}/password`, {
+      take_over: true,
+    })) as { password: string };
+    const dev = await connectAs(user, password);
+    dev.publish(`${pre("held")}/x`, "mine", { qos: 0 });
+    await hears(`${pre("held")}/x`, "mine");
+    const [c, r] = await dynsec(inject("mqttUrl"), inject("mqttAdminPassword"), [
+      { command: "getClient", username: user },
+      { command: "getRole", rolename: otherRole },
+    ]);
+    const client = c!.data?.client as { textname: string; roles: { rolename: string }[] };
+    expect(client.textname).toBe(loginTextname(instance));
+    expect(client.roles.map((x) => x.rolename)).toEqual([`rhizel-ext-${held.login.id}`]);
+    expect(r!.error).toBeUndefined();
+    const after = (await ok("GET", "/api/external")) as ExternalView;
+    expect(after.logins.find((l) => l.id === held.login.id)).toMatchObject({
+      held_elsewhere: false,
+      needs_password: false,
+    });
+    await t.app.external.reconcileLogins();
+    const still = (await ok("GET", "/api/external")) as ExternalView;
+    expect(still.logins.find((l) => l.id === held.login.id)!.held_elsewhere).toBe(false);
+    const [act] = (await t.db.execute(
+      sql`SELECT data FROM activity WHERE action = 'external_login.password' ORDER BY time DESC LIMIT 1`,
+    )) as unknown as { data: Record<string, unknown> }[];
+    expect(act!.data).toEqual({ took_over: true });
+    await dynsec(inject("mqttUrl"), inject("mqttAdminPassword"), [{ command: "deleteRole", rolename: otherRole }]);
+  });
+
+  it("never takes over a broker login Rhizel didn't make", async () => {
+    const mineToo = await login("Hand made", [pre("hand")]);
+    await dynsec(inject("mqttUrl"), inject("mqttAdminPassword"), [
+      { command: "modifyClient", username: mineToo.login.username, textname: "My own login" },
+    ]);
+    await t.app.external.reconcileLogins();
+    const view = (await ok("GET", "/api/external")) as ExternalView;
+    expect(view.logins.find((l) => l.id === mineToo.login.id)).toMatchObject({
+      held_elsewhere: false,
+      needs_password: true,
+    });
+    const res = await api("POST", `/api/external/logins/${mineToo.login.id}/password`, { take_over: true });
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({ error: { code: "conflict" } });
+    const [c] = await dynsec(inject("mqttUrl"), inject("mqttAdminPassword"), [
+      { command: "getClient", username: mineToo.login.username },
+    ]);
+    expect(c!.data?.client).toMatchObject({ textname: "My own login" });
+  });
+
   it("reconcile puts a role's rules back when the broker's differ", async () => {
     const made = await login("Drift", [pre("drift")]);
     await dynsec(inject("mqttUrl"), inject("mqttAdminPassword"), [

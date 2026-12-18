@@ -232,6 +232,13 @@
       "when": 1797607788606,
       "tag": "0032_external_devices",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797614459158,
+      "tag": "0033_ext_soil_moisture",
+      "breakpoints": true
     }
   ]
 }
