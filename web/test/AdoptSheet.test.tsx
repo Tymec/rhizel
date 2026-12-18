@@ -65,10 +65,10 @@ describe("setup step 1: node template", () => {
     open(battery);
     const sheet = await screen.findByRole("dialog");
     await pickPot(sheet, soilId);
-    expect(await within(sheet).findByRole("button", { name: /Soil pot/ })).toBeInTheDocument();
-    expect(within(sheet).getByRole("button", { name: /Big terracotta/ })).toBeInTheDocument();
-    expect(within(sheet).getByRole("button", { name: new RegExp(A.customTemplate) })).toBeInTheDocument();
-    expect(within(sheet).queryByRole("button", { name: /Hydroculture/ })).not.toBeInTheDocument();
+    expect(await within(sheet).findByRole("radio", { name: /Soil pot/ })).toBeInTheDocument();
+    expect(within(sheet).getByRole("radio", { name: /Big terracotta/ })).toBeInTheDocument();
+    expect(within(sheet).getByRole("radio", { name: new RegExp(A.customTemplate) })).toBeInTheDocument();
+    expect(within(sheet).queryByRole("radio", { name: /Hydroculture/ })).not.toBeInTheDocument();
     expect(within(sheet).queryByRole("button", { name: /Kratky/ })).not.toBeInTheDocument();
   });
 
@@ -78,11 +78,11 @@ describe("setup step 1: node template", () => {
     const sheet = await screen.findByRole("dialog");
     await nameIt(sheet);
     await pickPot(sheet, soilId);
-    await userEvent.click(await within(sheet).findByRole("button", { name: /Big terracotta/ }));
+    await userEvent.click(await within(sheet).findByRole("radio", { name: /Big terracotta/ }));
     expect(within(sheet).getByRole("button", { name: A.next })).toBeEnabled();
     await pickPot(sheet, hydroId);
-    expect(within(sheet).queryByRole("button", { name: /Big terracotta/ })).not.toBeInTheDocument();
-    expect(await within(sheet).findByRole("button", { name: /Hydroculture/ })).toBeInTheDocument();
+    expect(within(sheet).queryByRole("radio", { name: /Big terracotta/ })).not.toBeInTheDocument();
+    expect(await within(sheet).findByRole("radio", { name: /Hydroculture/ })).toBeInTheDocument();
     expect(within(sheet).getByRole("button", { name: A.next })).toBeDisabled();
   });
 
@@ -92,7 +92,7 @@ describe("setup step 1: node template", () => {
     const sheet = await screen.findByRole("dialog");
     await nameIt(sheet);
     await pickPot(sheet, soilId);
-    await userEvent.click(await within(sheet).findByRole("button", { name: /Big terracotta/ }));
+    await userEvent.click(await within(sheet).findByRole("radio", { name: /Big terracotta/ }));
     await userEvent.click(within(sheet).getByRole("button", { name: A.next }));
     expect(within(sheet).getByText(A.filledFrom("Big terracotta"))).toBeInTheDocument();
     expect(within(sheet).getByText(A.needsCalibrating)).toBeInTheDocument();
@@ -122,7 +122,7 @@ describe("setup step 1: node template", () => {
     const sheet = await screen.findByRole("dialog");
     await nameIt(sheet);
     await pickPot(sheet, soilId);
-    await userEvent.click(await within(sheet).findByRole("button", { name: /Soil pot/ }));
+    await userEvent.click(await within(sheet).findByRole("radio", { name: /Soil pot/ }));
     await userEvent.click(within(sheet).getByRole("button", { name: A.next }));
     await userEvent.click(within(sheet).getByRole("button", { name: A.finishSetup }));
     await waitFor(() => expect(calls.some((c) => c.path.endsWith("/adopt"))).toBe(true));
@@ -137,7 +137,7 @@ describe("setup step 1: node template", () => {
     const sheet = await screen.findByRole("dialog");
     await nameIt(sheet);
     await pickPot(sheet, soilId);
-    await userEvent.click(await within(sheet).findByRole("button", { name: new RegExp(A.customTemplate) }));
+    await userEvent.click(await within(sheet).findByRole("radio", { name: new RegExp(A.customTemplate) }));
     await userEvent.click(within(sheet).getByRole("button", { name: "1 h" }));
     await userEvent.click(within(sheet).getByRole("button", { name: strings.nodes.pot.buttons(true).fed }));
     await userEvent.click(within(sheet).getByRole("switch", { name: A.saveAsTemplate }));
@@ -164,7 +164,7 @@ describe("setup step 1: node template", () => {
     const sheet = await screen.findByRole("dialog");
     await nameIt(sheet);
     await pickPot(sheet, soilId);
-    await userEvent.click(await within(sheet).findByRole("button", { name: new RegExp(A.customTemplate) }));
+    await userEvent.click(await within(sheet).findByRole("radio", { name: new RegExp(A.customTemplate) }));
     await userEvent.click(within(sheet).getByRole("button", { name: A.next }));
     await userEvent.click(within(sheet).getByRole("button", { name: A.finishSetup }));
     await waitFor(() => expect(calls.some((c) => c.path.endsWith("/adopt"))).toBe(true));
@@ -172,6 +172,29 @@ describe("setup step 1: node template", () => {
     expect(adopt.pot).toMatchObject({ ports: { a: "moisture", b: "none" }, button: "watered", report_s: 10_800 });
     expect(adopt.template).toBeUndefined();
     expect(calls.some((c) => c.method === "POST" && c.path === "/api/node-templates")).toBe(false);
+  });
+
+  it("announces the picked template as selected and keeps the subtitle short", async () => {
+    api();
+    open(battery);
+    const sheet = await screen.findByRole("dialog");
+    await pickPot(sheet, soilId);
+    const group = await within(sheet).findByRole("radiogroup", { name: A.template });
+    const row = within(group).getByRole("radio", { name: /Big terracotta/ });
+    expect(row).toHaveAttribute("aria-checked", "false");
+    await userEvent.click(row);
+    expect(row).toHaveAttribute("aria-checked", "true");
+    expect(within(group).getByRole("radio", { name: /Soil pot/ })).toHaveAttribute("aria-checked", "false");
+    expect(row).toHaveTextContent(/Yours · [a-z ]+ \+ [a-z ]+ · every 1 h/);
+    expect(row).not.toHaveTextContent("Button:");
+  });
+
+  it("says so when there is no pot to attach to yet", async () => {
+    api({ "GET /api/systems": [] });
+    open(battery);
+    const sheet = await screen.findByRole("dialog");
+    expect(await within(sheet).findByText(A.noPots)).toBeInTheDocument();
+    expect(within(sheet).queryByLabelText(A.wherePot)).not.toBeInTheDocument();
   });
 
   it("non-battery nodes see no template block", async () => {

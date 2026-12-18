@@ -72,7 +72,8 @@ export const nodes = {
     onSystem: "on",
     wakeEvery: "Wake every",
     wakeLabel: (s: number) => (s % 3600 === 0 ? `${s / 3600} h` : s % 60 === 0 ? `${s / 60} min` : `${s} s`),
-    custom: "Custom",
+    custom: "Other…",
+    setMinutes: "Set",
     customHint: "1 minute to 24 hours",
     minutes: "Minutes",
     appliesAtWake: (t: string) => `Applies at next wake (~${t})`,
@@ -171,7 +172,30 @@ export const nodes = {
         kratky: "Kratky",
         water_culture: "Water culture",
       } as Record<string, string>,
-      trigger: (soil: boolean) => (soil ? "Water when dry" : "Top up at MIN"),
+      trigger: (potType: string) =>
+        potType === "soil_pot"
+          ? "Water when dry"
+          : potType === "hydroculture"
+            ? "Top up at MIN"
+            : "Top up when the water drops",
+      /** A trigger in the words of the "Update nodes?" sheet: "at once", "after 2 days", "off". */
+      triggerWords: {
+        now: "at once",
+        off: "off",
+        unset: "not set",
+        afterDays: (n: number) => (n === 1 ? "after 1 day" : `after ${n} days`),
+      },
+      /** A port kind in a sentence about the pot's ports ("moisture + soil temp"). */
+      portShort: {
+        moisture: "moisture",
+        float: "float",
+        water_temp: "water temp",
+        soil_temp: "soil temp",
+        none: "nothing",
+      } as Record<string, string>,
+      unset: "not set",
+      current: "Current",
+
       triggerNow: "At once",
       triggerAfter: "After a few days",
       triggerOffHint: "Readings don't make anything due yet. Pick one to turn it on.",
@@ -212,14 +236,12 @@ export const nodes = {
     /** Settings › Nodes › Templates. */
     templates: {
       add: "New template",
-      summary: (n: number, own: number) => `${n} templates · ${own} yours`,
+      summary: (n: number, own: number) => (own === 0 ? `${n} templates` : `${n} templates · ${own} yours`),
       yours: "Yours",
       builtIn: "Built in",
       nodes: (n: number) => (n === 0 ? "No nodes" : n === 1 ? "1 node" : `${n} nodes`),
       duplicate: "Duplicate",
       duplicateOf: (name: string) => `${name} copy`,
-      none: "No templates yet.",
-      editTitle: "Template",
       newTitle: "New template",
       usedBy: (n: number) => (n === 1 ? "Used by 1 node" : `Used by ${n} nodes`),
       name: "Name",
@@ -232,7 +254,10 @@ export const nodes = {
       deleteBody: (n: number) =>
         n === 0
           ? "No node uses it."
-          : `${n === 1 ? "1 node keeps" : `${n} nodes keep`} its own copy of the settings and just lose the template's name.`,
+          : n === 1
+            ? "1 node keeps its settings. It just stops pointing to this template."
+            : `${n} nodes keep their settings. They just stop pointing to this template.`,
+      deleted: (name: string) => `Deleted ${name}`,
       deleteConfirm: "Delete",
       update: {
         title: (n: number) => (n === 1 ? "Update 1 node?" : `Update ${n} nodes?`),
@@ -242,7 +267,7 @@ export const nodes = {
         note: "A sleeping node takes them at its next wake.",
         notNow: "Not now",
         submit: (n: number) => `Update ${n}`,
-        unnamed: (id: string) => id,
+        done: (n: number) => (n === 1 ? "Updated 1 node" : `Updated ${n} nodes`),
       },
       fields: {
         ports: "Ports",
@@ -251,13 +276,13 @@ export const nodes = {
         report_s: "Wake every",
         light: "Status light",
       } as Record<string, string>,
-      light: "Status light",
     },
     /** Settings › Nodes: Nodes, Templates and Defaults tabs. */
     tabs: { label: "Nodes sections", nodes: "Nodes", templates: "Templates", defaults: "Defaults" },
     /** Settings › Nodes: the defaults for every node. */
     defaults: {
       title: "Status lights & defaults",
+      intro: "For every node",
       statusLights: "Status lights",
       readings: "Readings",
       suggestSwitch: "Suggest dry levels",
@@ -334,7 +359,8 @@ export const nodes = {
       wherePot: "Where it goes",
       wherePotNone: "Pick a pot…",
       template: "Node template",
-      templateSub: (ports: string, button: string, wake: string) => `${ports} · Button: ${button} · every ${wake}`,
+      templateSub: (ports: string, wake: string) => `${ports} · every ${wake}`,
+      noPots: "Add a pot in Spaces to choose its template. You can attach this node later.",
       yours: "Yours",
       builtIn: "Built in",
       customTemplate: "Custom",

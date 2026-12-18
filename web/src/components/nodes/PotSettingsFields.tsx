@@ -29,11 +29,10 @@ export function TriggerChips({
   onChange: (t: PotSettings["trigger"]) => void;
   disabled?: boolean;
 }) {
-  const soil = potType === "soil_pot";
   return (
     <div className="stack-tight">
-      <span className="kit-row-title">{P.trigger(soil)}</span>
-      <div className="chip-row" role="group" aria-label={P.trigger(soil)}>
+      <span className="kit-row-title">{P.trigger(potType)}</span>
+      <div className="chip-row" role="group" aria-label={P.trigger(potType)}>
         <button
           type="button"
           className="chip-button"
@@ -125,19 +124,23 @@ export function PotSettingsFields({
   onChange: (next: PotSettings) => void;
 }) {
   const choices = portChoices(potType);
-  const port = (side: "a" | "b", label: string) => (
-    <SelectField
-      label={label}
-      value={value.ports[side]}
-      onChange={(k) => onChange({ ...value, ports: { ...value.ports, [side]: k as PortKind } })}
-    >
-      {choices.map((k) => (
-        <option key={k} value={k}>
-          {P.portKinds[k]}
-        </option>
-      ))}
-    </SelectField>
-  );
+  const port = (side: "a" | "b", label: string) => {
+    // A sensor sits in one port: the kind the other port already uses is greyed out (not "nothing plugged in").
+    const taken = value.ports[side === "a" ? "b" : "a"];
+    return (
+      <SelectField
+        label={label}
+        value={value.ports[side]}
+        onChange={(k) => onChange({ ...value, ports: { ...value.ports, [side]: k as PortKind } })}
+      >
+        {choices.map((k) => (
+          <option key={k} value={k} disabled={k !== "none" && k === taken}>
+            {P.portKinds[k]}
+          </option>
+        ))}
+      </SelectField>
+    );
+  };
   return (
     <div className="stack">
       {port("a", P.portA)}

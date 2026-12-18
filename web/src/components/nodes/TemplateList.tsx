@@ -5,6 +5,7 @@ import { strings } from "../../strings";
 import { Row } from "../kit";
 import { loadErrorText } from "../SaveForm";
 import { Skeleton } from "../Skeleton";
+import { useToast } from "../Toast";
 import { TemplateEditor } from "./TemplateEditor";
 import { UpdateNodesSheet } from "./UpdateNodesSheet";
 
@@ -26,10 +27,16 @@ const draftOf = (from: TemplateView, name: string): TemplateView => ({
 /** Settings › Nodes › Templates: the grower's own on top, the built-ins (read-only, Duplicate) below. */
 export function TemplatesTab({ creating, onCreatingDone }: { creating: boolean; onCreatingDone: () => void }) {
   const q = useNodeTemplates();
+  const toast = useToast();
   const [editing, setEditing] = useState<TemplateView | null>(null);
   const [updating, setUpdating] = useState<TemplateSaved | null>(null);
   if (q.isPending) return <Skeleton kind="rows" rows={3} />;
-  if (q.isError) return <p className="form-error">{loadErrorText(q.error)}</p>;
+  if (q.isError)
+    return (
+      <p className="form-error" role="alert">
+        {loadErrorText(q.error)}
+      </p>
+    );
   const own = q.data.filter((t) => !t.builtin);
   const builtIn = q.data.filter((t) => t.builtin);
   const edit = creating ? draftOf(BUILTIN_TEMPLATES.soil_pot, "") : editing;
@@ -39,7 +46,6 @@ export function TemplatesTab({ creating, onCreatingDone }: { creating: boolean; 
   };
   return (
     <>
-      <p className="muted settings-intro">{T.summary(q.data.length, own.length)}</p>
       {own.length > 0 && (
         <section aria-label={T.yours} className="stack-tight">
           <h2 className="settings-group-title">{T.yours}</h2>
@@ -86,6 +92,7 @@ export function TemplatesTab({ creating, onCreatingDone }: { creating: boolean; 
           onClose={close}
           onSaved={(saved) => {
             close();
+            toast.show(strings.nodes.pot.saved(saved.template.name));
             if (saved.nodes.some((n) => n.changes.length > 0)) setUpdating(saved);
           }}
         />

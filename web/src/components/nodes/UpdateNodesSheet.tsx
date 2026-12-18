@@ -1,3 +1,4 @@
+import type { PotType } from "@rhizel/shared";
 import { useState } from "react";
 import { type TemplateChange, type TemplateSaved, useApplyTemplate } from "../../api/nodeQueries";
 import { strings } from "../../strings";
@@ -8,17 +9,47 @@ import { useToast } from "../Toast";
 const T = strings.nodes.templates;
 const P = strings.nodes.pot;
 
-/** One change in the node's words: "Wake every 3 h → 1 h". The server sends short words; the app dresses them. */
-export function changeWords(c: TemplateChange, soil: boolean): string {
-  const label = T.fields[c.field] ?? c.field;
-  const seconds = (v: string) => (/^\d+ s$/.test(v) ? strings.nodes.wakeLabel(Number.parseInt(v, 10)) : v);
-  if (c.field === "report_s") return `${label} ${seconds(c.from)} → ${seconds(c.to)}`;
-  if (c.field === "button") {
-    const w = P.buttons(soil);
-    return `${label} ${w[c.from] ?? c.from} → ${w[c.to] ?? c.to}`;
+const unsetWord = P.unset;
+
+/** A trigger as the server sends it ("now", "after_days:2", "off") in words. */
+const triggerWords = (v: string): string => {
+  const W = P.triggerWords;
+  if (v.startsWith("after_days:")) return W.afterDays(Number.parseInt(v.slice(11), 10));
+  return v === "now" ? W.now : v === "off" ? W.off : W.unset;
+};
+
+/** One change in the node's words: "Wake every 3 h → 1 h". The server sends raw values; the app dresses them. */
+function changeWords(c: TemplateChange, potType: PotType): string {
+  const soil = potType === "soil_pot";
+  const arrow = (label: string, from: string, to: string) => `${label} ${from} → ${to}`;
+  switch (c.field) {
+    case "report_s": {
+      const seconds = (v: string) => strings.nodes.wakeLabel(Number.parseInt(v, 10));
+      return arrow(T.fields.report_s ?? c.field, seconds(c.from), seconds(c.to));
+    }
+    case "button": {
+      const w = P.buttons(soil);
+      return arrow(T.fields.button ?? c.field, w[c.from] ?? unsetWord, w[c.to] ?? unsetWord);
+    }
+    case "trigger":
+      return arrow(`${P.trigger(potType)}:`, triggerWords(c.from), triggerWords(c.to));
+    case "ports": {
+      const [fa, fb] = c.from.split(",");
+      const [ta, tb] = c.to.split(",");
+      const kind = (k: string | undefined) => P.portKinds[k ?? ""] ?? unsetWord;
+      return [
+        [P.portA, fa, ta],
+        [P.portB, fb, tb],
+      ]
+        .filter(([, f, t]) => f !== t)
+        .map(([label, f, t]) => `${label}: ${kind(f)} → ${kind(t)}`)
+        .join(" · ");
+    }
+    case "light":
+      return T.fields.light ?? c.field;
+    default:
+      return `${T.fields[c.field] ?? c.field} ${c.from} → ${c.to}`;
   }
-  if (c.field === "light") return label;
-  return `${label} ${c.from} → ${c.to}`;
 }
 
 /** After saving a template nodes use: which of them get the new settings. Nothing changes until you say so. */
@@ -27,13 +58,18 @@ export function UpdateNodesSheet({ saved, onClose }: { saved: TemplateSaved; onC
   const toast = useToast();
   const rows = saved.nodes.filter((n) => n.changes.length > 0);
   const [picked, setPicked] = useState<Set<string>>(new Set(rows.map((n) => n.node_id)));
-  const soil = saved.template.pot_type === "soil_pot";
   const ref = saved.template.id ? { id: saved.template.id } : null;
   const go = () => {
     if (!ref) return;
     apply.mutate(
       { template: ref, node_ids: [...picked] },
-      { onSuccess: onClose, onError: (err) => toast.show(errorText(err)) },
+      {
+        onSuccess: () => {
+          toast.show(T.update.done(picked.size));
+          onClose();
+        },
+        onError: (err) => toast.show(errorText(err)),
+      },
     );
   };
   return (
@@ -61,10 +97,10 @@ export function UpdateNodesSheet({ saved, onClose }: { saved: TemplateSaved; onC
               }
             />
             <span className="kit-row-main">
-              <span className="kit-row-title">{n.name ?? n.node_id}</span>
+              <span className="kit-row-title">{n.name ?? strings.nodes.role.pot}</span>
               <span className="kit-row-sub">
                 {n.edited && `${T.update.editedSince} · `}
-                {n.changes.map((c) => changeWords(c, soil)).join(" · ")}
+                {n.changes.map((c) => changeWords(c, saved.template.pot_type)).join(" · ")}
               </span>
             </span>
           </label>

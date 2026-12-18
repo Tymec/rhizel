@@ -3,9 +3,10 @@ import { useState } from "react";
 import { useApplyTemplate, useNodeTemplates, usePatchNodePot, useSaveTemplate } from "../../api/nodeQueries";
 import { strings } from "../../strings";
 import { TextField } from "../fields";
-import { Row } from "../kit";
-import { errorText } from "../SaveForm";
+import { Badge, Row } from "../kit";
+import { errorText, loadErrorText } from "../SaveForm";
 import { Sheet, SheetFooter } from "../Sheet";
+import { Skeleton } from "../Skeleton";
 import { useToast } from "../Toast";
 import { ButtonChips, TriggerChips } from "./PotSettingsFields";
 import { WakeEvery } from "./WakeEvery";
@@ -91,22 +92,32 @@ function ApplySheet({ n, onClose }: { n: NodeView; onClose: () => void }) {
   const list = useNodeTemplates();
   const apply = useApplyTemplate();
   const toast = useToast();
-  const [key, setKey] = useState<string | null>(null);
   const choices = (list.data ?? [])
     .filter((t) => t.pot_type === n.pot?.pot_type)
     .sort((a, b) => Number(a.builtin) - Number(b.builtin));
+  // Starts on the node's own template, so the sheet shows what it uses now.
+  const currentKey = n.pot?.template?.key ?? null;
+  const [key, setKey] = useState<string | null>(currentKey);
   const chosen = choices.find((t) => t.key === key);
   return (
     <Sheet open title={P.applyTitle} sub={P.applySub} onClose={onClose} closeLabel={strings.actions.cancel}>
       <div className="stack">
+        {list.isPending && <Skeleton kind="rows" rows={2} />}
+        {list.isError && (
+          <p className="form-error" role="alert">
+            {loadErrorText(list.error)}
+          </p>
+        )}
         {list.isSuccess && choices.length === 0 && <p className="muted">{P.applyNone}</p>}
-        <div className="kit-card">
+        <div className="kit-card" role="radiogroup" aria-label={P.applyTitle}>
           {choices.map((t) => (
             <Row
               key={t.key}
               lead={<span aria-hidden="true">{t.icon}</span>}
               title={t.name}
               sub={t.builtin ? A.builtIn : A.yours}
+              badges={t.key === currentKey ? <Badge tone="plain">{P.current}</Badge> : undefined}
+              radio
               current={key === t.key}
               onClick={() => setKey(t.key)}
             />
@@ -120,7 +131,7 @@ function ApplySheet({ n, onClose }: { n: NodeView; onClose: () => void }) {
           <button
             type="button"
             className="button-main"
-            disabled={!chosen || apply.isPending}
+            disabled={!chosen || (chosen.key === currentKey && !n.pot?.template?.edited) || apply.isPending}
             onClick={() =>
               chosen &&
               apply.mutate(

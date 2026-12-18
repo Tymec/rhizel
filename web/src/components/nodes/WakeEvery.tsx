@@ -39,6 +39,9 @@ export function WakeChips({
   const isPreset = value !== null && (WAKE_PRESETS_S as readonly number[]).includes(value);
   const m = num(mins);
   const valid = m !== undefined && m * 60 >= WAKE_MIN_S && m * 60 <= WAKE_MAX_S && Number.isInteger(m);
+  const submit = () => {
+    if (valid && !disabled) send(m * 60);
+  };
   return (
     <div className="stack-tight">
       <div className="chip-row wake-grid" role="group" aria-label={N.wakeEvery}>
@@ -58,24 +61,31 @@ export function WakeChips({
           type="button"
           className="chip-button"
           aria-pressed={custom || (value !== null && !isPreset)}
-          onClick={() => setCustom(true)}
+          aria-expanded={custom}
+          disabled={disabled}
+          onClick={() => setCustom((c) => !c)}
         >
           {custom || isPreset || value === null ? N.custom : N.wakeLabel(value)}
         </button>
       </div>
       {custom && (
-        <form
+        // Not a <form>: this sits inside the template editor's form, and Enter must not save the template.
+        <div
           className="node-custom"
-          onSubmit={(e) => {
+          role="group"
+          aria-label={N.wakeEvery}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
             e.preventDefault();
-            if (valid) send(m * 60);
+            e.stopPropagation();
+            submit();
           }}
         >
           <NumberField label={N.minutes} hint={N.customHint} value={mins} onChange={setMins} />
-          <button type="submit" className="button-soft" disabled={!valid || disabled}>
-            {N.save}
+          <button type="button" className="button-soft" disabled={!valid || disabled} onClick={submit}>
+            {N.setMinutes}
           </button>
-        </form>
+        </div>
       )}
     </div>
   );

@@ -2,7 +2,7 @@ import { type LightState, SETTINGS_DEFAULTS, TDS_FACTOR_PRESETS } from "@rhizel/
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { usePatchSettings, useSettings } from "../../api/careQueries";
-import { useBroker, useNodes } from "../../api/nodeQueries";
+import { useBroker, useNodes, useNodeTemplates } from "../../api/nodeQueries";
 import { Icon } from "../../components/icons";
 import { EmptyBox, Segmented } from "../../components/kit";
 import { AddNodeSheet } from "../../components/nodes/AddNodeSheet";
@@ -60,28 +60,36 @@ export function Nodes({ current, children }: { current?: string; children?: Reac
         ]}
         onChange={(t) => setParams(t === "nodes" ? {} : { tab: t }, { replace: true })}
       />
-      {tab !== "defaults" && (
-        <div className="nodes-intro-row">
-          {tab === "nodes" && <p className="muted settings-intro">{N.intro}</p>}
-          {tab === "nodes" && broker.data?.configured && (
-            <button type="button" className="link-button settings-add" onClick={() => setAdding(true)}>
-              <Icon name="plus" size={16} />
-              {N.add.button}
-            </button>
-          )}
-          {tab === "templates" && (
-            <button type="button" className="link-button settings-add" onClick={() => setCreating(true)}>
-              <Icon name="plus" size={16} />
-              {N.templates.add}
-            </button>
-          )}
-        </div>
-      )}
+      <div className="nodes-intro-row">
+        {tab === "nodes" && <p className="muted settings-intro">{N.intro}</p>}
+        {tab === "templates" && <TemplatesIntro />}
+        {tab === "defaults" && <p className="muted settings-intro">{D.intro}</p>}
+        {tab === "nodes" && broker.data?.configured && (
+          <button type="button" className="link-button settings-add" onClick={() => setAdding(true)}>
+            <Icon name="plus" size={16} />
+            {N.add.button}
+          </button>
+        )}
+        {tab === "templates" && (
+          <button type="button" className="link-button settings-add" onClick={() => setCreating(true)}>
+            <Icon name="plus" size={16} />
+            {N.templates.add}
+          </button>
+        )}
+      </div>
       {tab === "nodes" && <NodesTab adding={adding} onAddingDone={() => setAdding(false)} />}
       {tab === "templates" && <TemplatesTab creating={creating} onCreatingDone={() => setCreating(false)} />}
       {tab === "defaults" && <DefaultsTab />}
     </>
   );
+}
+
+/** "5 templates · 1 yours" in the Templates tab's intro row (the list below shares the cached query). */
+function TemplatesIntro() {
+  const q = useNodeTemplates();
+  if (!q.data) return <span />;
+  const own = q.data.filter((t) => !t.builtin).length;
+  return <p className="muted settings-intro">{N.templates.summary(q.data.length, own)}</p>;
 }
 
 function NodesTab({
@@ -170,8 +178,14 @@ function NodesTab({
 
 /** Defaults for every node: status lights, the TDS factor, and whether dry levels are suggested. */
 function DefaultsTab() {
-  const settings = useSettings().data;
-  if (!settings) return <Skeleton kind="rows" rows={2} />;
+  const q = useSettings();
+  if (q.isError)
+    return (
+      <p className="form-error" role="alert">
+        {loadErrorText(q.error)}
+      </p>
+    );
+  if (!q.data) return <Skeleton kind="rows" rows={2} />;
   return (
     <>
       <StatusLightDefaults />

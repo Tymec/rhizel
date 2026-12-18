@@ -50,10 +50,10 @@ const settingsOf = (t: TemplateView): PotSettings => ({
   light: t.light,
 });
 
-/** "Moisture probe, Soil temperature" for a template's ports (nothing plugged in is left out). */
+/** "moisture + soil temp" for a template's ports (nothing plugged in is left out). */
 const portsWords = (ports: Ports) => {
   const used = [ports.a, ports.b].filter((k): k is PortKind => k !== "none");
-  return used.length > 0 ? used.map((k) => P.portKinds[k] ?? k).join(", ") : (P.portKinds.none ?? "");
+  return (used.length > 0 ? used : (["none"] as const)).map((k) => P.portShort[k] ?? k).join(" + ");
 };
 
 /**
@@ -358,16 +358,19 @@ export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => v
               </SelectField>
             )}
 
+            {isPot && allSystems && pots.length === 0 && <p className="muted small">{A.noPots}</p>}
+
             {potType && (
               <div className="stack-tight">
                 <span className="kit-row-title">{A.template}</span>
-                <div className="kit-card">
+                <div className="kit-card" role="radiogroup" aria-label={A.template}>
                   {choices.map((t) => (
                     <Row
                       key={t.key}
                       lead={<span aria-hidden="true">{t.icon}</span>}
                       title={t.name}
-                      sub={`${t.builtin ? A.builtIn : A.yours} · ${A.templateSub(portsWords(t.ports), P.buttons(potType === "soil_pot")[t.button] ?? "", strings.nodes.wakeLabel(t.report_s))}`}
+                      sub={`${t.builtin ? A.builtIn : A.yours} · ${A.templateSub(portsWords(t.ports), strings.nodes.wakeLabel(t.report_s))}`}
+                      radio
                       current={pick === t.key}
                       onClick={() => chooseTemplate(t)}
                     />
@@ -376,6 +379,7 @@ export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => v
                     lead={<span aria-hidden="true">⚙</span>}
                     title={A.customTemplate}
                     sub={A.customSub}
+                    radio
                     current={pick === CUSTOM}
                     onClick={chooseCustom}
                   />

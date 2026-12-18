@@ -11,6 +11,7 @@ import { strings } from "../../strings";
 import { SelectField, TextField } from "../fields";
 import { errorText } from "../SaveForm";
 import { Sheet, SheetFooter } from "../Sheet";
+import { useToast } from "../Toast";
 import { PotSettingsFields, portChoices } from "./PotSettingsFields";
 
 const T = strings.nodes.templates;
@@ -128,6 +129,7 @@ export function TemplateEditor({
 /** Delete turns into an ask in place; nodes keep their own copy of the settings. */
 function DeleteTemplate({ template, onDeleted }: { template: TemplateView; onDeleted: () => void }) {
   const del = useDeleteTemplate();
+  const toast = useToast();
   const [asking, setAsking] = useState(false);
   if (!asking)
     return (
@@ -156,7 +158,14 @@ function DeleteTemplate({ template, onDeleted }: { template: TemplateView; onDel
           type="button"
           className="button-danger"
           disabled={del.isPending}
-          onClick={() => del.mutate(template.id as string, { onSuccess: onDeleted })}
+          onClick={() =>
+            del.mutate(template.id as string, {
+              onSuccess: () => {
+                toast.show(T.deleted(template.name));
+                onDeleted();
+              },
+            })
+          }
         >
           {T.deleteConfirm}
         </button>

@@ -16,13 +16,13 @@ const diff = {
       node_id: "rz-pot-9f04e1",
       name: "Monstera pot node",
       edited: false,
-      changes: [{ field: "report_s", from: "10800 s", to: "3600 s" }],
+      changes: [{ field: "report_s", from: "10800", to: "3600" }],
     },
     {
       node_id: "rz-pot-0e0e0e",
       name: "Fig pot node",
       edited: true,
-      changes: [{ field: "report_s", from: "21600 s", to: "3600 s" }],
+      changes: [{ field: "report_s", from: "21600", to: "3600" }],
     },
   ],
 };
@@ -95,6 +95,72 @@ describe("Templates tab", () => {
     });
   });
 
+  it("the Update sheet puts ports and triggers into words and toasts when applied", async () => {
+    mockApi({
+      "GET /api/node-templates": templateList,
+      [`PATCH /api/node-templates/${OWN_TEMPLATE_ID}`]: {
+        template: ownTemplate,
+        nodes: [
+          {
+            node_id: "rz-pot-9f04e1",
+            name: null,
+            edited: false,
+            changes: [
+              { field: "ports", from: "moisture,soil_temp", to: "moisture,none" },
+              { field: "trigger", from: "now", to: "after_days:2" },
+            ],
+          },
+        ],
+      },
+      "POST /api/node-templates/apply": { nodes: [] },
+    });
+    open();
+    await userEvent.click(await screen.findByText("Big terracotta"));
+    await userEvent.click(await screen.findByRole("button", { name: "1 h" }));
+    await userEvent.click(screen.getByRole("button", { name: T.save }));
+    expect(await screen.findByText(/Port B: Soil temperature → Nothing plugged in/)).toBeInTheDocument();
+    expect(screen.getByText(/Water when dry: at once → after 2 days/)).toBeInTheDocument();
+    // No node id where the name is missing.
+    expect(screen.queryByText("rz-pot-9f04e1")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: T.update.submit(1) }));
+    expect(await screen.findByText(T.update.done(1))).toBeInTheDocument();
+  });
+
+  it("saving a template toasts", async () => {
+    api();
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: `${T.duplicate} Hydroculture` }));
+    await userEvent.click(await screen.findByRole("button", { name: T.save }));
+    expect(await screen.findByText(strings.nodes.pot.saved("Big terracotta"))).toBeInTheDocument();
+  });
+
+  it("deleting a template says what happens to nodes and toasts", async () => {
+    api();
+    open();
+    await userEvent.click(await screen.findByText("Big terracotta"));
+    await userEvent.click(await screen.findByRole("button", { name: T.delete }));
+    expect(screen.getByText(T.deleteBody(2))).toHaveTextContent(
+      "2 nodes keep their settings. They just stop pointing to this template.",
+    );
+    await userEvent.click(screen.getByRole("button", { name: T.deleteConfirm }));
+    expect(await screen.findByText(T.deleted("Big terracotta"))).toBeInTheDocument();
+  });
+
+  it("a port can't pick the kind the other port already uses", async () => {
+    api();
+    open();
+    await userEvent.click(await screen.findByText("Big terracotta"));
+    const a = await screen.findByLabelText(strings.nodes.pot.portA);
+    const option = (select: HTMLElement, name: string) =>
+      within(select)
+        .getAllByRole("option")
+        .find((o) => o.textContent === name) as HTMLOptionElement;
+    // Port B carries soil temperature, so A can't; "nothing plugged in" is always allowed.
+    expect(option(a, "Soil temperature").disabled).toBe(true);
+    expect(option(a, "Nothing plugged in").disabled).toBe(false);
+    expect(option(a, "Moisture probe").disabled).toBe(false);
+  });
+
   it("Not now changes nothing", async () => {
     const calls = api();
     open();
@@ -104,6 +170,26 @@ describe("Templates tab", () => {
     await userEvent.click(await screen.findByRole("button", { name: T.update.notNow }));
     expect(screen.queryByText(T.update.title(2))).toBeNull();
     expect(calls.some((c) => c.path === "/api/node-templates/apply")).toBe(false);
+  });
+
+  it("typing own wake minutes sets the interval but neither saves the template nor closes the editor", async () => {
+    const calls = api();
+    open();
+    await userEvent.click(await screen.findByText("Big terracotta"));
+    await userEvent.click(await screen.findByRole("button", { name: strings.nodes.custom }));
+    await userEvent.type(screen.getByLabelText(strings.nodes.minutes), "90{Enter}");
+    expect(calls.some((c) => c.method === "PATCH")).toBe(false);
+    expect(screen.getByLabelText(T.name)).toBeInTheDocument();
+    // The Set button works the same way, and the last interval goes out with the template's own save.
+    await userEvent.click(await screen.findByRole("button", { name: strings.nodes.wakeLabel(5400) }));
+    const minutes = screen.getByLabelText(strings.nodes.minutes);
+    await userEvent.clear(minutes);
+    await userEvent.type(minutes, "120");
+    await userEvent.click(screen.getByRole("button", { name: strings.nodes.setMinutes }));
+    expect(calls.some((c) => c.method === "PATCH")).toBe(false);
+    await userEvent.click(screen.getByRole("button", { name: T.save }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    expect(calls.find((c) => c.method === "PATCH")?.body).toMatchObject({ report_s: 7200 });
   });
 
   it("Delete asks first", async () => {

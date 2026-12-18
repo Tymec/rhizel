@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Node } from "../src/pages/Node";
 import { strings } from "../src/strings";
 import { OWN_TEMPLATE_ID, ownTemplate, potView, waiting } from "./nodeFixtures";
-import { mockApi, renderAt } from "./render";
+import { httpError, mockApi, renderAt } from "./render";
 
 vi.mock("uplot", () => ({
   default: class {
@@ -377,6 +377,34 @@ describe("pot group", () => {
         node_ids: [potView.id],
       }),
     );
+  });
+
+  it("Apply starts on the node's own template with a Current badge, and says when the list fails", async () => {
+    mockApi({
+      [`GET /api/nodes/${potView.id}`]: view,
+      "GET /api/settings": { timezone: "UTC" },
+      "GET /api/node-templates": templates,
+    });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: PG.applyLink }));
+    const sheet = await screen.findByRole("dialog");
+    const group = await within(sheet).findByRole("radiogroup", { name: PG.applyTitle });
+    expect(within(group).getByRole("radio", { name: /Soil pot/ })).toHaveAttribute("aria-checked", "true");
+    expect(within(group).getByRole("radio", { name: /Big terracotta/ })).toHaveAttribute("aria-checked", "false");
+    expect(within(group).getByText(PG.current)).toBeInTheDocument();
+    // It is the template in use and unedited: nothing to apply until another one is picked.
+    expect(within(sheet).getByRole("button", { name: PG.applyAction })).toBeDisabled();
+  });
+
+  it("Apply shows an error when the templates don't load", async () => {
+    mockApi({
+      [`GET /api/nodes/${potView.id}`]: view,
+      "GET /api/settings": { timezone: "UTC" },
+      "GET /api/node-templates": httpError(500, "Could not load", "internal"),
+    });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: PG.applyLink }));
+    expect(await within(await screen.findByRole("dialog")).findByRole("alert")).toBeInTheDocument();
   });
 
   it("Save as template sends this node's settings under a name", async () => {

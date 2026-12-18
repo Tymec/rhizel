@@ -57,4 +57,22 @@ describe("Settings › Nodes tabs", () => {
     });
     expect(screen.getByText(N.defaults.suggestNote)).toBeInTheDocument();
   });
+
+  it("each tab has its summary in the intro row", async () => {
+    api();
+    open("templates");
+    expect(await screen.findByText(N.templates.summary(5, 1))).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: N.tabs.defaults }));
+    expect(await screen.findByText(N.defaults.intro)).toBeInTheDocument();
+  });
+
+  it("says just the count when none of the templates is the grower's", async () => {
+    mockApi({
+      "GET /api/nodes/broker": { configured: true, host: "192.0.2.10", port: 1883 },
+      "GET /api/nodes": [pot],
+      "GET /api/node-templates": templateList.filter((t) => t.builtin),
+    });
+    open("templates");
+    expect(await screen.findByText("4 templates")).toBeInTheDocument();
+  });
 });
