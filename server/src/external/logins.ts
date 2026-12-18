@@ -6,7 +6,7 @@ import {
   ExtLoginPatchSchema,
   type ExtLoginView,
 } from "@rhizel/shared";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import { clockNow } from "../clock.js";
 import type { Db, Executor } from "../db/client.js";
@@ -69,6 +69,13 @@ async function onBroker<T>(f: () => Promise<T>): Promise<T> {
 }
 
 type LoginRow = typeof extLogin.$inferSelect;
+
+/**
+ * Every change to logins and reconcile take this lock first, in their transaction. Without it a reconcile that lists
+ * the broker's logins while a new login's row isn't committed yet would delete that login as an orphan (and the
+ * password just shown would never work), or flag a password made a moment ago as missing.
+ */
+const lockLogins = (tx: Executor) => tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('external:logins'))`);
 
 const view = (r: LoginRow): ExtLoginView => ({
   id: r.id,
@@ -148,6 +155,7 @@ export async function createLogin(db: Db, b: LoginBroker | null, input: ExtLogin
   const password = makeLoginPassword();
   const row = await db
     .transaction(async (tx) => {
+      await lockLogins(tx);
       const username = await freeUsername(tx, broker, p.data.name);
       const [row] = await tx
         .insert(extLogin)
@@ -155,10 +163,16 @@ export async function createLogin(db: Db, b: LoginBroker | null, input: ExtLogin
         .returning();
       await onBroker(async () => {
         await syncRole(broker, loginRole(row!.id), row!.prefixes);
-        await broker.createClient(username, password, {
-          roles: [loginRole(row!.id)],
-          textname: loginTextname(instance),
-        });
+        try {
+          await broker.createClient(username, password, {
+            roles: [loginRole(row!.id)],
+            textname: loginTextname(instance),
+          });
+        } catch (err) {
+          // The row rolls back: its role would be left on the broker with no login to remove it later.
+          await broker.deleteRole(loginRole(row!.id)).catch(() => {});
+          throw err;
+        }
       });
       await record(tx, {
         action: "external_login.create",
@@ -187,6 +201,7 @@ export async function updateLogin(
   const needsBroker = p.data.prefixes !== undefined;
   const broker = needsBroker ? ready(b).broker : null;
   const row = await db.transaction(async (tx) => {
+    await lockLogins(tx);
     const [old] = await tx.select().from(extLogin).where(eq(extLogin.id, id)).for("update");
     if (!old) throw new NotFoundError(LOGIN_MESSAGES.noLogin);
     const [row] = await tx
@@ -223,6 +238,7 @@ export async function newLoginPassword(
   const mine = loginTextname(instance);
   const password = makeLoginPassword();
   await db.transaction(async (tx) => {
+    await lockLogins(tx);
     const [row] = await tx.select().from(extLogin).where(eq(extLogin.id, id)).for("update");
     if (!row) throw new NotFoundError(LOGIN_MESSAGES.noLogin);
     let tookOver = false;
@@ -263,6 +279,7 @@ export async function deleteLogin(db: Db, b: LoginBroker | null, id: string): Pr
   const { broker } = ready(b);
   const instance = await instanceId(db);
   await db.transaction(async (tx) => {
+    await lockLogins(tx);
     const [row] = await tx.select().from(extLogin).where(eq(extLogin.id, id)).for("update");
     if (!row) throw new NotFoundError(LOGIN_MESSAGES.noLogin);
     await tx.delete(extLogin).where(eq(extLogin.id, id));
@@ -276,24 +293,26 @@ export async function deleteLogin(db: Db, b: LoginBroker | null, id: string): Pr
   });
 }
 
+type Reconciled = { missing: string[]; heldElsewhere: string[]; deleted: string[]; synced: string[] };
+
 /**
  * Logins vs the broker, after connecting, hourly and after a restore. The broker is the truth for passwords and the
  * database for which logins exist: a login the broker lacks is flagged as needing a new password, one it holds for
- * another Rhizel also as `held_elsewhere` (a new password then needs `take_over`); one it has gets its role's rules back in step; this instance's broker logins without a row are
- * deleted. Node logins and other instances' logins are never touched.
+ * another Rhizel also as `held_elsewhere` (a new password then needs `take_over`); one it has gets its role's
+ * rules back in step; this instance's broker logins without a row are deleted. Node logins and other instances'
+ * logins are never touched. Holds the logins' lock throughout, so it never sees a login half made.
  */
-export async function reconcileLogins(
-  db: Db,
-  broker: BrokerAdmin,
-): Promise<{ missing: string[]; heldElsewhere: string[]; deleted: string[]; synced: string[] }> {
-  const out = {
-    missing: [] as string[],
-    heldElsewhere: [] as string[],
-    deleted: [] as string[],
-    synced: [] as string[],
-  };
+export async function reconcileLogins(db: Db, broker: BrokerAdmin): Promise<Reconciled> {
+  const out: Reconciled = { missing: [], heldElsewhere: [], deleted: [], synced: [] };
   const instance = await instanceId(db);
   const mine = loginTextname(instance);
+  return db.transaction(async (tx) => {
+    await lockLogins(tx);
+    return reconcileLocked(tx, broker, mine, out);
+  });
+}
+
+async function reconcileLocked(db: Executor, broker: BrokerAdmin, mine: string, out: Reconciled): Promise<Reconciled> {
   const clients = new Set(await broker.listClients());
   const rows = await db.select().from(extLogin);
   const names = new Set(rows.map((r) => r.username));

@@ -185,6 +185,62 @@ describe("device broker logins", () => {
     ]);
   });
 
+  it("a reconcile while a login is being made never deletes it", async () => {
+    const broker = t.app.nodes!.broker;
+    const original = broker.createClient.bind(broker);
+    let made!: () => void;
+    const madeOnBroker = new Promise<void>((r) => (made = r));
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    // The broker login exists, the row isn't committed yet: the moment a reconcile used to delete it as an orphan.
+    broker.createClient = async (...args) => {
+      await original(...args);
+      made();
+      await gate;
+    };
+    try {
+      const creating = login("Racing", [pre("race")]);
+      await madeOnBroker;
+      const reconciling = t.app.external.reconcileLogins();
+      await new Promise((r) => setTimeout(r, 300));
+      release();
+      const [created] = await Promise.all([creating, reconciling]);
+      const dev = await connectAs(created.login.username, created.password);
+      expect(dev.connected).toBe(true);
+      const view = (await ok("GET", "/api/external")) as ExternalView;
+      expect(view.logins.find((l) => l.id === created.login.id)!.needs_password).toBe(false);
+    } finally {
+      broker.createClient = original;
+      release();
+    }
+  });
+
+  it("a broker that refuses the new login leaves no role behind", async () => {
+    const broker = t.app.nodes!.broker;
+    const createClient = broker.createClient.bind(broker);
+    const createRole = broker.createRole.bind(broker);
+    const roles: string[] = [];
+    broker.createRole = async (rolename) => {
+      roles.push(rolename);
+      await createRole(rolename);
+    };
+    broker.createClient = async () => {
+      throw new Error("refused");
+    };
+    try {
+      const res = await api("POST", "/api/external/logins", { name: "Refused", prefixes: [pre("refused")] });
+      expect(res.statusCode).toBe(503);
+    } finally {
+      broker.createClient = createClient;
+      broker.createRole = createRole;
+    }
+    expect(roles).toHaveLength(1);
+    const [role] = await dynsec(inject("mqttUrl"), inject("mqttAdminPassword"), [
+      { command: "getRole", rolename: roles[0]! },
+    ]);
+    expect(role!.error).toBeTruthy();
+  });
+
   it("a login another Rhizel holds is flagged and taken over only with the grower's yes", async () => {
     const instance = await instanceId(t.db);
     const held = await login("Held", [pre("held")]);
