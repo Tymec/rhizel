@@ -99,23 +99,25 @@ export function TargetsForm({
     <>
       {p.dry_level && (
         <div className="field">
-          <div className="stepper-head">
-            <span className="field-label">{strings.plant.dry.label}</span>
-            {dry !== null && (
-              <button type="button" className="link-button" onClick={() => setDry(null)}>
-                {strings.plant.dry.reset}
-              </button>
-            )}
+          <div className="node-setting-row">
+            <span className="field-label">
+              {strings.plant.dry.label}
+              {dry !== null && (
+                <button type="button" className="link-button dry-reset" onClick={() => setDry(null)}>
+                  {strings.plant.dry.reset}
+                </button>
+              )}
+            </span>
+            <MiniStepper
+              label={strings.plant.dry.label}
+              value={dry ?? p.dry_level.species_pct ?? DRY_DEFAULT_PCT}
+              min={0}
+              max={100}
+              step={5}
+              format={(v) => `${v} %`}
+              onChange={setDry}
+            />
           </div>
-          <MiniStepper
-            label={strings.plant.dry.label}
-            value={dry ?? p.dry_level.species_pct ?? DRY_DEFAULT_PCT}
-            min={0}
-            max={100}
-            step={5}
-            format={(v) => `${v} %`}
-            onChange={setDry}
-          />
           <span className="muted small">
             {p.dry_level.species_pct !== null
               ? strings.plant.dry.speciesHint(p.dry_level.species_pct)

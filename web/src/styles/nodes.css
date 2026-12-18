@@ -1013,6 +1013,9 @@ button.node-sensor-btn {
   flex-wrap: wrap;
   gap: 8px 12px;
 }
+.dry-reset {
+  margin-left: 10px;
+}
 /* The Pot group's blocks (trigger, button, wake): padded like a row, a hairline between them, and a heading
    sits 10 px above its chips so a wrapping line never touches the next heading. */
 .node-pot-card > .node-setting-block {

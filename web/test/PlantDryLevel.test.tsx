@@ -144,6 +144,16 @@ describe("a plant's dry level", () => {
     );
   });
 
+  it("the stepper sits in a row with its label, so it keeps its own size at the right", async () => {
+    api({ dry: level({ species_pct: 35, source: "species", pct: 35, suggestion: null }) });
+    const user = userEvent.setup();
+    open();
+    await user.click(await within(await fold()).findByRole("button", { name: strings.plant.editOverrides }));
+    const group = await screen.findByRole("group", { name: D.label });
+    expect(group.parentElement).toHaveClass("node-setting-row");
+    expect(group.parentElement).toHaveTextContent(D.label);
+  });
+
   it("Reset falls back to the default of 30 % when the species has none", async () => {
     api({
       dry: level({ species_pct: null, source: "plant", pct: 50, suggestion: null }),
