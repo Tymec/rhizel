@@ -22,9 +22,13 @@ const NODE_ACLS: Acl[] = [
   ...["e/+/set", "cmd", "config/desired"].map((t) => allow("subscribePattern", `rhizel/%u/${t}`)),
   ...["e/+/state", "safety", "status", "job/+"].map((t) => allow("subscribePattern", `rhizel/+/${t}`)),
 ];
-/** The server reads everything and writes what only it may write. */
+/**
+ * The server reads everything and writes what only it may write. `#` is for external devices (any topic a user
+ * maps; `#` never matches `$` topics), read on the server's second connection.
+ */
 const SERVER_ACLS: Acl[] = [
   allow("subscribePattern", "rhizel/#"),
+  allow("subscribePattern", "#"),
   ...["config/desired", "e/+/set", "cmd", "job/+"].map((t) => allow("publishClientSend", `rhizel/+/${t}`)),
   allow("publishClientSend", "rhizel/server/status"),
 ];
@@ -53,6 +57,11 @@ type Sender = (commands: Command[]) => Promise<Response[]>;
  */
 async function controlChannel(client: MqttClient, timeoutMs: number): Promise<Sender> {
   const pending = new Map<string, (r: Response) => void>();
+  const failing = new Map<string, (err: Error) => void>();
+  // A dropped connection loses its answers: fail what waits at once instead of after the timeout.
+  client.on("close", () => {
+    for (const fail of [...failing.values()]) fail(new BrokerClosedError());
+  });
   client.on("message", (topic, payload) => {
     if (topic !== `${CONTROL}/response`) return;
     let responses: (Response & { correlationData?: string })[] = [];
@@ -71,30 +80,55 @@ async function controlChannel(client: MqttClient, timeoutMs: number): Promise<Se
   const ask = (c: Command) =>
     new Promise<Response>((resolve, reject) => {
       const correlationData = randomUUID();
-      const timer = setTimeout(() => {
-        pending.delete(correlationData);
-        reject(new Error("The broker didn't answer"));
-      }, timeoutMs);
-      pending.set(correlationData, (r) => {
+      const settle = () => {
         clearTimeout(timer);
         pending.delete(correlationData);
+        failing.delete(correlationData);
+      };
+      const fail = (err: Error) => {
+        settle();
+        reject(err);
+      };
+      const timer = setTimeout(() => fail(new Error("The broker didn't answer")), timeoutMs);
+      pending.set(correlationData, (r) => {
+        settle();
         resolve(r);
       });
+      failing.set(correlationData, fail);
+      if (client.disconnecting || client.disconnected) return fail(new BrokerClosedError());
       client.publish(CONTROL, JSON.stringify({ commands: [{ ...c, correlationData }] }), { qos: 1 }, (err) => {
-        if (!err) return;
-        clearTimeout(timer);
-        pending.delete(correlationData);
-        reject(err);
+        if (err) fail(err);
       });
     });
   return (commands) => Promise.all(commands.map(ask));
 }
 
+/** The connection to the broker closed while a command waited (the plugin disconnects a login whose role changed). */
+class BrokerClosedError extends Error {
+  constructor() {
+    super("The broker closed the connection");
+  }
+}
+
 /**
  * Makes the node and server roles once per broker (idempotent: "already exists" is fine). Runs on its own short
- * connection: giving the server's login its role makes the plugin disconnect that login, once.
+ * connections: giving the server's login its role, or a new rule to that role (an older broker being upgraded),
+ * makes the plugin disconnect that login right after it answers. Each pass is idempotent, so a disconnected pass
+ * starts again on a new connection and goes past what is already done; one pass per change at most.
  */
 export async function ensureBrokerRoles(url: string, adminPassword: string, timeoutMs = 10_000): Promise<void> {
+  const passes = NODE_ACLS.length + SERVER_ACLS.length + 4;
+  for (let pass = 1; ; pass++) {
+    try {
+      await ensureRolesOnce(url, adminPassword, timeoutMs);
+      return;
+    } catch (err) {
+      if (!(err instanceof BrokerClosedError) || pass >= passes) throw err;
+    }
+  }
+}
+
+async function ensureRolesOnce(url: string, adminPassword: string, timeoutMs: number): Promise<void> {
   const client = await connectMqtt(url, {
     clientId: `rhizel-setup-${randomUUID().slice(0, 8)}`,
     username: SERVER_USER,
