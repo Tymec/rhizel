@@ -8,14 +8,34 @@ import { useToast } from "../Toast";
 
 const N = strings.nodes;
 
-/** A battery node's wake interval: presets, or minutes between 1 and 24 h (FW-PWR-01). */
+/** A battery node's wake interval on its page: saves at once. */
 export function WakeEvery({ id, value }: { id: string; value: number | null }) {
   const update = useUpdateNode(id);
   const toast = useToast();
+  return (
+    <WakeChips
+      value={value}
+      disabled={update.isPending}
+      onChange={(report_s, done) =>
+        update.mutate({ report_s }, { onError: (err) => toast.show(errorText(err)), onSuccess: done })
+      }
+    />
+  );
+}
+
+/** Wake interval chips: presets, or minutes between 1 and 24 h (FW-PWR-01). `done` closes the minutes box. */
+export function WakeChips({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: number | null;
+  onChange: (report_s: number, done: () => void) => void;
+  disabled?: boolean;
+}) {
   const [custom, setCustom] = useState(false);
   const [mins, setMins] = useState("");
-  const send = (report_s: number) =>
-    update.mutate({ report_s }, { onError: (err) => toast.show(errorText(err)), onSuccess: () => setCustom(false) });
+  const send = (report_s: number) => onChange(report_s, () => setCustom(false));
   const isPreset = value !== null && (WAKE_PRESETS_S as readonly number[]).includes(value);
   const m = num(mins);
   const valid = m !== undefined && m * 60 >= WAKE_MIN_S && m * 60 <= WAKE_MAX_S && Number.isInteger(m);
@@ -28,7 +48,7 @@ export function WakeEvery({ id, value }: { id: string; value: number | null }) {
             type="button"
             className="chip-button"
             aria-pressed={value === s}
-            disabled={update.isPending}
+            disabled={disabled}
             onClick={() => send(s)}
           >
             {N.wakeLabel(s)}
@@ -52,7 +72,7 @@ export function WakeEvery({ id, value }: { id: string; value: number | null }) {
           }}
         >
           <NumberField label={N.minutes} hint={N.customHint} value={mins} onChange={setMins} />
-          <button type="submit" className="button-soft" disabled={!valid || update.isPending}>
+          <button type="submit" className="button-soft" disabled={!valid || disabled}>
             {N.save}
           </button>
         </form>
