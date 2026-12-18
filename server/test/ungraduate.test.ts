@@ -1,6 +1,6 @@
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { ElicitRequestSchema, type ElicitResult } from "@modelcontextprotocol/sdk/types.js";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   activity,
@@ -147,6 +147,33 @@ describe("undo graduation (app)", () => {
     expect(lamp.beside).toEqual([{ type: "plant", id }]);
     await ok("POST", `/api/plants/${id}/ungraduate`);
     expect(await t.db.select().from(lightBeside).where(eq(lightBeside.equipmentId, lamp.id))).toEqual([]);
+  });
+
+  it("unplaces a device's reading on it and removes its device values (MQ)", async () => {
+    const { plants } = await graduated();
+    const id = plants[0]!;
+    const device = await ok(
+      "POST",
+      "/api/external/devices",
+      {
+        name: "Leaf sensor",
+        topic: `undo/${id}`,
+        readings: [{ path: "lux", metric: "lux", target_type: "plant", target_id: id }],
+      },
+      201,
+    );
+    const mapping = device.readings[0].id as string;
+    await t.db.execute(sql`INSERT INTO ext_sample (time, mapping_id, target_type, target_id, metric, value)
+      VALUES (now() - interval '5 minutes', ${mapping}::uuid, 'plant', ${id}::uuid, 'lux', 800)`);
+    await t.db.execute(sql`INSERT INTO ext_sample_1h (bucket, mapping_id, target_type, target_id, metric, avg, min, max, n)
+      VALUES ('2026-11-20T10:00:00Z', ${mapping}::uuid, 'plant', ${id}::uuid, 'lux', 800, 800, 800, 1)`);
+    await ok("POST", `/api/plants/${id}/ungraduate`);
+    const after = await ok("GET", `/api/external/devices/${device.id}`);
+    expect(after.readings).toMatchObject([{ id: mapping, metric: "lux", target_type: null, target_id: null }]);
+    const left = (await t.db.execute(sql`
+      SELECT (SELECT count(*) FROM ext_sample WHERE target_id = ${id}::uuid)::int
+        + (SELECT count(*) FROM ext_sample_1h WHERE target_id = ${id}::uuid)::int AS n`)) as unknown as { n: number }[];
+    expect(left[0]!.n).toBe(0);
   });
 
   it("removes its care rules and tasks, and a wish it was got from keeps its got state without the link", async () => {
