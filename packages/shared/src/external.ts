@@ -50,7 +50,15 @@ export const EXT_PAYLOAD_KEEP_BYTES = 2 * 1024;
 export type ExtTopicError = "empty" | "too_long" | "wildcard" | "nul" | "system" | "leading_slash" | "rhizel";
 export type ExtPrefixError = ExtTopicError | "percent" | "trailing_slash";
 
-const bytes = (s: string) => new TextEncoder().encode(s).length;
+/** UTF-8 length, without TextEncoder (the shared build has no DOM or Node types). */
+const bytes = (s: string) => {
+  let n = 0;
+  for (const ch of s) {
+    const c = ch.codePointAt(0)!;
+    n += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+  }
+  return n;
+};
 
 /** null when `topic` may be mapped: an exact topic, never a wildcard, `$…` or one of Rhizel's own (`rhizel/…`). */
 export function validateExtTopic(topic: string, maxBytes = EXT_TOPIC_MAX_BYTES): ExtTopicError | null {
