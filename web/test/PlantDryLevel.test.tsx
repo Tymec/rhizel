@@ -53,7 +53,10 @@ function api(
 const open = () => renderAt(<Plant />, { path: "/plants/:id", url: `/plants/${pid}` });
 const fold = async () => (await screen.findByText(strings.plantFocus.aboutPlant)).closest("details")!;
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 const M = strings.plant.moisture;
 const probe = (over: Record<string, unknown> = {}) => ({
@@ -68,12 +71,24 @@ const probe = (over: Record<string, unknown> = {}) => ({
 
 describe("a soil-pot plant's moisture card", () => {
   it("shows the newest reading with its time and the dry level", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-18T15:00:00Z"));
     api({ moisture: probe() });
     open();
     const card = await screen.findByRole("region", { name: M.title });
     expect(card).toHaveTextContent("38 % · 11:30");
     expect(card).toHaveTextContent("Dry at 30 %");
+    expect(within(card).getByRole("img", { name: "Soil moisture 38 %" })).toBeInTheDocument();
     expect(within(card).queryByText(M.needsCalibrating, { exact: false })).toBeNull();
+  });
+
+  it("says how long ago an older reading was", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-18T15:00:00Z"));
+    api({ moisture: probe({ at: "2026-12-16T11:30:00Z" }) });
+    open();
+    const card = await screen.findByRole("region", { name: M.title });
+    expect(card).toHaveTextContent("38 % · 2 d ago");
   });
 
   it("says when there is no reading yet", async () => {

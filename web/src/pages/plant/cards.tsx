@@ -1,5 +1,6 @@
 import {
   type CareKind,
+  daysBetween,
   effectiveProfile,
   localClock,
   type PlantView,
@@ -7,6 +8,7 @@ import {
   relTime,
   siteLabel,
   type TimelineEvent,
+  todayIn,
 } from "@rhizel/shared";
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
@@ -249,7 +251,9 @@ export function SoilMoistureCard({ p }: { p: PlantView }) {
   const days = (status.data ?? []).flatMap((g) => g.kinds).find((k) => k.kind === "water")?.every_days ?? null;
   const pct = m.unit === "%";
   const value = m.value === null ? null : pct ? strings.plant.dry.value(Math.round(m.value)) : `${m.value} ${m.unit}`;
-  const at = m.at ? localClock(new Date(m.at), tz).time : null;
+  // Today's reading says its time; an older one (the node went quiet) says how long ago.
+  const clock = m.at ? localClock(new Date(m.at), tz) : null;
+  const at = !m.at || !clock ? null : daysBetween(clock.date, todayIn(tz)) <= 0 ? clock.time : relTime(m.at);
   const dry = p.dry_level?.pct ?? null;
   return (
     <section className="stack-tight" aria-label={M.title}>
@@ -262,7 +266,7 @@ export function SoilMoistureCard({ p }: { p: PlantView }) {
           {dry !== null && <span className="muted small">{strings.plant.dry.dryAt(dry)}</span>}
         </div>
         {pct && m.value !== null && (
-          <div className="bar soil-moisture-bar" role="img" aria-label={M.title}>
+          <div className="bar soil-moisture-bar" role="img" aria-label={M.bar(value ?? "")}>
             <span style={{ width: `${Math.max(0, Math.min(100, m.value))}%` }} />
             {dry !== null && <i className="soil-moisture-mark" title={M.dryMark} style={{ left: `${dry}%` }} />}
           </div>
