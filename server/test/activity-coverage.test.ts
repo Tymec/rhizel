@@ -3,7 +3,7 @@ import { readdirSync } from "node:fs";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { USER, withActor } from "../src/activity/context.js";
@@ -351,6 +351,8 @@ const CASES: Record<string, Case> = {
   "POST /api/plants/:id/dry-level/accept": {
     setup: async () => {
       const p = await potNode(t, { potType: "soil_pot" });
+      // The probe has been on this pot for a month (only its readings since then count).
+      await t.db.execute(sql`UPDATE binding SET valid_from = now() - interval '30 days' WHERE node_id = ${p.nodeId}`);
       for (let i = 1; i <= 5; i++) {
         const water = new Date(Date.now() - i * 86_400_000);
         await t.db.insert(sample).values({
@@ -369,7 +371,32 @@ const CASES: Record<string, Case> = {
     },
     url: (i) => `/api/plants/${i.id}/dry-level/accept`,
     body: () => ({}),
-    expect: ["plant.update"],
+    expect: ["plant.update", "plant.dry_level"],
+  },
+  "POST /api/plants/:id/dry-level/dismiss": {
+    setup: async () => {
+      const p = await potNode(t, { potType: "soil_pot" });
+      // The probe has been on this pot for a month (only its readings since then count).
+      await t.db.execute(sql`UPDATE binding SET valid_from = now() - interval '30 days' WHERE node_id = ${p.nodeId}`);
+      for (let i = 1; i <= 5; i++) {
+        const water = new Date(Date.now() - i * 86_400_000);
+        await t.db.insert(sample).values({
+          time: new Date(water.getTime() - 1_800_000),
+          nodeId: p.nodeId,
+          entityId: "soil_moisture",
+          value: 45,
+        });
+        await withActor(USER, () =>
+          t.db.transaction((tx) =>
+            addMaintenance(tx, { scope_type: "system", scope_id: p.systemId, kind: "water", at: water.toISOString() }),
+          ),
+        );
+      }
+      return { id: p.plantId! };
+    },
+    url: (i) => `/api/plants/${i.id}/dry-level/dismiss`,
+    body: () => ({}),
+    expect: ["plant.dry_level"],
   },
   "POST /api/plants/:id/move": {
     setup: async () => ({ id: await plantIn(), site: await freeSite() }),
@@ -826,6 +853,15 @@ for (const [name, body] of [
   CASES[`POST /api/dev/sims/:id/${name}`] = fault(name, body);
 CASES["POST /api/dev/sims"] = { setup: devOn, url: "/api/dev/sims", body: { kind: "unit" }, expect: ["sim.create"] };
 CASES["DELETE /api/dev/sims/:id"] = { setup: sim, url: (i) => `/api/dev/sims/${i.id}`, expect: ["sim.remove"] };
+CASES["POST /api/dev/sims/:id/press"] = {
+  setup: async () => {
+    await devOn();
+    return { id: (await api("POST", "/api/dev/sims", { kind: "pot" })).id as string };
+  },
+  url: (i) => `/api/dev/sims/${i.id}/press`,
+  body: {},
+  expect: ["sim.inject"],
+};
 CASES["POST /api/dev/sims/:id/safety"] = {
   setup: async () => {
     await devOn();
@@ -1159,8 +1195,6 @@ CASES["DELETE /api/species/:id/prices/:priceId"] = {
 
 /** Changes nothing the log is about (MB design §5.3). */
 const NOT_LOGGED = new Set([
-  // Hides a dry level suggestion until 5 more waterings: no level changes.
-  "POST /api/plants/:id/dry-level/dismiss",
   // The grower closed "What's new": UI state, not a change.
   "POST /api/about/seen",
   // The grower hid the welcome guide: UI state, not a change.

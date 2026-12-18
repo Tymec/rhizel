@@ -495,62 +495,64 @@ async function moveAcquired(tx: Tx, row: PlantRow, date: string) {
 }
 
 export async function patchPlant(db: Db, id: string, input: PlantPatch): Promise<PlantView> {
-  return db.transaction(async (tx) => {
-    const row = await lockPlant(tx, id);
-    const speciesId = input.species_id ?? row.speciesId;
-    const sp = await loadSpecies(tx, speciesId);
-    if (input.species_id && input.species_id !== row.speciesId) {
-      const stage = await currentStage(tx, id);
-      if (!sp.stages.includes(stage)) throw invalid(PLANT_MESSAGES.notAStage(stage, sp.names.common));
-    }
-    if (input.care_overrides) {
-      const allowed = new Set<string>([...sp.stages, "default"]);
-      const bad = Object.keys(input.care_overrides).find((k) => !allowed.has(k));
-      if (bad) throw invalid(PLANT_MESSAGES.notAStage(bad, sp.names.common));
-    }
-    if (input.parent_plant_id) await assertParent(tx, id, input.parent_plant_id);
-    if (input.acquired_at && input.acquired_at !== row.acquiredAt) await moveAcquired(tx, row, input.acquired_at);
-    const after = {
-      name: input.name ?? row.name,
-      aliases: aliasPatch(row.aliases, input.aliases, input.name ?? row.name),
-      cultivar: input.cultivar !== undefined ? input.cultivar || null : row.cultivar,
-      speciesId,
-      careOverrides: input.care_overrides ?? row.careOverrides,
-      acquiredAt: input.acquired_at ?? row.acquiredAt,
-      parentPlantId: input.parent_plant_id !== undefined ? input.parent_plant_id : row.parentPlantId,
-      tracking: input.tracking ?? row.tracking,
-    };
-    await tx.update(plant).set(after).where(eq(plant.id, id));
-    const fields = (p: typeof after) => ({
-      name: p.name,
-      aliases: p.aliases,
-      cultivar: p.cultivar,
-      species_id: p.speciesId,
-      care_overrides: p.careOverrides,
-      acquired_at: p.acquiredAt,
-      parent_plant_id: p.parentPlantId,
-      tracking: p.tracking,
-    });
-    const diff = changes(fields(row), fields(after), [
-      "name",
-      "aliases",
-      "cultivar",
-      "species_id",
-      "care_overrides",
-      "acquired_at",
-      "parent_plant_id",
-      "tracking",
-    ]);
-    const view = await getPlantView(tx, id);
-    if (diff)
-      await record(tx, {
-        action: "plant.update",
-        target: plantRef(view),
-        placeId: view.placement?.location_id ?? null,
-        data: { changes: diff },
-      });
-    return view;
+  return db.transaction((tx) => patchPlantIn(tx, id, input));
+}
+
+async function patchPlantIn(tx: Tx, id: string, input: PlantPatch): Promise<PlantView> {
+  const row = await lockPlant(tx, id);
+  const speciesId = input.species_id ?? row.speciesId;
+  const sp = await loadSpecies(tx, speciesId);
+  if (input.species_id && input.species_id !== row.speciesId) {
+    const stage = await currentStage(tx, id);
+    if (!sp.stages.includes(stage)) throw invalid(PLANT_MESSAGES.notAStage(stage, sp.names.common));
+  }
+  if (input.care_overrides) {
+    const allowed = new Set<string>([...sp.stages, "default"]);
+    const bad = Object.keys(input.care_overrides).find((k) => !allowed.has(k));
+    if (bad) throw invalid(PLANT_MESSAGES.notAStage(bad, sp.names.common));
+  }
+  if (input.parent_plant_id) await assertParent(tx, id, input.parent_plant_id);
+  if (input.acquired_at && input.acquired_at !== row.acquiredAt) await moveAcquired(tx, row, input.acquired_at);
+  const after = {
+    name: input.name ?? row.name,
+    aliases: aliasPatch(row.aliases, input.aliases, input.name ?? row.name),
+    cultivar: input.cultivar !== undefined ? input.cultivar || null : row.cultivar,
+    speciesId,
+    careOverrides: input.care_overrides ?? row.careOverrides,
+    acquiredAt: input.acquired_at ?? row.acquiredAt,
+    parentPlantId: input.parent_plant_id !== undefined ? input.parent_plant_id : row.parentPlantId,
+    tracking: input.tracking ?? row.tracking,
+  };
+  await tx.update(plant).set(after).where(eq(plant.id, id));
+  const fields = (p: typeof after) => ({
+    name: p.name,
+    aliases: p.aliases,
+    cultivar: p.cultivar,
+    species_id: p.speciesId,
+    care_overrides: p.careOverrides,
+    acquired_at: p.acquiredAt,
+    parent_plant_id: p.parentPlantId,
+    tracking: p.tracking,
   });
+  const diff = changes(fields(row), fields(after), [
+    "name",
+    "aliases",
+    "cultivar",
+    "species_id",
+    "care_overrides",
+    "acquired_at",
+    "parent_plant_id",
+    "tracking",
+  ]);
+  const view = await getPlantView(tx, id);
+  if (diff)
+    await record(tx, {
+      action: "plant.update",
+      target: plantRef(view),
+      placeId: view.placement?.location_id ?? null,
+      data: { changes: diff },
+    });
+  return view;
 }
 
 export async function movePlant(db: Db, id: string, target: PlacementTarget | null, at?: string): Promise<MoveResult> {
@@ -650,18 +652,31 @@ export async function endPlant(
   });
 }
 
-/** Accepting writes the stage's `dry_pct` through the plant update; either answer starts the count again. */
+/**
+ * Accepting writes the stage's `dry_pct` through the plant update; either answer starts the count again. One
+ * transaction, logged as `plant.dry_level` with the answer and the suggested level.
+ */
 export async function answerDrySuggestion(db: Db, plantId: string, answer: "accept" | "dismiss"): Promise<PlantView> {
-  const now = clockNow();
-  const s = await drySuggestion(db, plantId, now);
-  if (!s) throw new NotFoundError("There is no dry level suggestion for this plant");
-  if (answer === "accept") {
-    const view = await getPlantView(db, plantId);
-    const stage = view.stage.stage;
-    await patchPlant(db, plantId, {
-      care_overrides: { ...view.care_overrides, [stage]: { ...view.care_overrides[stage], dry_pct: s.pct } },
+  return db.transaction(async (tx) => {
+    await lockPlant(tx, plantId);
+    const now = clockNow();
+    const s = await drySuggestion(tx, plantId, now);
+    if (!s) throw new NotFoundError("There is no dry level suggestion for this plant");
+    if (answer === "accept") {
+      const view = await getPlantView(tx, plantId);
+      const stage = view.stage.stage;
+      await patchPlantIn(tx, plantId, {
+        care_overrides: { ...view.care_overrides, [stage]: { ...view.care_overrides[stage], dry_pct: s.pct } },
+      });
+    }
+    await tx.update(plant).set({ drySuggestAfter: now }).where(eq(plant.id, plantId));
+    const view = await getPlantView(tx, plantId);
+    await record(tx, {
+      action: "plant.dry_level",
+      target: plantRef(view),
+      placeId: view.placement?.location_id ?? null,
+      data: { answer, pct: s.pct },
     });
-  }
-  await db.update(plant).set({ drySuggestAfter: now }).where(eq(plant.id, plantId));
-  return getPlantView(db, plantId);
+    return view;
+  });
 }
