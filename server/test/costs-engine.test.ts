@@ -209,8 +209,8 @@ describe("energy", () => {
     expect(rows[0]!.kwh).toBeCloseTo(0.72, 9);
   });
 
-  it("metered, watts or hours missing: not counted, no atoms", async () => {
-    const metered = await addEquipment({ name: "Plug", power: "metered", watts: 100, hoursPerDay: 5 });
+  it("metered with no plug or estimate, watts or hours missing: not counted, no atoms", async () => {
+    const metered = await addEquipment({ name: "Plug", power: "metered" });
     const noWatts = await addEquipment({ name: "No watts", hoursPerDay: 5 });
     const noHours = await addEquipment({ name: "No hours", watts: 30 });
     const off = await addEquipment({ name: "Off", power: "none" });
