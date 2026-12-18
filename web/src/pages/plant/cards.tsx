@@ -271,7 +271,7 @@ export function SoilMoistureCard({ p }: { p: PlantView }) {
           <p className="muted small soil-moisture-cal">
             {[M.needsCalibrating, days !== null ? M.onSchedule(days) : null].filter(Boolean).join(" · ")}
             {" · "}
-            <Link to={`/nodes/${m.node_id}?calibrate=moisture`}>{M.calibrate}</Link>
+            <Link to={`/nodes/${m.node_id}?calibrate=${encodeURIComponent(m.entity_id)}`}>{M.calibrate}</Link>
           </p>
         )}
       </Card>

@@ -126,14 +126,11 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
   const settings = useSettings().data;
   const toast = useToast();
 
-  // Open calibration sheet automatically when linked via ?calibrate=<entity_id> (from pen_mismatch toast or alert banner)
+  // Open calibration sheet automatically when linked via ?calibrate=<entity_id> (from pen_mismatch toast, alert banner or a plant's moisture card)
   useEffect(() => {
     const target = searchParams.get("calibrate");
     if (!target) return;
-    // A kind ("moisture", from a plant's page) opens the first probe of that kind; an entity id opens that one.
-    const found =
-      n.entities.find((e) => !e.gone && e.id === target && isCalibratable(e)) ??
-      n.entities.find((e) => !e.gone && calibrationKind(e) === target);
+    const found = n.entities.find((e) => !e.gone && e.id === target && isCalibratable(e));
     if (found) {
       setCalEntity(found);
       setSearchParams(

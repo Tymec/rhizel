@@ -163,7 +163,8 @@ export type PotNodeView = {
  * probe since it came to this pot. `value` is what the server stores (a
  * percent, `unit` "%"), null when the reading had none; `at` is null before the first reading. `calibrated` is false
  * when that reading isn't calibrated (or there is none yet): watering then stays on the interval. Null when the
- * plant isn't in a soil pot with a moisture probe, and in plant lists.
+ * plant isn't in a soil pot with a moisture probe, and in plant lists. `node_id` and `entity_id` name the bound probe
+ * (the card's calibrate link opens that one).
  */
 export const SoilMoistureViewSchema = z.object({
   value: z.number().nullable(),
@@ -171,6 +172,7 @@ export const SoilMoistureViewSchema = z.object({
   at: z.string().nullable(),
   calibrated: z.boolean(),
   node_id: z.string(),
+  entity_id: z.string(),
 });
 export type SoilMoistureView = z.infer<typeof SoilMoistureViewSchema>;
 

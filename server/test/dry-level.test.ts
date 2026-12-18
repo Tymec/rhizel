@@ -87,6 +87,7 @@ describe("soil moisture", () => {
       at: null,
       calibrated: false,
       node_id: p.nodeId,
+      entity_id: "soil_moisture",
     });
     // From before the probe was on this pot: doesn't count.
     await t.db
@@ -102,6 +103,7 @@ describe("soil moisture", () => {
       at: ago(60).toISOString(),
       calibrated: true,
       node_id: p.nodeId,
+      entity_id: "soil_moisture",
     });
     await t.db
       .insert(sample)

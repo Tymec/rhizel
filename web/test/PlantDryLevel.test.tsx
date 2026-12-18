@@ -62,6 +62,7 @@ const probe = (over: Record<string, unknown> = {}) => ({
   at: "2026-12-18T11:30:00Z",
   calibrated: true,
   node_id: "n-1",
+  entity_id: "soil_moisture",
   ...over,
 });
 
@@ -88,7 +89,7 @@ describe("a soil-pot plant's moisture card", () => {
     expect(card).toHaveTextContent(M.needsCalibrating);
     expect(within(card).getByRole("link", { name: M.calibrate })).toHaveAttribute(
       "href",
-      "/nodes/n-1?calibrate=moisture",
+      "/nodes/n-1?calibrate=soil_moisture",
     );
   });
 

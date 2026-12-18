@@ -152,7 +152,7 @@ export async function dryLevelView(db: Executor, plantId: string, suggest = fals
  */
 export async function soilMoistureView(db: Executor, plantId: string): Promise<SoilMoistureView | null> {
   const rows = (await db.execute(sql`
-    SELECT b.node_id, e.unit, x.value, x.quality, x.time
+    SELECT b.node_id, b.entity_id, e.unit, x.value, x.quality, x.time
     FROM placement pl
     JOIN site st ON st.id = pl.site_id
     JOIN system s ON s.id = st.system_id AND s.type = 'soil_pot'
@@ -168,6 +168,7 @@ export async function soilMoistureView(db: Executor, plantId: string): Promise<S
     ORDER BY b.valid_from DESC
     LIMIT 1`)) as unknown as {
     node_id: string;
+    entity_id: string;
     unit: string | null;
     value: number | null;
     quality: string | null;
@@ -181,5 +182,6 @@ export async function soilMoistureView(db: Executor, plantId: string): Promise<S
     at: r.time ? new Date(r.time).toISOString() : null,
     calibrated: r.quality === "ok",
     node_id: r.node_id,
+    entity_id: r.entity_id,
   };
 }
