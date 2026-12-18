@@ -15,7 +15,11 @@ export function LiveDot({ liveness }: { liveness: NodeListItem["liveness"] }) {
 export function NodeRow({ n, tz, current }: { n: NodeListItem; tz: string; current?: boolean }) {
   const waiting = n.status === "waiting";
   return (
-    <Link to={waiting ? `/nodes/${n.id}?setup=1` : `/nodes/${n.id}`} className="kit-row node-row" aria-current={current ? "page" : undefined}>
+    <Link
+      to={waiting ? `/nodes/${n.id}?setup=1` : `/nodes/${n.id}`}
+      className="kit-row node-row"
+      aria-current={current ? "page" : undefined}
+    >
       <LiveDot liveness={n.liveness} />
       <span className="kit-row-main">
         <span className="kit-row-title ellipsis">
