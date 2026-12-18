@@ -281,6 +281,23 @@ describe("who gets what", () => {
     expect(calls()).toHaveLength(1);
   });
 
+  it("a sensor task whose day is long past stays quiet", async () => {
+    await target("all", ["*"]);
+    await t.db.insert(task).values({
+      scopeType: "system",
+      scopeId: sysId,
+      kind: "top_up",
+      due: "2026-11-30",
+      source: "reading",
+      metric: "level_ok",
+      text: "At MIN since 2026-11-28",
+      createdAt: local("12:00"),
+    });
+    // Nothing ran on its day or the day after (the server was off): a days-old reminder isn't sent.
+    await sweepNotifications(t.db, t.app.config, local("12:00", "2026-12-02"));
+    expect(calls()).toHaveLength(0);
+  });
+
   it("test systems stay quiet unless the developer setting says otherwise", async () => {
     await target("phone", ["*"]);
     const a = await mkAlert({ test: true });

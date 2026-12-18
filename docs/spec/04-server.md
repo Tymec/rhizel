@@ -163,7 +163,7 @@ Every system with water risk other than `none` also gets `check_trays` every 2 d
 
 **Notifications** (through `notify`)
 - **Daily digest** at a user-chosen time: everything due today, with overdue items first. This is the "What should I do today?" list.
-- Sensor-driven tasks go to the Sensor tasks category (off by default): sent once, held by quiet hours. One due on a later day (a pot trigger's rest days) goes on that day, or when quiet hours next end if they covered all of it. Critical problems stay alerts (§4), never tasks.
+- Sensor-driven tasks go to the Sensor tasks category (off by default): sent once, held by quiet hours. One due on a later day (a pot trigger's rest days) goes on that day, or when quiet hours next end if they covered all of it; one whose day passed longer ago (the server was off) sends nothing. Critical problems stay alerts (§4), never tasks.
 - Every notification **deep-links** to the task, where Done is one tap (with an optional quick-log form for values). **PWA push on Android** also shows Done · Snooze 1 d buttons; Apprise services can't.
 - Overdue tasks come back in the next digest. After a configurable number of days (`escalate_after_days`, default 3) they become a `warning`: in v1 that is the digest's priority (Apprise type `warning`, web push urgency `high`, the title counts the late ones), never extra messages.
 - Reminders respect quiet hours. They're never critical.
