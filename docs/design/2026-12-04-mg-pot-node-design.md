@@ -154,14 +154,23 @@ A **node template** is a saved node setup. It is not an automation and not a car
   grower content, not app settings.
 - Simulator: a pot node per pot type (existing simulated nodes default to soil), drying and level drops, `top_up`
   reactions on float pots, a button press, the wait for the server's answer, offline buffering.
+- `list_not_watched` reads the pots nobody is watching (the list behind Today's quiet lines).
 - Specs updated in the same change: 01 §2a (incl. the per-wake wait in the battery table), 02 §2a, 03, 04, 05,
   06 (WS-DET-04 names the floats).
 
 ## Left to the builder
 
-Table layout, module boundaries. Screens: the approved phone and PC mockups (maintainer's copy).
+Table layout, module boundaries.
 
 ## Too much light
 
 The roadmap asks for amber on too much light. There is no light target or alert, so MG covers water and battery
 only; too much light is left to automations. The roadmap row changes in the same change.
+
+## Follow-up
+
+A soil pot's plant page has no Readings card yet: the soil moisture value with a bar and a mark at the dry level
+("Dry at 30 % · 11:30"), and under it, while the probe isn't calibrated, "Needs calibrating · watering stays on the
+7-day schedule · Calibrate". Plant views carry the dry level and care status already carries the watch reason, but
+the latest soil moisture value is only on the node and system pages, so the card needs the newest probe value in
+the plant's view (a small server addition) and a Calibrate link into the node's calibration sheet.
