@@ -50,6 +50,8 @@ export const EXPORT_TABLES = {
   targets: { table: s.target, where: sql`${s.target.systemId} NOT IN (SELECT id FROM system WHERE is_test)` },
   /** Sensor alerts, open and closed (M5a); test ones stay out. JSON only. */
   alerts: { table: s.alert, where: eq(s.alert.test, false) },
+  /** Before nodes: a node points at its template. Grower data (MG). */
+  node_templates: { table: s.nodeTemplate },
   /**
    * Nodes (M2): real ones only. Simulated nodes and everything of theirs stay out (design §7), unless one is
    * attached to a normal system (RHIZEL_DEV_SIM_NODES). The simulator's state and login (`sim`) never leave.

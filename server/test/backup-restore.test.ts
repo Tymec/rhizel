@@ -73,6 +73,22 @@ async function seedEverything() {
   const gone = await post(`/api/plants/${child.id}/journal`, { text: "Oops" });
   await a.ok("DELETE", `/api/plants/${child.id}/journal/${gone.id}`, undefined, 204);
   await post("/api/maintenance", { scope_type: "system", scope_id: sys.id, kind: "top_up", data: { litres: 1.5 } });
+  // A node template the node below uses.
+  await a.ok(
+    "POST",
+    "/api/node-templates",
+    {
+      name: "Seed template",
+      icon: "x",
+      pot_type: "soil_pot",
+      ports: { a: "moisture", b: "none" },
+      trigger: { mode: "now" },
+      button: "watered",
+      report_s: 10_800,
+      light: null,
+    },
+    201,
+  );
   // A node attached to the system, with a config, an event, a raw value and an hourly average.
   await seedMeta(src, unitMeta("rz-unit-5eed01"));
   await src.db.execute(sql`INSERT INTO binding (node_id, entity_id, target_type, target_id, role)
