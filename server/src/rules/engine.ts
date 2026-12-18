@@ -234,6 +234,8 @@ export class RulesEngine {
     if ((b.targetType as string) === "rack") return;
     const metric = ROLE_METRIC[b.role] ?? (b.role === "level_low" || b.role === "level_critical" ? b.role : null);
     if (!metric) return;
+    // WS-DET-04: a pot float is never a safety level, even if a binding made before the guard says so.
+    if (row.entityId === "level_pot" && (metric === "level_low" || metric === "level_critical")) return;
     let systemId = b.targetId;
     if (b.targetType === "reservoir") {
       const [r] = await this.deps.db

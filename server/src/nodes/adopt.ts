@@ -13,6 +13,8 @@ import { publishConfig, republishRackMasters } from "./config.js";
 import type { NodesRuntime } from "./runtime.js";
 import { nodeRef } from "./service.js";
 
+export const POT_FLOAT_ROLE = "A pot float can't be a safety level";
+
 /** WS-ALR-05: at least one tested destination receiving Urgent alerts. */
 export async function isPushReady(db: Executor, config: Config): Promise<boolean> {
   const targets = (await listTargets(db)).map(targetView);
@@ -46,6 +48,9 @@ async function applyAdoptOrBindings(
     if (seenEntities.has(b.entity_id))
       throw new ConflictError(`The ${entityWords(b.entity_id)} sensor is assigned twice`);
     seenEntities.add(b.entity_id);
+    // WS-DET-04: a pot node moves no water, so its float only says "the pot needs water", never a safety level.
+    if (b.entity_id === "level_pot" && (b.role === "level_low" || b.role === "level_critical"))
+      throw new ConflictError(POT_FLOAT_ROLE);
   }
 
   // WS-ALR-05: binding a risky entity (leak / pump / water_mover) requires a tested Urgent notification channel.
