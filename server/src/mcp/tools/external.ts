@@ -39,7 +39,7 @@ const staleMin = z.number().int().min(STALE_MIN[0]).max(STALE_MIN[1]);
 const readings = z.array(ExtReadingInputSchema).max(20);
 
 const READINGS_TEXT =
-  "readings: what the device's messages give, each { path (where the value is in the message: dots and [n], empty for a bare value), metric (lux, air_c, rh: on an area, system, vessel or plant; probe_c, watts, on: on equipment), target_type + target_id (where it counts; both or neither: unplaced readings are kept but count nowhere), scale and offset (value × scale + offset), alert_min and alert_max (a warning outside them; not for on) }";
+  "readings: what the device's messages give, each { path (where the value is in the message: dots and [n], empty for a bare value), metric (lux, air_c, rh: on an area, system, vessel or plant; probe_c, watts, on: on equipment; soil_moisture, 0-100 %: on a soil pot or a plant potted in one, where a fresh value decides when the pot is watered at the plant's dry level, as a pot node's probe does), target_type + target_id (where it counts; both or neither: unplaced readings are kept but count nowhere), scale and offset (value × scale + offset), alert_min and alert_max (a warning outside them; not for on) }";
 
 function assertTopic(topic: string): void {
   const e = validateExtTopic(topic);
@@ -61,7 +61,7 @@ export function registerExternalTools(server: McpServer, { db, bus, external }: 
     {
       title: "List external devices",
       description:
-        "External devices: sensors and smart plugs that publish to the grower's MQTT broker (Zigbee2MQTT, Tasmota, Shelly, ESPHome). Each has its topic, status (fresh, stale: quiet past stale_after_s, never: nothing heard yet, off), the last message time, message errors (bad_count, last_error), and its readings: metric, unit, where it counts (target_type, target_id, target_name; null when not placed), scale and offset, warning limits, its newest value and whether it is fresh. Their values only inform; they never feed water safety.",
+        "External devices: sensors and smart plugs that publish to the grower's MQTT broker (Zigbee2MQTT, Tasmota, Shelly, ESPHome). Each has its topic, status (fresh, stale: quiet past stale_after_s, never: nothing heard yet, off), the last message time, message errors (bad_count, last_error), and its readings: metric, unit, where it counts (target_type, target_id, target_name; null when not placed), scale and offset, warning limits, its newest value and whether it is fresh. Their values never feed water safety; a soil pot's soil moisture only decides when its watering is due.",
       inputSchema: {},
       annotations: READ,
     },
@@ -106,7 +106,7 @@ export function registerExternalTools(server: McpServer, { db, bus, external }: 
     "add_external_device",
     {
       title: "Add external device",
-      description: `Add a device that publishes to the grower's broker on one exact topic (test it first with test_external_topic). name, topic, optional aliases, stale_after_min (quiet this long and its values show as stale; ${STALE_MIN[0]}-${STALE_MIN[1]}, default 120), enabled (default true), and ${READINGS_TEXT}. A topic another device has is refused. Its values only inform; they never feed water safety.`,
+      description: `Add a device that publishes to the grower's broker on one exact topic (test it first with test_external_topic). name, topic, optional aliases, stale_after_min (quiet this long and its values show as stale; ${STALE_MIN[0]}-${STALE_MIN[1]}, default 120), enabled (default true), and ${READINGS_TEXT}. A topic another device has is refused. Its values never feed water safety; soil moisture only decides when a soil pot is due for water.`,
       inputSchema: {
         name: z.string().min(1).max(80),
         topic: z.string().min(1),

@@ -180,7 +180,22 @@ async function checkReadings(tx: Executor, list: ExtReadingInput[]): Promise<Rea
     ).values(),
   ].sort((a, b) => `${a.target_type}:${a.target_id}`.localeCompare(`${b.target_type}:${b.target_id}`));
   for (const r of targets) await lockTarget(tx, r.target_type!, r.target_id!);
+  for (const r of out)
+    if (r.metric === "soil_moisture" && r.target_type && r.target_id)
+      await assertSoilPot(tx, r.target_type, r.target_id);
   return out;
+}
+
+/** Soil moisture goes on a soil pot, or a plant potted in one now (it then decides the pot's watering). */
+async function assertSoilPot(tx: Executor, type: ExtTargetType, id: string): Promise<void> {
+  const rows = (await tx.execute(
+    type === "system"
+      ? sql`SELECT 1 FROM system WHERE id = ${id}::uuid AND type = 'soil_pot'`
+      : sql`SELECT 1 FROM placement p JOIN site st ON st.id = p.site_id
+            JOIN system s ON s.id = st.system_id AND s.type = 'soil_pot'
+            WHERE p.plant_id = ${id}::uuid AND p.valid_to IS NULL`,
+  )) as unknown as unknown[];
+  if (rows.length === 0) throw new HttpError(400, "invalid_input", EXT_MESSAGES.notSoilPot);
 }
 
 const mappingValues = (r: Reading) => ({

@@ -72,6 +72,28 @@ describe("external values stay away from safety (import graph)", () => {
     }
     expect(bad).toEqual([]);
   });
+
+  /**
+   * Care is a legitimate reader of one external value: a soil pot's device soil moisture decides its watering (MQ).
+   * It gets it only through env/soilHooks.ts, a registry the external code fills in at start (the graph above walks
+   * through it and finds nothing external). Only care and the plant's dry level ask it; its answers go into care
+   * tasks and the care view, never into a safety, node or engine decision.
+   */
+  it("care reads device soil moisture only through its hook", () => {
+    const hook = join(SRC, "env/soilHooks.ts");
+    expect(importsOf(hook)).toEqual([join(SRC, "db/client.ts")]);
+    const askers = tsFiles(SRC)
+      .filter((f) => importsOf(f).includes(hook))
+      .map((f) => relative(SRC, f))
+      .sort();
+    expect(askers).toEqual([
+      "care/rules.ts",
+      "care/tasks.ts",
+      "external/register.ts",
+      "external/soil.ts",
+      "plants/dryLevel.ts",
+    ]);
+  });
 });
 
 describe("external values stay away from safety (behaviour)", () => {

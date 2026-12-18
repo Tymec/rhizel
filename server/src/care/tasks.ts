@@ -28,6 +28,7 @@ import { clockMs, clockNow } from "../clock.js";
 import type { Config } from "../config.js";
 import { type Db, type Executor, isUuid, type Tx } from "../db/client.js";
 import { activity, careRule, equipment, maintenance, plant, reservoir, system, task, vessel } from "../db/schema.js";
+import { deviceSoil, withDeviceWatch } from "../env/soilHooks.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { usesData } from "../gear/uses.js";
 import { checkPenMismatch } from "../nodes/calibration.js";
@@ -114,7 +115,7 @@ async function collectTasks(db: Executor, config: Config, { days, now = clockNow
       .select()
       .from(task)
       .where(or(eq(task.state, "open"), eq(task.state, "snoozed"))),
-    watchedKinds(db, now),
+    watchedKinds(db, now).then(async (w) => withDeviceWatch(w, await deviceSoil(db, now))),
   ]);
   const out: TaskView[] = [];
   const settling = await settlingByScope(db, now);
@@ -132,8 +133,9 @@ async function collectTasks(db: Executor, config: Config, { days, now = clockNow
   for (const s of scopes) {
     for (const k of cares.get(key(s))!.kinds) {
       if (!k.rule_id || !k.due || k.due > until) continue;
-      // A node watching the kind (water level, a pot's moisture or float) decides when; the timed one is the
-      // fallback while it isn't watching (offline, uncalibrated, unverified, trigger off).
+      // A node watching the kind (water level, a pot's moisture or float), or a device's fresh soil moisture,
+      // decides when; the timed one is the fallback while neither is (offline, stale, uncalibrated, unverified,
+      // trigger off).
       if (s.type === "system" && watched.get(s.id)?.has(k.kind)) continue;
       out.push(
         view(s, {

@@ -10,7 +10,7 @@ import { guardApiRoutes } from "./auth/guard.js";
 import { authRoutes } from "./auth/routes.js";
 import { type BackupLock, BUSY_MESSAGE, createBackupLock } from "./backup/lock.js";
 import { backupRoutes } from "./backup/routes.js";
-import { potHooks } from "./care/potTasks.js";
+import { deviceSoilHook, potHooks } from "./care/potTasks.js";
 import { careRoutes } from "./care/routes.js";
 import { sensorHooks } from "./care/sensorTasks.js";
 import { clockNow, useClock } from "./clock.js";
@@ -28,6 +28,7 @@ import { ExtLimits } from "./external/limits.js";
 import { reconcileLogins } from "./external/logins.js";
 import { registerExternal } from "./external/register.js";
 import { externalRoutes } from "./external/routes.js";
+import { ExtSoil } from "./external/soil.js";
 import { feedbackRoutes } from "./feedback/routes.js";
 import { gearRoutes } from "./gear/routes.js";
 import { keyRoutes } from "./keys/routes.js";
@@ -86,6 +87,8 @@ declare module "fastify" {
      */
     external: {
       limits: ExtLimits;
+      /** A soil pot's device soil moisture into its watering task (care only). */
+      soil: ExtSoil;
       ingest: ExternalIngest | null;
       /** Device broker logins vs the broker (after connecting, hourly, after a restore); never throws. */
       reconcileLogins(): Promise<void>;
@@ -174,6 +177,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
       log: app.log,
       notify: (a, change) => notifyAlert(deps.db, config, a, change, clockNow()),
     }),
+    soil: new ExtSoil({ db: deps.db, bus: app.bus, log: app.log, onSoil: deviceSoilHook(deps.db, config, sensorEmit) }),
     ingest: null,
     async reconcileLogins() {
       if (!app.nodes?.client.connected) return;
@@ -187,9 +191,12 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
     },
   });
   app.external.limits.listen();
+  app.external.soil.listen();
   app.addHook("onClose", async () => {
     app.external.limits.stop();
+    app.external.soil.stop();
     await app.external.limits.settled();
+    await app.external.soil.settled();
   });
   app.decorate("lights", new LightSync());
   app.addHook("onClose", async () => app.sims.close());

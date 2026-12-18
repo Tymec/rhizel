@@ -11,8 +11,10 @@ import {
   SUGGEST_READ_BEFORE_MS,
 } from "@rhizel/shared";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { clockNow } from "../clock.js";
 import type { Executor } from "../db/client.js";
 import { binding, placement, plant, plantStage, setting, site, species, system } from "../db/schema.js";
+import { deviceSoil } from "../env/soilHooks.js";
 
 /**
  * The plant a pot's dry level and watering interval come from: the living one placed earliest, ties by id
@@ -130,13 +132,33 @@ async function suggestFor(db: Executor, plantId: string, pot: SoilPot): Promise<
   return { pct: Math.round(median), median_of: SUGGEST_AFTER };
 }
 
+/** Whether the plant leads a soil pot that a device's soil moisture reads (MQ). */
+async function leadsDeviceSoilPot(db: Executor, plantId: string, now: Date): Promise<boolean> {
+  const [r] = await db
+    .select({ systemId: system.id })
+    .from(placement)
+    .innerJoin(site, eq(site.id, placement.siteId))
+    .innerJoin(system, eq(system.id, site.systemId))
+    .where(and(eq(placement.plantId, plantId), isNull(placement.validTo), eq(system.type, "soil_pot")))
+    .limit(1);
+  if (!r || !(await deviceSoil(db, now, [r.systemId])).has(r.systemId)) return false;
+  return (await leadPlant(db, r.systemId)) === plantId;
+}
+
 /**
- * `plant.dry_level` of a plant view: null unless it leads a soil pot with a moisture probe. The suggestion is worked
- * out only for one plant's view (`suggest`); lists leave it null.
+ * `plant.dry_level` of a plant view: null unless it leads a soil pot with a moisture probe, or one a device's soil
+ * moisture reads (no suggestion then: those learn from a calibrated probe only). The suggestion is worked out only
+ * for one plant's view (`suggest`); lists leave it null.
  */
-export async function dryLevelView(db: Executor, plantId: string, suggest = false): Promise<DryLevelView | null> {
+export async function dryLevelView(
+  db: Executor,
+  plantId: string,
+  suggest = false,
+  now = clockNow(),
+): Promise<DryLevelView | null> {
   const pot = await leadSoilPot(db, plantId);
-  if (!pot) return null;
+  if (!pot)
+    return (await leadsDeviceSoilPot(db, plantId, now)) ? { ...(await dryLevel(db, plantId)), suggestion: null } : null;
   return {
     ...(await dryLevel(db, plantId)),
     suggestion: suggest && (await suggestionsOn(db)) ? await suggestFor(db, plantId, pot) : null,
