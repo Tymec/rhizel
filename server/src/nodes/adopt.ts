@@ -34,6 +34,22 @@ export async function isPushReady(db: Executor, config: Config): Promise<boolean
   return [...services, ...devices].some((d) => Boolean(d.status.ok_at) && covers(d.topics, "urgent"));
 }
 
+const POT_TYPES_MIXED = "A pot node's sensors go on pots of one type";
+
+/**
+ * The pot type the bindings put a node on: that of the passive pots among `sysIds` (other systems it also reads
+ * don't count). Pots of two types are refused: the node's ports and template fit one.
+ */
+async function bindingsPotType(tx: Executor, sysIds: string[]): Promise<PotType | null> {
+  if (sysIds.length === 0) return null;
+  const rows = await tx.select({ type: system.type }).from(system).where(inArray(system.id, sysIds));
+  const types = [
+    ...new Set(rows.map((r) => r.type).filter((t) => (PASSIVE_POT_TYPES as readonly string[]).includes(t))),
+  ];
+  if (types.length > 1) throw new ConflictError(POT_TYPES_MIXED);
+  return (types[0] as PotType | undefined) ?? null;
+}
+
 async function applyAdoptOrBindings(
   tx: Executor,
   rt: NodesRuntime,
@@ -132,11 +148,7 @@ async function applyAdoptOrBindings(
     if (potInput.template && !template) throw new NotFoundError("No such template");
     const settings = potInput.pot ?? (template ? nodeCopyOf(template) : null);
     if (settings) {
-      const types = sysIds.length
-        ? await tx.select({ type: system.type }).from(system).where(inArray(system.id, sysIds))
-        : [];
-      const type = types[0]?.type as PotType | undefined;
-      const potType = type && (PASSIVE_POT_TYPES as readonly string[]).includes(type) ? type : null;
+      const potType = await bindingsPotType(tx, sysIds);
       if (template) assertFits(template, potType);
       else if (!potType)
         throw new ConflictError(
@@ -150,8 +162,7 @@ async function applyAdoptOrBindings(
   }
   // Ports the node already has (set while it was on no pot or on another pot type) must fit the pot it goes on.
   if (!pot && r.potPorts && sysIds.length) {
-    const [s] = await tx.select({ type: system.type }).from(system).where(inArray(system.id, sysIds));
-    const potType = s && (PASSIVE_POT_TYPES as readonly string[]).includes(s.type) ? (s.type as PotType) : null;
+    const potType = await bindingsPotType(tx, sysIds);
     if (potType)
       for (const side of ["a", "b"] as const)
         if (!portFitsPotType(r.potPorts[side], potType))

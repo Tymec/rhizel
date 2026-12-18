@@ -199,6 +199,33 @@ describe("templates", () => {
     expect((await getNode(soil.id)).pot?.template).toBeNull();
   });
 
+  it("adopting with a template refuses sensors on pots of different types, and changes nothing", async () => {
+    const n = await newNode("soil_pot");
+    const other = await h.pot(await h.room(), { type: "kratky", name: uniq("Pot") });
+    const bindings = [
+      ...n.bindings,
+      { entity_id: "air_temp", target_type: "system", target_id: other.id, role: "air_temp" },
+    ];
+    const res = await h.api("POST", `/api/nodes/${n.id}/adopt`, { bindings, template: { builtin: "soil_pot" } });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.message).toBe("A pot node's sensors go on pots of one type");
+    const [row] = await t.db.select().from(node).where(eq(node.id, n.id));
+    expect(row).toMatchObject({ templateKey: null, potPorts: null });
+  });
+
+  it("adopting with a template takes the pot type from the pot, not from another system it also reads", async () => {
+    const n = await newNode("soil_pot");
+    const tote = await h.tote(await h.room());
+    // The other system listed first: the pot is still the one the template is checked against.
+    const bindings = [
+      { entity_id: "air_temp", target_type: "system", target_id: tote.id, role: "air_temp" },
+      ...n.bindings,
+    ];
+    await h.ok("POST", `/api/nodes/${n.id}/adopt`, { bindings, template: { builtin: "soil_pot" } });
+    const [row] = await t.db.select().from(node).where(eq(node.id, n.id));
+    expect(row).toMatchObject({ templateKey: "soil_pot" });
+  });
+
   it("adopting with a template sets the node's copy and ref", async () => {
     const n = await adopted("kratky", { template: { builtin: "kratky" } });
     const v = await getNode(n.id);
