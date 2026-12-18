@@ -40,11 +40,28 @@ export interface BrokerAdmin {
   /** `simulatedBy`: the instance id of the Rhizel that simulates this node. */
   createNode(id: string, password: string, opts?: { simulatedBy?: string }): Promise<void>;
   /** null when there's no such login. */
-  getClient(id: string): Promise<{ textname: string | null } | null>;
+  getClient(id: string): Promise<{ textname: string | null; roles: string[] } | null>;
   setPassword(id: string, password: string): Promise<void>;
   deleteNode(id: string): Promise<void>;
   listClients(): Promise<string[]>;
+  /** Any login with the roles named (external device logins, MQ). */
+  createClient(username: string, password: string, opts: { roles: string[]; textname?: string }): Promise<void>;
+  deleteClient(username: string): Promise<void>;
+  /** "Already exists" is fine. */
+  createRole(rolename: string): Promise<void>;
+  /** "No such role" is fine. Its logins lose what it allowed. */
+  deleteRole(rolename: string): Promise<void>;
+  /** null when there's no such role. */
+  getRoleAcls(rolename: string): Promise<RoleAcl[] | null>;
+  /** Changing a role's rules makes the broker disconnect the logins that have it (once). */
+  addRoleAcl(rolename: string, acl: RoleAcl): Promise<void>;
+  removeRoleAcl(rolename: string, acl: RoleAcl): Promise<void>;
+  /** Gives a login a role ("already" is fine). */
+  addClientRole(username: string, rolename: string): Promise<void>;
+  removeClientRole(username: string, rolename: string): Promise<void>;
 }
+
+export type RoleAcl = { acltype: string; topic: string; allow?: boolean };
 
 type Command = Record<string, unknown> & { command: string };
 type Response = { command: string; error?: string; data?: Record<string, unknown> };
@@ -182,13 +199,57 @@ export async function createBrokerAdmin(client: MqttClient, timeoutMs = 10_000):
     async getClient(id) {
       const [r] = await send([{ command: "getClient", username: id }]);
       if (!r || r.error) return null;
-      return { textname: ((r.data?.client as { textname?: string } | undefined)?.textname as string) ?? null };
+      const c = r.data?.client as { textname?: string; roles?: { rolename: string }[] } | undefined;
+      return { textname: c?.textname ?? null, roles: (c?.roles ?? []).map((x) => x.rolename) };
     },
     async setPassword(id, password) {
       await one({ command: "setClientPassword", username: id, password });
     },
     async deleteNode(id) {
       await one({ command: "deleteClient", username: id });
+    },
+    async createClient(username, password, opts) {
+      await one({
+        command: "createClient",
+        username,
+        password,
+        roles: opts.roles.map((rolename) => ({ rolename })),
+        ...(opts.textname && { textname: opts.textname }),
+      });
+    },
+    async deleteClient(username) {
+      await one({ command: "deleteClient", username });
+    },
+    async createRole(rolename) {
+      const [r] = await send([{ command: "createRole", rolename }]);
+      if (r?.error && !/already/i.test(r.error)) throw new Error(`Broker: ${r.error}`);
+    },
+    async deleteRole(rolename) {
+      const [r] = await send([{ command: "deleteRole", rolename }]);
+      if (r?.error && !/not found|doesn't exist|does not exist/i.test(r.error)) throw new Error(`Broker: ${r.error}`);
+    },
+    async getRoleAcls(rolename) {
+      const [r] = await send([{ command: "getRole", rolename }]);
+      if (!r || r.error) return null;
+      return ((r.data?.role as { acls?: RoleAcl[] } | undefined)?.acls ?? []).map((a) => ({
+        acltype: a.acltype,
+        topic: a.topic,
+        allow: a.allow,
+      }));
+    },
+    async addRoleAcl(rolename, acl) {
+      const [r] = await send([{ command: "addRoleACL", rolename, allow: true, ...acl }]);
+      if (r?.error && !/already/i.test(r.error)) throw new Error(`Broker: ${r.error}`);
+    },
+    async removeRoleAcl(rolename, acl) {
+      await one({ command: "removeRoleACL", rolename, acltype: acl.acltype, topic: acl.topic });
+    },
+    async addClientRole(username, rolename) {
+      const [r] = await send([{ command: "addClientRole", username, rolename }]);
+      if (r?.error && !/already/i.test(r.error)) throw new Error(`Broker: ${r.error}`);
+    },
+    async removeClientRole(username, rolename) {
+      await one({ command: "removeClientRole", username, rolename });
     },
     async listClients() {
       const r = await one({ command: "listClients" });
