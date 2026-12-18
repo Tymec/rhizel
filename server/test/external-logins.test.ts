@@ -206,7 +206,7 @@ describe("device broker logins", () => {
     const [role] = await dynsec(inject("mqttUrl"), inject("mqttAdminPassword"), [
       { command: "getRole", rolename: `rhizel-ext-${made.login.id}` },
     ]);
-    const acls = ((role!.data?.role as { acls: { acltype: string; topic: string }[] }).acls ?? []).map(
+    const acls = ((role!.data?.role as { acls?: { acltype: string; topic: string }[] } | undefined)?.acls ?? []).map(
       (a) => `${a.acltype} ${a.topic}`,
     );
     expect(acls.sort()).toEqual([`publishClientSend ${pre("drift")}/#`, `subscribePattern ${pre("drift")}/#`]);
