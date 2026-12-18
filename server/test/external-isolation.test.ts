@@ -94,6 +94,32 @@ describe("external values stay away from safety (import graph)", () => {
       "plants/dryLevel.ts",
     ]);
   });
+
+  /**
+   * The graph walk can't see values a hook hands over at run time, and the hooks are reachable from everything (any
+   * write records activity, which reaches care and gear). So the hooks' readers are pinned too: each one only shows
+   * device values (an equipment's plug and probe, a heater's probe, a place's value count) or names an `external`
+   * alert, and none of them is safety, node, node-ingest or rules-engine code. A new reader is a reviewed change here.
+   */
+  it("the other hooks have only these readers, none of them guarded", () => {
+    const readersOf = (file: string) =>
+      tsFiles(SRC)
+        .filter((f) => importsOf(f).includes(join(SRC, file)))
+        .map((f) => relative(SRC, f))
+        .sort();
+    expect(readersOf("env/targetHooks.ts")).toEqual(["env/readings.ts", "external/register.ts"]);
+    expect(readersOf("gear/plugHooks.ts")).toEqual(["external/register.ts", "gear/equipment.ts", "gear/reach.ts"]);
+    const registersScope = tsFiles(SRC)
+      .filter((f) => /\bregisterScopeInfo\s*\(/.test(readFileSync(f, "utf8")))
+      .map((f) => relative(SRC, f))
+      .sort();
+    expect(registersScope).toEqual(["external/register.ts", "rules/alerts.ts"]);
+
+    const hooks = ["env/soilHooks.ts", "env/targetHooks.ts", "gear/plugHooks.ts"].map((h) => join(SRC, h));
+    const guarded = GUARDED.flatMap((g) => (g.endsWith("/") ? tsFiles(join(SRC, g)) : [join(SRC, g)]));
+    const direct = guarded.filter((f) => importsOf(f).some((i) => hooks.includes(i))).map((f) => relative(SRC, f));
+    expect(direct).toEqual([]);
+  });
 });
 
 describe("external values stay away from safety (behaviour)", () => {
