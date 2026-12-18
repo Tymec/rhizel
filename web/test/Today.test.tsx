@@ -337,6 +337,21 @@ describe("Today", () => {
     expect(screen.getByRole("region", { name: "Check pump" })).toBeInTheDocument();
   });
 
+  it("group by task names a pot only when it isn't called like its plant", async () => {
+    const user = userEvent.setup();
+    const pot = (id: string, plant: string, name: string) =>
+      task(id, "water", today, "overdue", {
+        plant,
+        system_type: "soil_pot",
+        scope: { type: "system", id: `s-${id}`, name, room: "Spare room" },
+      });
+    setup({}, [pot("rule:p1", "Basil", "Basil"), pot("rule:p2", "Aloe vera", "Aloe vera pot"), ...many(4)]);
+    await user.click(await screen.findByRole("button", { name: strings.today.groupByTask }));
+    const water = await screen.findByRole("region", { name: strings.careKinds.water });
+    expect(within(water).getByText("Aloe vera pot")).toBeInTheDocument();
+    expect(within(water).getAllByText("Basil")).toHaveLength(1);
+  });
+
   it("all done shows the empty state", async () => {
     setup({}, [task("rule:c", "reservoir_change", addDays(today, 2), "soon")]);
     expect(await screen.findByText(strings.today.allDone)).toBeInTheDocument();

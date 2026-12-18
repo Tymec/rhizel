@@ -371,7 +371,9 @@ function TaskRow({
         <span className="kit-row-title">{byTask ? subject(t) : taskLabel(t)}</span>
         {/* Two lines, nothing cut off: the task, then where and when (style guide §4.2). */}
         <span className="kit-row-sub task-sub">
-          {(!byTask || t.plant) && <span className="task-where">{byTask ? t.scope.name : where(t)}</span>}
+          {(!byTask || (t.plant && t.plant !== t.scope.name)) && (
+            <span className="task-where">{byTask ? t.scope.name : where(t)}</span>
+          )}
           <span className={t.state === "overdue" ? "task-late" : undefined}>
             {[doneToday ? strings.today.doneToday : null, when(t, today), t.hint].filter(Boolean).join(" · ")}
           </span>
