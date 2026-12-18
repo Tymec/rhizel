@@ -170,6 +170,15 @@ describe("button press", () => {
     expect(a!.data).toMatchObject({ result: "ignored", reason: "recent_log", minutes_ago: 3, kinds: ["water"] });
   });
 
+  it("Fed 3 min after an app water log logs only the feed; Activity names the kind it skipped", async () => {
+    const p = await pot("soil_pot", "fed");
+    await appLog(p.systemId, "water", ago(4));
+    expect(await press(p.nodeId, ago(1))).toBe("logged");
+    expect((await logsOn(p.systemId)).map((l) => l.kind)).toEqual(["fertilize", "water"]);
+    const [a] = await buttonActivity(p.systemId);
+    expect(a!.data).toMatchObject({ result: "logged", kinds: ["fertilize"], skipped: ["water"] });
+  });
+
   it("a buffered press 5 h old when a newer water log exists does nothing (newer_log)", async () => {
     const p = await pot("soil_pot");
     await appLog(p.systemId, "water", ago(60));

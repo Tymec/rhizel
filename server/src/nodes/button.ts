@@ -66,8 +66,15 @@ export async function handleButtonPress(
       // same row lock), so a press and an app log at the same moment see each other.
       await tx.execute(sql`SELECT id FROM system WHERE id = ${systemId} FOR UPDATE`);
       const target = await scopeTarget(tx, { type: "system", id: systemId });
-      const last = await lastPotLog(tx, systemId, kinds[0]!);
-      if (last && last.getTime() >= pressAt.getTime() - PRESS_DEDUPE_MS) {
+      // Each kind of the press on its own: a kind logged in the last 10 min (or after the press) is skipped; the
+      // press is ignored only when every kind is.
+      const covered: { kind: string; last: Date }[] = [];
+      for (const kind of kinds) {
+        const last = await lastPotLog(tx, systemId, kind);
+        if (last && last.getTime() >= pressAt.getTime() - PRESS_DEDUPE_MS) covered.push({ kind, last });
+      }
+      if (covered.length === kinds.length) {
+        const last = new Date(Math.max(...covered.map((c) => c.last.getTime())));
         const newer = last.getTime() > pressAt.getTime();
         await record(tx, {
           action: "node.button",
@@ -83,8 +90,10 @@ export async function handleButtonPress(
         });
         return "ignored";
       }
+      const skipped = covered.map((c) => c.kind);
+      const logKinds = kinds.filter((k) => !skipped.includes(k));
       const taskIds: string[] = [];
-      for (const kind of kinds) {
+      for (const kind of logKinds) {
         const m = await addMaintenance(
           tx,
           {
@@ -125,7 +134,14 @@ export async function handleButtonPress(
       await record(tx, {
         action: "node.button",
         ...target,
-        data: { result: "logged", kinds, task_ids: taskIds, at: pressAt.toISOString(), node_id: nodeId },
+        data: {
+          result: "logged",
+          kinds: logKinds,
+          ...(skipped.length > 0 && { skipped }),
+          task_ids: taskIds,
+          at: pressAt.toISOString(),
+          node_id: nodeId,
+        },
       });
       return "logged";
     });
