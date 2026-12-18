@@ -174,7 +174,14 @@ function QuietHours({
   value: PotSettings["light"];
   onChange: (light: PotSettings["light"]) => void;
 }) {
-  const mode = value === null ? "global" : value.quiet_mode === "custom" ? "custom" : value.quiet_mode === "off" ? "off" : "global";
+  const mode =
+    value === null
+      ? "global"
+      : value.quiet_mode === "custom"
+        ? "custom"
+        : value.quiet_mode === "off"
+          ? "off"
+          : "global";
   const from = value?.quiet_from ?? QUIET_FROM;
   const to = value?.quiet_to ?? QUIET_TO;
   const pick = (m: "global" | "off" | "custom") => {

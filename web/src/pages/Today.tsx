@@ -36,7 +36,11 @@ const oneTap = (t: TaskView) =>
 /** A pot with one plant is named after the plant; the pot is the secondary text. */
 const subject = (t: TaskView) => t.plant ?? t.scope.name;
 const where = (t: TaskView) =>
-  [t.plant && t.plant !== t.scope.name ? t.plant : null, t.scope.name, t.scope.type === "equipment" ? t.scope.room : null]
+  [
+    t.plant && t.plant !== t.scope.name ? t.plant : null,
+    t.scope.name,
+    t.scope.type === "equipment" ? t.scope.room : null,
+  ]
     .filter(Boolean)
     .join(" · ");
 const taskLabel = (t: TaskView) => trayWords(t) ?? kindLabel(t.kind, t.text);

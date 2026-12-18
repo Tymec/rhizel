@@ -42,7 +42,10 @@ export function Developer() {
   const byId = new Map((nodes.data ?? []).map((n) => [n.id, n]));
   const [potType, setPotType] = useState<PotType>("soil_pot");
   const create = (kind: SimKind) =>
-    add.mutate(kind === "pot" ? { kind, potType } : { kind }, { onSuccess: () => toast.show(D.added), onError: (err) => toast.show(errorText(err)) });
+    add.mutate(kind === "pot" ? { kind, potType } : { kind }, {
+      onSuccess: () => toast.show(D.added),
+      onError: (err) => toast.show(errorText(err)),
+    });
   return (
     <>
       <div className="stack-tight">
