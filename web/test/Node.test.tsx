@@ -44,6 +44,16 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const soilPot = {
+  pot_type: "soil_pot",
+  template: null,
+  ports: { a: "moisture", b: "none" },
+  trigger: { mode: "now" },
+  button: "watered",
+  watch: { state: "ok" },
+  last_attention: null,
+};
+
 describe("node page", () => {
   it("shows status, battery with volts, the pending wake interval, sensors and recent events", async () => {
     mockApi({ [`GET /api/nodes/${potView.id}`]: potView, "GET /api/settings": { timezone: "UTC" } });
@@ -77,6 +87,30 @@ describe("node page", () => {
     expect(await screen.findByText("Leak detected (leak tray 2)")).toBeInTheDocument();
     // The notice's button and the link by "Sensors" stay; the old row in the list at the bottom is gone.
     expect(screen.getAllByRole("button", { name: N.page.editBindings })).toHaveLength(2);
+  });
+
+  it("a pot node whose only unassigned sensors are optional shows a calm line, not a warning", async () => {
+    const view = {
+      ...potView,
+      has_unbound: true,
+      pot: soilPot,
+    } as unknown as NodeView;
+    mockApi({ [`GET /api/nodes/${potView.id}`]: view, "GET /api/settings": { timezone: "UTC" } });
+    open();
+    expect(await screen.findByText(N.page.optionalUnbound)).toBeInTheDocument();
+    expect(screen.queryByText(N.page.newUnbound)).toBeNull();
+  });
+
+  it("a pot node whose own port sensor is unassigned still warns", async () => {
+    const view = {
+      ...potView,
+      has_unbound: true,
+      pot: soilPot,
+      entities: potView.entities.map((e) => (e.id === "soil_moisture" ? { ...e, bound: false } : e)),
+    } as unknown as NodeView;
+    mockApi({ [`GET /api/nodes/${potView.id}`]: view, "GET /api/settings": { timezone: "UTC" } });
+    open();
+    expect(await screen.findByText(N.page.newUnbound)).toBeInTheDocument();
   });
 
   it("a sensor opens its chart", async () => {

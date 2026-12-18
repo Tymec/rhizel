@@ -6,6 +6,7 @@ import {
   type LightState,
   type NodeLightConfig,
   type NodeView,
+  PORT_ENTITY,
   type QuietMode,
   SETTINGS_DEFAULTS,
   TDS_FACTOR_PRESETS,
@@ -153,6 +154,12 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
   const lightState: LightState = n.pot?.last_attention ?? n.light_state ?? "ok";
   const lightHex = colors[lightState];
   const liveEntities = n.entities.filter((e) => !e.gone);
+  // A pot node's own ports are what setup is about; air, light, battery and the other sensors are optional.
+  const portEntities: string[] = n.pot?.ports
+    ? [n.pot.ports.a, n.pot.ports.b].filter((k) => k !== "none").map((k) => PORT_ENTITY[k as keyof typeof PORT_ENTITY])
+    : [];
+  const onlyOptionalUnbound =
+    n.role === "pot" && Boolean(n.pot?.ports) && liveEntities.every((e) => e.bound || !portEntities.includes(e.id));
   const hasChem = liveEntities.some((e) => e.id === "ph" || e.id === "ec" || e.class === "ph" || e.class === "ec");
   const hasTds = liveEntities.some((e) => e.id === "ec" || e.id === "tds" || e.class === "ec" || e.class === "tds");
 
@@ -247,14 +254,18 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
         )}
       </div>
 
-      {n.has_unbound && n.status === "attached" && (
-        <div className="notice-warn node-unbound-bar">
-          <span className="small">{P.newUnbound}</span>
-          <button type="button" className="button-soft" onClick={() => setSheet("bindings")}>
-            {P.editBindings}
-          </button>
-        </div>
-      )}
+      {n.has_unbound &&
+        n.status === "attached" &&
+        (onlyOptionalUnbound ? (
+          <p className="muted small">{P.optionalUnbound}</p>
+        ) : (
+          <div className="notice-warn node-unbound-bar">
+            <span className="small">{P.newUnbound}</span>
+            <button type="button" className="button-soft" onClick={() => setSheet("bindings")}>
+              {P.editBindings}
+            </button>
+          </div>
+        ))}
 
       {n.status !== "removed" && <AlertBanners nodeId={n.id} />}
 

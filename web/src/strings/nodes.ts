@@ -199,7 +199,8 @@ export const nodes = {
       triggerNow: "At once",
       triggerAfter: "After a few days",
       triggerOffHint: "Readings don't make anything due yet. Pick one to turn it on.",
-      restDays: "Rest days before topping up",
+      restDays: (potType: string) =>
+        potType === "soil_pot" ? "Days to wait before watering" : "Days to wait before topping up",
       days: (n: number) => `${n} d`,
       button: "When the button is pressed",
       buttons: (soil: boolean) =>
@@ -236,7 +237,7 @@ export const nodes = {
     /** Settings › Nodes › Templates. */
     templates: {
       add: "New template",
-      summary: (n: number, own: number) => (own === 0 ? `${n} templates` : `${n} templates · ${own} yours`),
+      summary: (n: number, own: number) => (own === 0 ? `${n} templates` : `${n} templates · ${own} of yours`),
       yours: "Yours",
       builtIn: "Built in",
       nodes: (n: number) => (n === 0 ? "No nodes" : n === 1 ? "1 node" : `${n} nodes`),
@@ -317,6 +318,7 @@ export const nodes = {
       syncPending: "Sync pending",
       synced: "Synced",
       newUnbound: "New sensor not assigned yet.",
+      optionalUnbound: "Optional sensors not assigned",
       editBindings: "Assign sensors",
       unverified: "Unverified",
       unverifiedHint: "Run trigger check to verify this sensor",

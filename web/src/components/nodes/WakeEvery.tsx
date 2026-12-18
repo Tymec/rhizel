@@ -50,22 +50,37 @@ export function WakeChips({
             key={s}
             type="button"
             className="chip-button"
-            aria-pressed={value === s}
+            aria-pressed={value === s && !custom}
             disabled={disabled}
             onClick={() => send(s)}
           >
             {N.wakeLabel(s)}
           </button>
         ))}
+        {/* An own interval is a chip of its own: tapping it reopens the box, and Other… stays for the next one. */}
+        {value !== null && !isPreset && (
+          <button
+            type="button"
+            className="chip-button"
+            aria-pressed={!custom}
+            disabled={disabled}
+            onClick={() => {
+              setMins(String(Math.round(value / 60)));
+              setCustom(true);
+            }}
+          >
+            {N.wakeLabel(value)}
+          </button>
+        )}
         <button
           type="button"
           className="chip-button"
-          aria-pressed={custom || (value !== null && !isPreset)}
+          aria-pressed={custom}
           aria-expanded={custom}
           disabled={disabled}
           onClick={() => setCustom((c) => !c)}
         >
-          {custom || isPreset || value === null ? N.custom : N.wakeLabel(value)}
+          {N.custom}
         </button>
       </div>
       {custom && (

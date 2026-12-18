@@ -38,7 +38,7 @@ export function PotGroup({ n, next }: { n: NodeView; next: string | null }) {
           </button>
         )}
       </div>
-      <div className="kit-card">
+      <div className="kit-card node-pot-card">
         {potType && pot.trigger && pot.button ? (
           <>
             <Row
@@ -69,7 +69,7 @@ export function PotGroup({ n, next }: { n: NodeView; next: string | null }) {
             </div>
           </>
         ) : (
-          <p className="muted small node-sheet-intro">{P.noPot}</p>
+          <p className="muted small node-sheet-intro node-setting-block">{P.noPot}</p>
         )}
         <div className="node-setting-block">
           <span className="kit-row-title">{N.wakeEvery}</span>

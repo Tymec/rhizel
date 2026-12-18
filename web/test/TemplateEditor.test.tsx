@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { TemplatesTab } from "../src/components/nodes/TemplateList";
 import { strings } from "../src/strings";
 import { OWN_TEMPLATE_ID, ownTemplate, templateList } from "./nodeFixtures";
@@ -201,5 +201,56 @@ describe("Templates tab", () => {
     expect(screen.getByText(T.deleteAsk("Big terracotta"))).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: T.deleteConfirm }));
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
+  });
+
+  it("Other… is the only chip that looks chosen while its box is open, and stays after a custom value", async () => {
+    api();
+    open();
+    await userEvent.click(await screen.findByText("Big terracotta"));
+    const wake = await screen.findByRole("group", { name: strings.nodes.wakeEvery });
+    expect(within(wake).getByRole("button", { name: "1 h" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(within(wake).getByRole("button", { name: strings.nodes.custom }));
+    expect(within(wake).getByRole("button", { name: "1 h" })).toHaveAttribute("aria-pressed", "false");
+    expect(within(wake).getByRole("button", { name: strings.nodes.custom })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.type(screen.getByLabelText(strings.nodes.minutes), "90");
+    await userEvent.click(screen.getByRole("button", { name: strings.nodes.setMinutes }));
+    // The own value is a chip, and Other… is still there for another one.
+    expect(within(wake).getByRole("button", { name: "90 min" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(within(wake).getByRole("button", { name: strings.nodes.custom }));
+    const minutes = screen.getByLabelText(strings.nodes.minutes);
+    await userEvent.clear(minutes);
+    await userEvent.type(minutes, "120");
+    await userEvent.click(screen.getByRole("button", { name: strings.nodes.setMinutes }));
+    expect(within(wake).getByRole("button", { name: "2 h" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(wake).getByRole("button", { name: strings.nodes.custom })).toBeInTheDocument();
+  });
+
+  it("the delete ask scrolls into view where the button was", async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    api();
+    open();
+    await userEvent.click(await screen.findByText("Big terracotta"));
+    await userEvent.click(await screen.findByRole("button", { name: T.delete }));
+    expect(scroll).toHaveBeenCalled();
+  });
+
+  it("the rest days name the pot's own action: watering on soil, topping up on water", async () => {
+    api();
+    open(true);
+    await userEvent.click(await screen.findByRole("button", { name: strings.nodes.pot.triggerAfter }));
+    expect(screen.getByText("Days to wait before watering")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: strings.nodes.pot.potTypes.hydroculture }));
+    expect(screen.getByText("Days to wait before topping up")).toBeInTheDocument();
+  });
+
+  it("the Update sheet's checkbox is a small tick box, not a full-width input", async () => {
+    api();
+    open();
+    await userEvent.click(await screen.findByText("Big terracotta"));
+    await userEvent.click(await screen.findByRole("button", { name: "3 h" }));
+    await userEvent.click(screen.getByRole("button", { name: T.save }));
+    const box = (await screen.findAllByRole("checkbox"))[0] as HTMLElement;
+    expect(box.parentElement).toHaveClass("select-row");
   });
 });

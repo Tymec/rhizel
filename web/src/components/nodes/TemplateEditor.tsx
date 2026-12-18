@@ -5,7 +5,7 @@ import {
   type PotType,
   type TemplateView,
 } from "@rhizel/shared";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type TemplateSaved, useDeleteTemplate, useSaveTemplate } from "../../api/nodeQueries";
 import { strings } from "../../strings";
 import { SelectField, TextField } from "../fields";
@@ -131,6 +131,11 @@ function DeleteTemplate({ template, onDeleted }: { template: TemplateView; onDel
   const del = useDeleteTemplate();
   const toast = useToast();
   const [asking, setAsking] = useState(false);
+  const ask = useRef<HTMLDivElement>(null);
+  // The ask is taller than the button it replaces: bring it into view of a scrolled sheet.
+  useEffect(() => {
+    if (asking) ask.current?.scrollIntoView?.({ block: "nearest" });
+  }, [asking]);
   if (!asking)
     return (
       <div>
@@ -140,7 +145,7 @@ function DeleteTemplate({ template, onDeleted }: { template: TemplateView; onDel
       </div>
     );
   return (
-    <div className="card stack-tight">
+    <div ref={ask} className="card stack-tight">
       <p>
         <b>{T.deleteAsk(template.name)}</b>
       </p>

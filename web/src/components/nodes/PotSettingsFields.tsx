@@ -57,9 +57,9 @@ export function TriggerChips({
       {value.mode === "off" && <small className="muted">{P.triggerOffHint}</small>}
       {value.mode === "after_days" && (
         <div className="node-setting-row">
-          <span className="kit-row-title">{P.restDays}</span>
+          <span className="kit-row-title">{P.restDays(potType)}</span>
           <MiniStepper
-            label={P.restDays}
+            label={P.restDays(potType)}
             value={value.days}
             min={1}
             max={14}

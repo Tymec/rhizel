@@ -61,7 +61,7 @@ describe("Settings › Nodes tabs", () => {
   it("each tab has its summary in the intro row", async () => {
     api();
     open("templates");
-    expect(await screen.findByText(N.templates.summary(5, 1))).toBeInTheDocument();
+    expect(await screen.findByText("5 templates · 1 of yours")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: N.tabs.defaults }));
     expect(await screen.findByText(N.defaults.intro)).toBeInTheDocument();
   });
