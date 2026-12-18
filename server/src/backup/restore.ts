@@ -15,6 +15,7 @@ import type { Db, Executor } from "../db/client.js";
 import { applyMigrations, currentMigration, dropAppSchema } from "../db/migrate.js";
 import * as s from "../db/schema.js";
 import { ConflictError, HttpError } from "../errors.js";
+import { rollUpExternal } from "../external/rollups.js";
 import { rollUp } from "../ingest/rollups.js";
 import { fillMissingKeys } from "../species/sync.js";
 import { DATA_ENTRY, MANIFEST_ENTRY, PHOTOS_PREFIX } from "./archive.js";
@@ -467,6 +468,7 @@ export async function restoreBackup(db: Db, config: Config, lock: BackupLock, fi
         await fillMissingKeys(tx, config.speciesDir);
         // 5-minute averages aren't in a backup: made again from the raw values it has (the last 30 days).
         await rollUp(tx, clockNow(), { lookback: "31 days" });
+        await rollUpExternal(tx, clockNow(), { lookback: "31 days" });
         const missing = await setUpAgain(tx);
         await record(tx, {
           action: "backup.restore",
