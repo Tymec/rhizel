@@ -45,6 +45,7 @@ export const nodes = {
       string,
       string
     >,
+    unnamed: (role: string) => `New ${role.toLowerCase()}`,
     live: {
       online: "online",
       asleep: (next: string | null) => (next ? `asleep · next wake ${next}` : "asleep"),

@@ -8,8 +8,9 @@ const N = strings.nodes;
 /** "14:20" in the home timezone. */
 export const clock = (iso: string | null, tz: string) => (iso ? localClock(new Date(iso), tz).time : null);
 
-export const nodeName = (n: Pick<NodeListItem, "name" | "id">) => n.name ?? n.id;
 export const roleWord = (role: string) => N.role[role] ?? `${role} node`;
+/** A node's name, or "New pot node" while it has none (never its raw id: that stays on the node's own page). */
+export const nodeName = (n: Pick<NodeListItem, "name" | "role">) => n.name ?? N.unnamed(roleWord(n.role));
 
 /** A node's liveness in words: "online", "asleep · next wake 17:20", "late · was due 17:20". */
 export function liveWord(liveness: NodeListItem["liveness"], nextWakeAt: string | null, tz: string): string {

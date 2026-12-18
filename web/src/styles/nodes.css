@@ -14,10 +14,6 @@
 .node-dot[data-live="offline"] {
   background: var(--warn);
 }
-.node-row .node-id {
-  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
-  font-size: var(--fs-md);
-}
 .node-sim {
   margin-left: 6px;
   vertical-align: 2px;

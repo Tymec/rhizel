@@ -349,7 +349,7 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
           })}
         </div>
       </section>
-      <ChartSheet source={chart} sub={n.name ?? n.id} onClose={() => setChart(null)} />
+      <ChartSheet source={chart} sub={nodeName(n)} onClose={() => setChart(null)} />
 
       {n.pot && n.status !== "removed" && <PotGroup n={n} next={next} />}
 

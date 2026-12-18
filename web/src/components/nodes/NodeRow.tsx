@@ -18,7 +18,7 @@ export function NodeRow({ n, tz, current }: { n: NodeListItem; tz: string; curre
     <Link to={`/nodes/${n.id}`} className="kit-row node-row" aria-current={current ? "page" : undefined}>
       <LiveDot liveness={n.liveness} />
       <span className="kit-row-main">
-        <span className={`kit-row-title ellipsis${n.name ? "" : " node-id"}`}>
+        <span className="kit-row-title ellipsis">
           {nodeName(n)}
           {n.simulated && <span className="badge badge-plain node-sim">{N.simulated}</span>}
         </span>
