@@ -13,6 +13,7 @@ import {
   parseExtPayload,
 } from "@rhizel/shared";
 import { eq } from "drizzle-orm";
+import { clockNow } from "../clock.js";
 import type { Executor } from "../db/client.js";
 import { extDevice } from "../db/schema.js";
 import { HttpError } from "../errors.js";
@@ -95,7 +96,7 @@ export async function peek(
         resolve(m);
       };
       const onMessage = (t: string, payload: Buffer, packet: { retain: boolean }) => {
-        if (t === topic) finish({ payload, at: new Date(), retained: packet.retain });
+        if (t === topic) finish({ payload, at: clockNow(), retained: packet.retain });
       };
       // Listening before subscribing: the retained message comes right after the subscription.
       ingest.client.on("message", onMessage);

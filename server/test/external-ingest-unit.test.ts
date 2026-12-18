@@ -1,5 +1,6 @@
 import { EXT_MESSAGES } from "@rhizel/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { useClock } from "../src/clock.js";
 import { createExtHandler } from "../src/external/ingest.js";
 import { ExtRate } from "../src/external/rate.js";
 import { ExtThrottle, type HeldValue } from "../src/external/throttle.js";
@@ -73,6 +74,25 @@ describe("external message handling", () => {
     expect(t.touched).toEqual([{ device: "sensor", payload: expect.stringContaining("illuminance"), at: t.at }]);
     expect(t.bad).toEqual([]);
     expect(t.h.counts).toMatchObject({ received: 1, bad: 0 });
+  });
+
+  it("stamps values with the app's clock (the development clock too), not the wall clock", () => {
+    const virtual = new Date("2030-01-02T03:04:05Z");
+    const restore = useClock({ now: () => virtual });
+    try {
+      const pushed: HeldValue[] = [];
+      const h = createExtHandler({
+        map: () => new TopicMap([PLAIN]),
+        rate: new ExtRate(),
+        throttle: { push: (v) => pushed.push(v) },
+        writer: { touch: () => {}, bad: () => {} },
+        log: { warn: () => {} },
+      });
+      h.handle(PLAIN.topic, Buffer.from("24.5"));
+      expect(pushed.map((p) => p.at)).toEqual([virtual]);
+    } finally {
+      restore();
+    }
   });
 
   it("reads a plain text value with an empty path, and on/off words", () => {

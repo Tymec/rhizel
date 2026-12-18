@@ -7,6 +7,7 @@ import {
   parseExtPayload,
 } from "@rhizel/shared";
 import type { MqttClient } from "mqtt";
+import { clockNow } from "../clock.js";
 import type { Db } from "../db/client.js";
 import type { EventBus } from "../events/bus.js";
 import { SERVER_USER } from "../ingest/broker.js";
@@ -40,7 +41,7 @@ export type ExtCounts = { received: number; ignored: number; tooFast: number; ba
  * updates the test view (it is old news: no value, no freshness).
  */
 export function createExtHandler(deps: ExtHandlerDeps) {
-  const now = deps.now ?? (() => new Date());
+  const now = deps.now ?? clockNow;
   const counts: ExtCounts = { received: 0, ignored: 0, tooFast: 0, bad: 0 };
   const tooFastLogged = new Map<string, number>();
   const handle = (topic: string, payload: Buffer, retained = false): void => {
@@ -202,7 +203,7 @@ export async function startExternalIngest(deps: {
   client.on("message", (topic, payload, packet) => {
     handler.handle(topic, payload, packet.retain);
     if (map.get(topic) && payload.length <= EXT_PAYLOAD_MAX_BYTES)
-      last.set(topic, { payload, at: new Date(), retained: packet.retain });
+      last.set(topic, { payload, at: clockNow(), retained: packet.retain });
   });
 
   let subscribed = new Set<string>();

@@ -9,6 +9,7 @@ import {
   validateExtTopic,
 } from "@rhizel/shared";
 import { eq, inArray } from "drizzle-orm";
+import { clockNow } from "../clock.js";
 import type { Executor } from "../db/client.js";
 import { extDevice, extLogin } from "../db/schema.js";
 import { HttpError, NotFoundError } from "../errors.js";
@@ -85,7 +86,7 @@ export async function browse(
           prefix,
           payload: payload.length <= EXT_PAYLOAD_MAX_BYTES ? payload : null,
           size: payload.length,
-          at: new Date(),
+          at: clockNow(),
           retained: packet.retain,
         });
       });
