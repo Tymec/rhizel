@@ -58,8 +58,11 @@ describe("developer mode", () => {
     const row = await screen.findByRole("link", { name: /Sim unit/ });
     expect(row).toHaveTextContent(strings.nodes.simulated);
     expect(row).toHaveTextContent("water_temp = 50");
+    await userEvent.selectOptions(screen.getByLabelText(D.potType), "kratky");
     await userEvent.click(screen.getByRole("button", { name: D.addPot }));
-    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ kind: "pot" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "POST")?.body).toEqual({ kind: "pot", pot_type: "kratky" }),
+    );
     expect(screen.getByText(/pnpm sim set/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: D.makeKey })).toHaveAttribute("href", "/settings/assistants");
   });

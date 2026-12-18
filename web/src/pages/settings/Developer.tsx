@@ -1,9 +1,10 @@
-import type { NodeListItem, SimKind } from "@rhizel/shared";
+import { type NodeListItem, PASSIVE_POT_TYPES, type PotType, type SimKind } from "@rhizel/shared";
 import { useState } from "react";
 import { Link } from "react-router";
 import { usePatchSettings, useSettings } from "../../api/careQueries";
 import { type SimView, useAddSim, useRemoveSim, useSims } from "../../api/devQueries";
 import { useNodes } from "../../api/nodeQueries";
+import { SelectField } from "../../components/fields";
 import { Icon } from "../../components/icons";
 import { EmptyBox } from "../../components/kit";
 import { LiveDot } from "../../components/nodes/NodeRow";
@@ -39,8 +40,9 @@ export function Developer() {
   const tz = useSettings().data?.timezone ?? "UTC";
   const [removing, setRemoving] = useState<string | null>(null);
   const byId = new Map((nodes.data ?? []).map((n) => [n.id, n]));
+  const [potType, setPotType] = useState<PotType>("soil_pot");
   const create = (kind: SimKind) =>
-    add.mutate(kind, { onSuccess: () => toast.show(D.added), onError: (err) => toast.show(errorText(err)) });
+    add.mutate(kind === "pot" ? { kind, potType } : { kind }, { onSuccess: () => toast.show(D.added), onError: (err) => toast.show(errorText(err)) });
   return (
     <>
       <div className="stack-tight">
@@ -68,6 +70,13 @@ export function Developer() {
             ))}
           </div>
         )}
+        <SelectField label={D.potType} value={potType} onChange={(v) => setPotType(v as PotType)}>
+          {PASSIVE_POT_TYPES.map((t) => (
+            <option key={t} value={t}>
+              {strings.nodes.pot.potTypes[t]}
+            </option>
+          ))}
+        </SelectField>
         <div className="dev-add">
           <button type="button" className="button-soft" disabled={add.isPending} onClick={() => create("unit")}>
             {D.addUnit}

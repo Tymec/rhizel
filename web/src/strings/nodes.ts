@@ -10,6 +10,7 @@ export const nodes = {
     none: "No simulated nodes yet.",
     addUnit: "+ Unit node",
     addPot: "+ Pot node",
+    potType: "Pot type for a new pot node",
     added: "Simulated node added. Attach it to a test system.",
     remove: (id: string) => `Remove ${id}`,
     removeConfirm: "Remove it",

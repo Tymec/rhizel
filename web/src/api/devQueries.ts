@@ -1,4 +1,4 @@
-import type { SimKind } from "@rhizel/shared";
+import type { PotType, SimKind } from "@rhizel/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./client";
 import { useSingleFlight } from "./singleFlight";
@@ -31,6 +31,8 @@ function useSimMutation<A>(fn: (a: A) => Promise<unknown>) {
   );
 }
 export const useAddSim = () =>
-  useSimMutation((kind: SimKind) => apiFetch<SimView>("/api/dev/sims", { method: "POST", json: { kind } }));
+  useSimMutation(({ kind, potType }: { kind: SimKind; potType?: PotType }) =>
+    apiFetch<SimView>("/api/dev/sims", { method: "POST", json: { kind, ...(potType && { pot_type: potType }) } }),
+  );
 export const useRemoveSim = () =>
   useSimMutation((id: string) => apiFetch<void>(`/api/dev/sims/${id}`, { method: "DELETE" }));
