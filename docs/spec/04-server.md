@@ -142,7 +142,7 @@ Care modifiers (settling in, resting, display plants) change a plant's rules whi
 
 **Nothing growing:** a system with no living plant, or a vessel with no living plant and no active batch, keeps its rules but they don't remind (paused, reason `empty`) until something grows there again. Two exceptions: `check_trays` (water safety, WS-DET-09) and custom reminders. One-off and reading tasks still show. When something goes in, every rule counts from that day (the start of the current unbroken stretch of plants or batches there; a move inside it doesn't restart it), not from the last time it was done, so nothing is late at once. A graduating seedling goes in on the day it moves out of its batch, not its sowing day.
 
-**Generic rule (WS-DET-09):** every system with water risk other than `none` (today only `static`) gets the task **"check that every tray is dry"** every 2 d while no rack-node leak probe covers it (06 §3).
+**Generic rule (WS-DET-09):** every system with water risk other than `none` (today only `static`) gets the task **"check that every tray is dry"** every 2 d while no rack-node leak probe covers it (06 §3). A jar or pot has no tray, so the app words it for the pot type ("Check under the jar is dry", "Check under the pot is dry"). One look per pot: while the tray check is due on the same day as the pot's plain `check` or sooner, Today and the digest leave the `check` out; it comes back once the tray check is done (it is never dropped).
 
 **Template defaults** (`templateRules` in `packages/shared/src/care.ts` is the source of truth; "—" = logged when done, no reminder)
 | System | Default rules |
