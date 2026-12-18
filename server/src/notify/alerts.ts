@@ -180,7 +180,8 @@ export async function sweepNotifications(db: Executor, config: Config, now: Date
       .where(eq(alert.id, a.id));
   }
 
-  // Reading tasks opened for a later day (a pot trigger's rest days) go once on that day; the open said nothing.
+  // Reading tasks opened for a later day (a pot trigger's rest days) go once on that day, or at the first moment
+  // after quiet hours on a later day when they covered all of it (or nothing ran); the open said nothing.
   const deferred = await db
     .select({ id: task.id })
     .from(task)
@@ -189,7 +190,7 @@ export async function sweepNotifications(db: Executor, config: Config, now: Date
         eq(task.source, "reading"),
         eq(task.scopeType, "system"),
         eq(task.state, "open"),
-        eq(task.due, todayIn(s.timezone, now)),
+        lte(task.due, todayIn(s.timezone, now)),
         sql`${task.due} > (${task.createdAt} AT TIME ZONE ${s.timezone})::date`,
         sql`NOT EXISTS (SELECT 1 FROM notify_log n WHERE n.key = 'sensor-task:' || ${task.id}::text)`,
       ),

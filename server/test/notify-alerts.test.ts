@@ -38,7 +38,7 @@ beforeEach(async () => {
 /** Warsaw is UTC+1 in winter. */
 const local = (hhmm: string, day = "2026-11-28") => {
   const [hh, mm] = hhmm.split(":").map(Number);
-  return new Date(Date.UTC(2026, 10, Number(day.slice(8)), hh! - 1, mm!));
+  return new Date(Date.UTC(2026, Number(day.slice(5, 7)) - 1, Number(day.slice(8)), hh! - 1, mm!));
 };
 const target = (name: string, topics: string[]) =>
   h.ok("POST", "/api/notify/targets", { name, url: `ntfy://${name}`, topics, enabled: true }, 201);
@@ -253,6 +253,31 @@ describe("who gets what", () => {
     expect(calls()).toHaveLength(1);
     expect(calls()[0]!.body).toContain("At MIN since 2026-11-28");
     await sweepNotifications(t.db, t.app.config, local("07:01", "2026-11-30"));
+    expect(calls()).toHaveLength(1);
+  });
+
+  it("a sensor task whose due day passed all in quiet hours goes once when they next end", async () => {
+    await target("all", ["*"]);
+    await t.db.insert(task).values({
+      scopeType: "system",
+      scopeId: sysId,
+      kind: "top_up",
+      due: "2026-11-30",
+      source: "reading",
+      metric: "level_ok",
+      text: "At MIN since 2026-11-28",
+      createdAt: local("12:00"),
+    });
+    // The due day's only sweeps fall in quiet hours.
+    await sweepNotifications(t.db, t.app.config, local("05:00", "2026-11-30"));
+    await sweepNotifications(t.db, t.app.config, local("23:00", "2026-11-30"));
+    await sweepNotifications(t.db, t.app.config, local("06:59", "2026-12-01"));
+    expect(calls()).toHaveLength(0);
+    await sweepNotifications(t.db, t.app.config, local("07:00", "2026-12-01"));
+    expect(calls()).toHaveLength(1);
+    expect(calls()[0]!.body).toContain("At MIN since 2026-11-28");
+    await sweepNotifications(t.db, t.app.config, local("07:01", "2026-12-01"));
+    await sweepNotifications(t.db, t.app.config, local("07:00", "2026-12-02"));
     expect(calls()).toHaveLength(1);
   });
 
