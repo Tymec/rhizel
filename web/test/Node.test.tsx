@@ -196,6 +196,26 @@ describe("node page", () => {
     );
   });
 
+  it("?setup=1 (the list's Set up link) opens the setup sheet at once", async () => {
+    mockApi({
+      [`GET /api/nodes/${waiting.id}`]: {
+        ...potView,
+        ...waiting,
+        power: "usb" as const,
+        report_s: null,
+        config: null,
+        bad: { count: 0, last: null },
+        events: [],
+      },
+      "GET /api/systems": systems,
+      "GET /api/racks": [],
+      "GET /api/notify": { push_ready: true, targets: [], push: { public_key: "", devices: [] } },
+      "GET /api/settings": { timezone: "UTC" },
+    });
+    renderAt(<Node />, { path: "/nodes/:id", url: `/nodes/${waiting.id}?setup=1` });
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
   it("adopt wizard blocks binding a leak sensor until Urgent notifications are tested (WS-ALR-05)", async () => {
     const view = {
       ...potView,

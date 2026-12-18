@@ -143,6 +143,20 @@ function NodeDetail({ n, tz }: { n: NodeView; tz: string; wide?: boolean }) {
     }
   }, [searchParams, n.entities, setSearchParams]);
 
+  // "Set up" in the node list lands here with ?setup=1: open the setup sheet at once.
+  useEffect(() => {
+    if (searchParams.get("setup") === null) return;
+    if (n.status === "waiting") setSheet("adopt");
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("setup");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [searchParams, n.status, setSearchParams]);
+
   const sub = [
     n.id,
     roleWord(n.role),
