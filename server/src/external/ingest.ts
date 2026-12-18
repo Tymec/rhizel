@@ -1,4 +1,11 @@
-import { EXT_MESSAGES, EXT_METRIC_INFO, EXT_PAYLOAD_MAX_BYTES, evalExtPath, extValue } from "@rhizel/shared";
+import {
+  EXT_MESSAGES,
+  EXT_METRIC_INFO,
+  EXT_PAYLOAD_MAX_BYTES,
+  evalExtPath,
+  extValue,
+  parseExtPayload,
+} from "@rhizel/shared";
 import type { MqttClient } from "mqtt";
 import type { Db } from "../db/client.js";
 import type { EventBus } from "../events/bus.js";
@@ -72,23 +79,11 @@ export function createExtHandler(deps: ExtHandlerDeps) {
       return;
     }
     deps.writer.touch(device.id, text, at);
-    let doc: unknown = text;
-    const head = text.trimStart()[0];
-    if (head === "{" || head === "[") {
-      try {
-        doc = JSON.parse(text);
-      } catch {
-        counts.bad++;
-        deps.writer.bad(device.id, EXT_MESSAGES.notJson, at);
-        return;
-      }
-    } else if (head !== undefined && /^(-?\d|"|true$|false$|null$)/.test(text.trim())) {
-      // A bare JSON scalar (`21.5`, `"ON"`, `true`): its value, as a JSON one would be.
-      try {
-        doc = JSON.parse(text);
-      } catch {
-        doc = text;
-      }
+    const { doc, bad } = parseExtPayload(text);
+    if (bad) {
+      counts.bad++;
+      deps.writer.bad(device.id, EXT_MESSAGES.notJson, at);
+      return;
     }
     for (const m of device.mappings) {
       if (!m.targetType || !m.targetId) continue;
@@ -133,8 +128,17 @@ export type ExternalIngest = {
   flush(): Promise<void>;
   stop(): Promise<void>;
   topics(): string[];
+  /**
+   * Keeps `topic` subscribed while a peek listens (the test view); the returned function lets it go, and the topic
+   * is unsubscribed unless a device has it by then.
+   */
+  hold(topic: string): Promise<() => Promise<void>>;
+  /** The newest message seen on a subscribed topic since start (retained ones too), for the test view. */
+  lastMessage(topic: string): LastMessage | undefined;
   client: MqttClient;
 };
+
+export type LastMessage = { payload: Buffer; at: Date; retained: boolean };
 
 export type ExternalIngestOptions = {
   rate?: ExtRateOptions;
@@ -189,9 +193,16 @@ export async function startExternalIngest(deps: {
     reconnect: true,
     onError: (err) => log.warn({ err: String(err) }, "MQTT connection (external devices)"),
   });
-  client.on("message", (topic, payload, packet) => handler.handle(topic, payload, packet.retain));
+  const last = new Map<string, LastMessage>();
+  client.on("message", (topic, payload, packet) => {
+    handler.handle(topic, payload, packet.retain);
+    if (map.get(topic) && payload.length <= EXT_PAYLOAD_MAX_BYTES)
+      last.set(topic, { payload, at: new Date(), retained: packet.retain });
+  });
 
   let subscribed = new Set<string>();
+  /** Topics a peek listens to, with how many peeks hold each. */
+  const held = new Map<string, number>();
   const inBatches = async (topics: string[], fn: (t: string[]) => Promise<unknown>) => {
     for (let i = 0; i < topics.length; i += BATCH) await fn(topics.slice(i, i + BATCH));
   };
@@ -205,8 +216,11 @@ export async function startExternalIngest(deps: {
   /** Makes the subscriptions match the map. `all`: after a (re)connect, everything again (a clean session). */
   const sync = async (all: boolean) => {
     const want = new Set(map.topics());
-    const add = all ? [...want] : [...want].filter((t) => !subscribed.has(t));
-    const drop = all ? [] : [...subscribed].filter((t) => !want.has(t));
+    for (const t of last.keys()) if (!want.has(t)) last.delete(t);
+    const add = all
+      ? [...want, ...[...held.keys()].filter((t) => !want.has(t))]
+      : [...want].filter((t) => !subscribed.has(t));
+    const drop = all ? [] : [...subscribed].filter((t) => !want.has(t) && !held.has(t));
     if (drop.length) await inBatches(drop, (t) => client.unsubscribeAsync(t));
     if (add.length) await subscribe(add);
     subscribed = want;
@@ -264,6 +278,20 @@ export async function startExternalIngest(deps: {
       await writer.close();
     },
     topics: () => [...subscribed],
+    lastMessage: (topic) => last.get(topic),
+    async hold(topic) {
+      held.set(topic, (held.get(topic) ?? 0) + 1);
+      if (!subscribed.has(topic) && client.connected) await client.subscribeAsync(topic, { qos: 0 }).catch(() => {});
+      let released = false;
+      return async () => {
+        if (released) return;
+        released = true;
+        const n = (held.get(topic) ?? 1) - 1;
+        if (n > 0) return void held.set(topic, n);
+        held.delete(topic);
+        if (!subscribed.has(topic) && client.connected) await client.unsubscribeAsync(topic).catch(() => {});
+      };
+    },
     client,
   };
 }
