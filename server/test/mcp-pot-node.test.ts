@@ -1,11 +1,11 @@
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import type { PotType, TemplateView } from "@rhizel/shared";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { USER, withActor } from "../src/activity/context.js";
 import { addMaintenance } from "../src/care/logs.js";
-import { activity, nodeTemplate, sample } from "../src/db/schema.js";
+import { activity, node, nodeTemplate, sample } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 import { makeKey, mcpClient } from "./mcpClient.js";
@@ -211,6 +211,31 @@ describe("a node's pot settings over MCP", () => {
     expect(n.pot).toMatchObject({ trigger: expect.any(Object), button: expect.any(String), ports: expect.any(Object) });
     expect(n.pot).toHaveProperty("watch");
     expect((await okCall("list_nodes", {})).nodes.find((x: { id: string }) => x.id === nid)).toBeDefined();
+  });
+});
+
+describe("pots nobody is watching over MCP", () => {
+  it("list_not_watched names the pot and why, and leaves out the watched and the empty ones", async () => {
+    const lost = await potNode(t, { potType: "hydroculture", trigger: { mode: "after_days", days: 2 } });
+    const ago = new Date(Date.now() - 24 * 3600_000);
+    await t.db
+      .update(node)
+      .set({ name: "Window pot", conn: "asleep", connAt: ago, lastSeenAt: ago, reportS: 10_800 })
+      .where(eq(node.id, lost.nodeId));
+    const empty = await potNode(t, { potType: "water_culture", plant: false });
+    await t.db
+      .update(node)
+      .set({ conn: "asleep", connAt: ago, lastSeenAt: ago, reportS: 10_800 })
+      .where(eq(node.id, empty.nodeId));
+    const watched = await potNode(t, { potType: "water_culture" });
+    const { pots } = (await okCall("list_not_watched", {})) as {
+      pots: { system_id: string; node_name: string | null; reason: string; since: string | null }[];
+    };
+    const row = pots.find((x) => x.system_id === lost.systemId);
+    expect(row).toMatchObject({ node_name: "Window pot", reason: "offline" });
+    expect(row?.since).not.toBeNull();
+    expect(pots.some((x) => x.system_id === empty.systemId)).toBe(false);
+    expect(pots.some((x) => x.system_id === watched.systemId)).toBe(false);
   });
 });
 
