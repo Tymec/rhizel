@@ -235,10 +235,13 @@ export const nodes = {
       saveSub: "Use this node's settings on other pots",
       saved: (name: string) => `Saved ${name}`,
       noPot: "Attach the node to a soil, hydroculture, Kratky or water culture pot to set these.",
-      statusLight: "Status light",
+      quietHours: "Status light quiet hours",
+      quietGlobal: "Global",
+      quietOff: "Disabled",
+      quietCustom: "Custom",
+      quietFrom: "Quiet hours from",
+      quietTo: "Quiet hours to",
       followsGlobal: "Follows the global quiet hours",
-      ownLight: "Has its own quiet hours",
-      useGlobal: "Use the global quiet hours",
     },
     /** Settings › Nodes › Templates. */
     templates: {
