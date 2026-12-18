@@ -13,6 +13,7 @@ import {
   type TemplateView,
   type Trigger,
   type WatchState,
+  type WatchView,
 } from "@rhizel/shared";
 import { eq } from "drizzle-orm";
 import type { Executor } from "../db/client.js";
@@ -137,6 +138,8 @@ export async function potNodeView(
   desired: Record<string, unknown> | null | undefined,
   systemId: string | undefined,
   now: Date,
+  /** Every pot's watch state, worked out once for a batch of nodes. */
+  watches?: Map<string, WatchView>,
 ): Promise<PotNodeView | null> {
   if (r.role !== "pot" || r.power !== "battery") return null;
   const potType = await attachedPotType(db, systemId);
@@ -146,7 +149,7 @@ export async function potNodeView(
   let watch: WatchState = { state: "none", reason: null, since: null };
   if (systemId && !potType) watch = { state: "none", reason: "not_pot", since: null };
   else if (systemId) {
-    const w = (await potWatch(db, now)).get(systemId);
+    const w = (watches ?? (await potWatch(db, now))).get(systemId);
     if (w && w.node_id === r.id) watch = { state: w.state, reason: w.reason, since: w.since };
   }
   return {

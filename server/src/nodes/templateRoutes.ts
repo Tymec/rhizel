@@ -5,7 +5,7 @@ import { clockNow } from "../clock.js";
 import { timezoneFor } from "../settings/service.js";
 import { requireRuntime } from "./service.js";
 import { applyTemplate, createTemplate, deleteTemplate, listTemplates, updateTemplate } from "./templates.js";
-import { getNode } from "./views.js";
+import { getNodes } from "./views.js";
 
 /** The id of an own template, or the key of a built-in (which the service refuses to change). */
 const Params = z.object({ id: z.string().min(1).max(40) });
@@ -28,6 +28,6 @@ export const templateRoutes: FastifyPluginAsyncZod = async (app) => {
     const tz = await timezoneFor(app.db, app.config);
     await app.db.transaction((tx) => applyTemplate(tx, rt, req.body.node_ids, req.body.template, tz));
     const missing = app.nodes?.missingLogins ?? new Set<string>();
-    return { nodes: await Promise.all(req.body.node_ids.map((id) => getNode(app.db, missing, id, clockNow()))) };
+    return { nodes: await getNodes(app.db, missing, req.body.node_ids, clockNow()) };
   });
 };

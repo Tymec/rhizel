@@ -8,6 +8,7 @@ import {
   type NodeCreatedView,
   type NodePotPatch,
   type NodeUpdate,
+  PASSIVE_POT_TYPES,
   portFitsPotType,
 } from "@rhizel/shared";
 import { and, eq, isNull } from "drizzle-orm";
@@ -172,10 +173,15 @@ export async function updateNodePot(tx: Executor, id: string, patch: NodePotPatc
   if (r.power !== "battery") throw new ConflictError("Only battery nodes have pot settings");
   if (patch.ports) {
     const type = await attachedPotType(tx, (await attachedSystems(tx, [id])).get(id)?.id);
-    if (type)
+    const ports = patch.ports;
+    if (type) {
       for (const side of ["a", "b"] as const)
-        if (!portFitsPotType(patch.ports[side], type))
+        if (!portFitsPotType(ports[side], type))
           throw new ConflictError(`This port doesn't fit a ${POT_WORDS[type]} pot`);
+    } else if (!PASSIVE_POT_TYPES.some((t) => portFitsPotType(ports.a, t) && portFitsPotType(ports.b, t))) {
+      // On no pot yet: they must fit some pot; adopting checks them against the one it goes on.
+      throw new ConflictError("These ports don't fit any one pot");
+    }
   }
   const before = { trigger: r.potTrigger, button: r.potButton, ports: r.potPorts };
   const after = {

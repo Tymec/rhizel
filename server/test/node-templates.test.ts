@@ -223,6 +223,19 @@ describe("templates", () => {
     expect(res.json().error.message).toMatch(/This template is for soil pots/);
   });
 
+  it("PATCH pot on a node on no pot refuses ports that fit no pot; adopting re-checks the stored ports", async () => {
+    const n = await newNode("soil_pot");
+    const none = await h.api("PATCH", `/api/nodes/${n.id}/pot`, { ports: { a: "moisture", b: "float" } });
+    expect(none.statusCode).toBe(409);
+    expect(none.json().error.message).toBe("These ports don't fit any one pot");
+    await h.ok("PATCH", `/api/nodes/${n.id}/pot`, { ports: { a: "float", b: "none" } });
+    const res = await h.api("POST", `/api/nodes/${n.id}/adopt`, { bindings: n.bindings });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.message).toBe("This port doesn't fit a soil pot");
+    // Its own fitting settings in the same adopt replace the stored ones.
+    await h.ok("POST", `/api/nodes/${n.id}/adopt`, { bindings: n.bindings, template: { builtin: "soil_pot" } });
+  });
+
   it("PATCH pot changes the button at once and marks the node edited", async () => {
     const n = await adopted("soil_pot", { template: { builtin: "soil_pot" } });
     const res = (await h.ok("PATCH", `/api/nodes/${n.id}/pot`, { button: "misted" })) as NodeView;

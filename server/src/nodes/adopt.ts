@@ -148,6 +148,15 @@ async function applyAdoptOrBindings(
       pot = { settings, ref: refColumns(potInput.pot ? null : (potInput.template ?? null)) };
     }
   }
+  // Ports the node already has (set while it was on no pot or on another pot type) must fit the pot it goes on.
+  if (!pot && r.potPorts && sysIds.length) {
+    const [s] = await tx.select({ type: system.type }).from(system).where(inArray(system.id, sysIds));
+    const potType = s && (PASSIVE_POT_TYPES as readonly string[]).includes(s.type) ? (s.type as PotType) : null;
+    if (potType)
+      for (const side of ["a", "b"] as const)
+        if (!portFitsPotType(r.potPorts[side], potType))
+          throw new ConflictError(`This port doesn't fit a ${POT_WORDS[potType]} pot`);
+  }
 
   const now = clockNow();
   const existingOpen = await tx
