@@ -230,11 +230,13 @@ describe("templates", () => {
       return real(topic, payload, opts);
     };
     // The activity row is written after the config: failing it rolls back the whole adopt.
-    await t.db.execute(sql.raw(`
+    await t.db.execute(
+      sql.raw(`
       CREATE FUNCTION test_fail_adopt() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN RAISE EXCEPTION 'adopt fails'; END $$;
       CREATE TRIGGER test_fail_adopt BEFORE INSERT ON activity FOR EACH ROW
-      WHEN (NEW.action = 'node.adopt' AND NEW.target_id = '${n.id}') EXECUTE FUNCTION test_fail_adopt();`));
+      WHEN (NEW.action = 'node.adopt' AND NEW.target_id = '${n.id}') EXECUTE FUNCTION test_fail_adopt();`),
+    );
     try {
       const res = await h.api("POST", `/api/nodes/${n.id}/adopt`, {
         bindings: n.bindings,
