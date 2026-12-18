@@ -92,6 +92,15 @@ describe("Add device", () => {
     expect(await within(dialog).findByText(new RegExp(X.device.nothingYet))).toBeInTheDocument();
   });
 
+  it("asks to listen before the first message, without saying the device has no readings", async () => {
+    mockApi({ ...base, ...places, "GET /api/external": external() });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Windowsill sensor" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(X.device.notListened)).toBeInTheDocument();
+    expect(within(dialog).queryByText(X.device.noReadings)).toBeNull();
+  });
+
   it("asks once before deleting", async () => {
     const calls = mockApi({
       ...base,

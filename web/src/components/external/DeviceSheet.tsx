@@ -1,5 +1,6 @@
 import {
   EXT_MESSAGES,
+  EXT_METRIC_INFO,
   EXT_OFF_WORDS,
   EXT_ON_WORDS,
   EXT_STALE_DEFAULT_S,
@@ -200,7 +201,10 @@ export function DeviceSheet({ device, onClose }: { device: ExtDeviceView | null;
   const leaves = message?.values ?? [];
   const rowOf = (r: DraftReading) => ({
     where: r.place?.name || X.page.notPlaced,
-    warn: r.alert_min !== null || r.alert_max !== null ? R.rowWarn(r.alert_min, r.alert_max, "") : null,
+    warn:
+      r.alert_min !== null || r.alert_max !== null
+        ? R.rowWarn(r.alert_min, r.alert_max, r.metric ? EXT_METRIC_INFO[r.metric].unit : "")
+        : null,
   });
 
   return (
@@ -272,7 +276,7 @@ export function DeviceSheet({ device, onClose }: { device: ExtDeviceView | null;
                   {listenError}
                 </p>
               ) : (
-                <p className="muted small">{peek.isPending ? D.listening : D.noReadings}</p>
+                <p className="muted small">{peek.isPending ? D.listening : D.notListened}</p>
               )}
               {message && !message.json && <p className="muted small">{D.notJson}</p>}
               <button
@@ -338,6 +342,7 @@ export function DeviceSheet({ device, onClose }: { device: ExtDeviceView | null;
                           <span className="kit-row-sub ellipsis">
                             {R.row(r.path, row.where)}
                             {r.shown ? ` · ${r.shown}` : ""}
+                            {row.warn ? ` · ${row.warn}` : ""}
                           </span>
                         </span>
                       </button>

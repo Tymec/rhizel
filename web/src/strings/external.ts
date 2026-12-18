@@ -90,6 +90,7 @@ const X = {
     noValues: "No values to pick from here.",
     readings: "Readings",
     noReadings: "No readings yet. Listen, then pick a value.",
+    notListened: "Listen to see what the device sends now.",
     pickHelp:
       "Values Rhizel can't use (battery, link quality) can still be tapped; the reading then says it isn't one of the kinds Rhizel reads.",
     unreadable: (path: string) => `${path || "This value"} isn't one of the kinds Rhizel reads, so it can't be added.`,
@@ -176,6 +177,12 @@ const X = {
     adjustHint: "For a sensor that reports tenths, or reads a little off. Result = value × multiply + add.",
     limits: "Warn me when it's outside",
     limitsFold: "Tell me when it's outside",
+    limitsMeta: (min: number | null, max: number | null, unit: string) =>
+      min !== null && max !== null
+        ? `${min}–${max} ${unit}`.trim()
+        : min !== null
+          ? `from ${min} ${unit}`.trim()
+          : `up to ${max} ${unit}`.trim(),
     from: "From",
     to: "To",
     limitsHint:

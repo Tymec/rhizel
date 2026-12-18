@@ -195,7 +195,14 @@ export function ReadingSheet({
           </div>
         </Fold>
         {info?.limits && (
-          <Fold label={R.limitsFold} meta={lo !== null || hi !== null ? "On" : undefined}>
+          <Fold
+            label={R.limitsFold}
+            meta={
+              (lo !== null && lo !== "bad") || (hi !== null && hi !== "bad")
+                ? R.limitsMeta(lo === "bad" ? null : lo, hi === "bad" ? null : hi, info.unit)
+                : undefined
+            }
+          >
             <div className="stack">
               <div className="two-fields">
                 <TextField

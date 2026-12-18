@@ -167,7 +167,14 @@ export function TopicBrowser({
               </button>
             </div>
             {source.kind === "login" && (
-              <p className="muted small">{logins.find((l) => l.id === source.id)?.prefixes.join(", ")}</p>
+              <p className="muted small">
+                <code>
+                  {logins
+                    .find((l) => l.id === source.id)
+                    ?.prefixes.map((p) => `${p}/#`)
+                    .join(", ")}
+                </code>
+              </p>
             )}
           </div>
         )}
