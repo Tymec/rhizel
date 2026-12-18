@@ -100,6 +100,27 @@ describe("the wait for the answer", () => {
     }
   });
 
+  it("the server's own wake reply reaches the sim, which stores it", async () => {
+    const { id } = await soilPot();
+    // The real WakeReply answers this wake (the other tests answer by hand or not at all).
+    await ingest.stop();
+    const live = await startIngest(t.db, t.app.nodes!, { warn() {}, debug() {} }, undefined, {
+      config: t.app.config,
+      settle: () => t.app.rules.idle(),
+    });
+    try {
+      const started = Date.now();
+      await t.app.sims.wake(id);
+      expect(Date.now() - started).toBeLessThan(1900);
+      const stored = (await simOf(id)).attention;
+      expect(stored).toMatchObject({ state: expect.any(String), color: expect.stringMatching(/^#/) });
+      expect(await until(async () => (await liveness(id)) === "asleep")).toBe(true);
+    } finally {
+      await live.stop();
+      ingest = await startIngest(t.db, t.app.nodes!, { warn() {}, debug() {} });
+    }
+  });
+
   it("with no answer it sleeps after 2 s", async () => {
     const { id } = await soilPot();
     const started = Date.now();

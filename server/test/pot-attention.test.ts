@@ -1,3 +1,4 @@
+import { CmdSchema } from "@rhizel/protocol";
 import { addDays, todayIn } from "@rhizel/shared";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -99,6 +100,8 @@ describe("wake reply", () => {
     expect(r).toHaveLength(1);
     expect(r[0]!.at - start).toBeGreaterThanOrEqual(300);
     expect(r[0]!.body).toMatchObject({ cmd: "set_attention", args: { state: "ok" } });
+    // The protocol's command shape: a short `req` the node answers under.
+    expect(CmdSchema.safeParse(r[0]!.body).success).toBe(true);
     const [n] = await t.db.select().from(node).where(eq(node.id, p.nodeId));
     expect(n!.lastAttention).toBe("ok");
   });

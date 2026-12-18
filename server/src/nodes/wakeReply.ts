@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { topic } from "@rhizel/protocol";
 import { SETTINGS_DEFAULTS } from "@rhizel/shared";
 import { eq } from "drizzle-orm";
@@ -81,9 +81,13 @@ export class WakeReply {
       const { state, since } = await computeNodeAttention(db, nodeId, now, settings.timezone, config);
       const color = (settings.status_light_colors ?? SETTINGS_DEFAULTS.status_light_colors)[state];
       const args = { state, color, ...(since !== null && { since }) };
-      await rt.publish(topic.cmd(nodeId), JSON.stringify({ cmd: "set_attention", id: randomUUID(), args }), {
-        retain: false,
-      });
+      await rt.publish(
+        topic.cmd(nodeId),
+        JSON.stringify({ req: randomBytes(4).toString("hex"), cmd: "set_attention", args }),
+        {
+          retain: false,
+        },
+      );
       await db.update(node).set({ lastAttention: state }).where(eq(node.id, nodeId));
     } catch (err) {
       this.deps.log.warn({ err: String(err), node: nodeId }, "answering a node's wake failed");
