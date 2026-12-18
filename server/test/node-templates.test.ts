@@ -70,6 +70,20 @@ describe("templates", () => {
     expect(own[1]!.node_count).toBe(0);
   });
 
+  it("refuses a pot type change while nodes use the template (409); allows it once none do", async () => {
+    const tpl = await makeTemplate();
+    const n = await adopted("soil_pot", { template: { id: tpl.id } });
+    const floats = { pot_type: "kratky", ports: { a: "float", b: "none" } };
+    const res = await h.api("PATCH", `/api/node-templates/${tpl.id}`, floats);
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.message).toBe("Nodes use this template: its pot type can't change");
+    expect(await h.api("PATCH", `/api/node-templates/${tpl.id}`, { name: uniq("Renamed") })).toMatchObject({
+      statusCode: 200,
+    });
+    await t.db.update(node).set({ templateId: null }).where(eq(node.id, n.id));
+    expect((await h.api("PATCH", `/api/node-templates/${tpl.id}`, floats)).statusCode).toBe(200);
+  });
+
   it("creates, renames and deletes an own template", async () => {
     const tpl = await makeTemplate();
     expect(tpl).toMatchObject({ builtin: false, pot_type: "soil_pot", button: "watered", report_s: 10_800 });

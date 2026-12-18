@@ -40,6 +40,7 @@ export type TemplateNodeDiff = {
 
 const BUILTIN_KEYS: readonly string[] = PASSIVE_POT_TYPES;
 const NAME_TAKEN = "A template with this name already exists";
+const POT_TYPE_IN_USE = "Nodes use this template: its pot type can't change";
 const templateRef = (v: TemplateView) => ({ type: "node_template", id: v.id ?? v.key, label: v.name });
 
 /** Nodes using each own template, and each built-in (removed nodes excluded). */
@@ -130,6 +131,9 @@ export async function updateTemplate(
   });
   if (!merged.success) throw invalid(merged.error.issues[0]?.message ?? "Not a valid template", merged.error.issues);
   const next = merged.data;
+  // A node's copy was checked against its pot's type: the template's can't move under it.
+  if (next.pot_type !== before.pot_type && ((await nodeCounts(tx)).get(id) ?? 0) > 0)
+    throw new ConflictError(POT_TYPE_IN_USE);
   if (next.name !== before.name) await assertNameFree(tx, next.name, id);
   try {
     await tx
