@@ -1,0 +1,41 @@
+{
+  "topic": "rhizel/rz-pot-3c7a52/meta",
+  "payload": {
+    "v": 1,
+    "id": "rz-pot-3c7a52",
+    "role": "pot",
+    "power": "battery",
+    "report_s": 10800,
+    "entities": [
+      {
+        "id": "level_pot",
+        "kind": "binary_sensor",
+        "class": "water_level"
+      },
+      {
+        "id": "battery",
+        "kind": "sensor",
+        "class": "battery",
+        "unit": "%"
+      },
+      {
+        "id": "air_temp",
+        "kind": "sensor",
+        "class": "temperature",
+        "unit": "°C"
+      },
+      {
+        "id": "air_rh",
+        "kind": "sensor",
+        "class": "humidity",
+        "unit": "%"
+      },
+      {
+        "id": "light",
+        "kind": "sensor",
+        "class": "illuminance",
+        "unit": "lux"
+      }
+    ]
+  }
+}

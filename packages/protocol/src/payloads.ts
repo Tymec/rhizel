@@ -236,6 +236,10 @@ export const ConfigRejectedDataSchema = z.looseObject({
 });
 export type ConfigRejectedData = z.infer<typeof ConfigRejectedDataSchema>;
 
+// A short press of a battery node's button: no payload, the action is the server's choice.
+export const ButtonPressDataSchema = z.object({}).strict();
+export type ButtonPressData = z.infer<typeof ButtonPressDataSchema>;
+
 // Protocol v0.6 safety command args & event data schemas (M5c)
 export const SafetyAckArgsSchema = z.looseObject({
   scope: z.enum(["latch", "cap"]).optional(),

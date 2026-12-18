@@ -8,7 +8,7 @@
     "report_s": 3600,
     "entities": [
       {
-        "id": "level_roots_dry",
+        "id": "level_pot",
         "kind": "binary_sensor",
         "class": "water_level"
       },

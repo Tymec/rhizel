@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ButtonPressDataSchema,
   CalibrateEcArgsSchema,
   CalibrateMoistureArgsSchema,
   CalibratePhArgsSchema,
@@ -185,6 +186,17 @@ describe("v0.5 command & event schemas", () => {
         temp_c: 22.1,
       }).success,
     ).toBe(true);
+  });
+});
+
+describe("button_press event", () => {
+  it("button_press data must be empty", () => {
+    expect(ButtonPressDataSchema.safeParse({}).success).toBe(true);
+    expect(ButtonPressDataSchema.safeParse({ held_ms: 40 }).success).toBe(false);
+  });
+  it("button_press without ts is still valid (server falls back to arrival)", () => {
+    const r = parsePayload("event", buf({ type: "button_press", data: {} }));
+    expect(r.ok).toBe(true);
   });
 });
 

@@ -86,12 +86,12 @@ describe("state", () => {
     const nid = id("pot");
     await send(`rhizel/${nid}/meta`, potMeta(nid));
     await send(`rhizel/${nid}/e/battery/state`, { val: 82, volts: 3.91, q: "ok", ts: ts("2026-11-25T11:30:00Z") });
-    await send(`rhizel/${nid}/e/level_min/state`, { val: true });
+    await send(`rhizel/${nid}/e/level_pot/state`, { val: true });
     const b = await samples(nid, "battery");
     expect(b).toHaveLength(1);
     expect(new Date(b[0]!.time).toISOString()).toBe("2026-11-25T11:30:00.000Z");
     expect(b[0]).toMatchObject({ value: 82, quality: "ok", data: { volts: 3.91 } });
-    const l = await samples(nid, "level_min");
+    const l = await samples(nid, "level_pot");
     expect(l[0]).toMatchObject({ value: 1 });
     expect(new Date(l[0]!.time).toISOString()).toBe(now.toISOString());
   });
