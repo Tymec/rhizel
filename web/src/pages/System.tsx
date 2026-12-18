@@ -125,6 +125,19 @@ export function System() {
         hideCaption
         onEmpty={retired ? undefined : setSpot}
       />
+      {usedSpots > 0 && activeSiteKeys.length <= 4 && (
+        <div className="kit-card">
+          {activeSiteKeys.flatMap((k) =>
+            (occupants[k] ?? []).map((o) => (
+              <Link key={o.id} to={`/plants/${o.id}`} className="kit-row">
+                <span className="kit-row-main kit-row-title ellipsis">{o.name}</span>
+                <span className="muted small">{siteLabel(s.layout, k)}</span>
+                <Icon name="forward" size={16} className="kit-row-chevron" />
+              </Link>
+            )),
+          )}
+        </div>
+      )}
     </section>
   );
   const careSection = !retired && (
