@@ -96,6 +96,8 @@ export function ChartView({ source, height = 260 }: { source: ChartSource; heigh
         <Skeleton kind="rows" rows={4} />
       ) : !s.points.length && !s.manual.length ? (
         <p className="muted chart-empty">{T.empty}</p>
+      ) : s.points.length + s.manual.length < 2 ? (
+        <p className="muted chart-empty">{T.onlyOne}</p>
       ) : (
         <Chart
           series={s}
