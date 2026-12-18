@@ -2,7 +2,7 @@
 .ext-page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4, 16px);
+  gap: 16px;
 }
 .ext-head {
   display: flex;
@@ -37,7 +37,7 @@
   justify-content: space-between;
 }
 .ext-empty {
-  border: 1px dashed var(--hairline, #c9cfc6);
+  border: 1px dashed var(--line);
   border-radius: var(--r-md);
   padding: 16px;
   display: flex;
@@ -65,18 +65,18 @@
   background: currentColor;
 }
 .ext-dot-ok {
-  color: #4f8a5b;
+  color: var(--accent);
 }
 .ext-dot-warn {
-  color: #c98a1b;
+  color: var(--warn);
 }
 .ext-dot-never {
   background: transparent;
-  border: 1.5px dashed #8a9188;
+  border: 1.5px dashed var(--muted);
 }
 .ext-dot-off {
   background: transparent;
-  border: 1.5px solid #8a9188;
+  border: 1.5px solid var(--muted);
 }
 .ext-line {
   display: flex;
@@ -85,12 +85,12 @@
   align-items: baseline;
 }
 .ext-age {
-  color: var(--muted, #66705f);
+  color: var(--muted);
   font-size: var(--fs-md);
   white-space: nowrap;
 }
 .ext-warn {
-  color: #9a6a0e;
+  color: var(--warn);
 }
 .ext-note {
   margin: 0;
@@ -131,7 +131,7 @@
 .ext-payload {
   margin: 0;
   padding: 8px 12px;
-  background: var(--surface-2, #f1f3ee);
+  background: var(--surface-2);
   border-radius: var(--r-sm);
   font-family: ui-monospace, monospace;
   font-size: var(--fs-sm);
@@ -139,7 +139,7 @@
   max-height: 160px;
   width: 100%;
   white-space: pre-wrap;
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 .ext-pick {
   display: flex;
@@ -152,12 +152,12 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--hairline, #dde1d8);
+  border: 1px solid var(--line);
   border-radius: var(--r-md);
   overflow: hidden;
 }
 .ext-grid li + li {
-  border-top: 1px solid var(--hairline, #dde1d8);
+  border-top: 1px solid var(--line);
 }
 .ext-leaf {
   display: grid;
@@ -179,7 +179,7 @@
   font-variant-numeric: tabular-nums;
 }
 .ext-leaf-act {
-  color: var(--accent, #4f8a5b);
+  color: var(--accent);
   font-size: var(--fs-md);
 }
 .ext-prefix {
@@ -197,7 +197,7 @@
   margin: 0;
 }
 .ext-facts dt {
-  color: var(--muted, #66705f);
+  color: var(--muted);
 }
 .ext-facts dd {
   margin: 0;
@@ -211,10 +211,10 @@
   align-items: baseline;
   padding: 12px;
   border-radius: var(--r-sm);
-  background: var(--surface-2, #f1f3ee);
+  background: var(--surface-2);
 }
 .ext-shows[data-state="error"] b {
-  color: #9a6a0e;
+  color: var(--warn);
 }
 .ext-chips {
   display: flex;
@@ -227,14 +227,14 @@
   gap: 4px;
   padding: 2px 8px;
   border-radius: var(--r-pill);
-  background: var(--surface-2, #f1f3ee);
+  background: var(--surface-2);
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
   border: 1px solid transparent;
 }
 .ext-chip-stale {
-  color: var(--muted, #66705f);
-  border: 1px dashed #a3aa9c;
+  color: var(--muted);
+  border: 1px dashed var(--muted);
   background: transparent;
 }
 .ext-chip {
@@ -253,11 +253,26 @@
 .env-source-row {
   text-decoration: none;
   color: inherit;
-  border: 1px solid var(--hairline, #dde1d8);
+  border: 1px solid var(--line);
   border-radius: var(--r-md);
 }
+/* The chips drop under the area's name when the row is too narrow, so the name never wraps for them. */
+.area-h:has(> .area-h-chips) {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.area-h:has(> .area-h-chips) > h2 {
+  flex: none;
+  max-width: 100%;
+}
 .area-h-chips {
-  margin-left: 8px;
+  margin-left: 4px;
+}
+.section-h:has(> .area-h > .area-h-chips) > :not(.area-h) {
+  flex: none;
+}
+.section-h:has(> .area-h > .area-h-chips) .link-button {
+  white-space: nowrap;
 }
 .ext-chip {
   position: relative;
@@ -296,6 +311,7 @@
 }
 .ext-topic {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   width: 100%;
@@ -310,16 +326,18 @@
 }
 .ext-topic:disabled {
   cursor: default;
-  opacity: 0.6;
+}
+.ext-topic:disabled code {
+  color: var(--muted);
 }
 .ext-topic:not(:disabled):hover {
   background: var(--surface-2);
 }
 .ext-topic-main {
+  flex: 1 1 200px;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  flex: 1;
   min-width: 0;
 }
 .ext-topic-main code {
@@ -328,7 +346,7 @@
 }
 .ext-topic-mark {
   flex: none;
-  max-width: 45%;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   background: var(--surface-2);
@@ -336,4 +354,16 @@
 }
 .ext-browse-open {
   justify-self: start;
+}
+
+/* The reading sheet's kinds: a plain group, not a framed fieldset. */
+.ext-metrics {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.ext-metrics > legend {
+  padding: 0;
+  margin-bottom: 8px;
 }
