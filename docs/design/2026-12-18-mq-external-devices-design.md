@@ -386,6 +386,15 @@ not JSON) and the device already reading it. Bounded and in memory only: one bro
 topics per prefix (`truncated`). It stores and creates nothing. The prefix follows a login's rules (never `rhizel`,
 `$…`, a wildcard, `%` or a trailing `/`), and topics a device may not read are never listed.
 
+In the device sheet, **Browse topics** under the Topic field opens it as a second sheet: "Listen under" chips, one
+per broker login (the one whose prefixes hold the typed topic first) and **Another prefix** (a prefix field, checked
+as you type; the only choice without logins), then **Listen for 10 seconds**. The topics heard are rows (the topic in
+monospace, up to three values and how long ago); a topic another device reads shows "Read by <device>" and can't be
+picked (a topic belongs to one device). Picking one fills the Topic and puts its values under **Pick a value**, with
+a note that these are the values heard while browsing; Listen shows the whole message. Plain states for nothing
+heard, more topics than listed (a narrower prefix), another browse running (429), no broker (503) and a login that
+is gone (404). Rows and chips are 44 px tall on a phone.
+
 ## MCP (same milestone)
 
 New (six):
