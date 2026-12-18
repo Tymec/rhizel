@@ -1,6 +1,6 @@
 import type { NodeListItem } from "@rhizel/shared";
-import { binding } from "../src/db/schema.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { binding } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 import { potNode } from "./nodeHelpers.js";

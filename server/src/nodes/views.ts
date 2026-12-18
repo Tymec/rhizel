@@ -56,8 +56,7 @@ export async function attachedSystems(
   const out = new Map<string, { id: string; name: string; type: string }>();
   for (const r of rows) {
     const had = out.get(r.nodeId);
-    const better =
-      !had || (isPot(r.type) && !isPot(had.type)) || (isPot(r.type) === isPot(had.type) && r.id < had.id);
+    const better = !had || (isPot(r.type) && !isPot(had.type)) || (isPot(r.type) === isPot(had.type) && r.id < had.id);
     if (better) out.set(r.nodeId, { id: r.id, name: r.name, type: r.type });
   }
   return out;
