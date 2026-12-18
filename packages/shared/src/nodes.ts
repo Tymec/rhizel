@@ -11,6 +11,7 @@ import {
 import { z } from "zod";
 import { aliasesField } from "./aliases.js";
 import { HHMM } from "./notify.js";
+import type { PotNodeView } from "./potNode.js";
 
 export { isRiskyEntity, LIGHT_STATES, type LightState, LightStateSchema, type StatusLightColors };
 
@@ -259,6 +260,8 @@ export type NodeView = NodeListItem & {
   /** Latest validated safety state payload from `rhizel/<id>/safety` (M5c). */
   safety?: SafetyPayload | null;
   safety_at?: string | null;
+  /** Pot-node settings and watch state; null on a node that is not a pot node. */
+  pot: PotNodeView | null;
 };
 
 /** POST /api/nodes, POST /api/nodes/:id/password: the only time the password is ever sent. */

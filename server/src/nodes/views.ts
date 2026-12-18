@@ -267,5 +267,6 @@ export async function getNode(db: Executor, missing: Set<string>, id: string, no
     risky: ents.some((e) => !e.goneAt && isRiskyEntity({ kind: e.kind, class: e.class ?? undefined })),
     safety: r.safety ?? null,
     safety_at: iso(r.safetyAt),
+    pot: null,
   };
 }

@@ -36,6 +36,8 @@ export const ProfileSchema = z.object({
   dli: RangeSchema.optional(),
   /** Days a plant takes to settle in after a repot, division or a new medium (no feeding meanwhile). */
   recovery_days: z.number().int().min(1).max(180).optional(),
+  /** Soil moisture, percent, at or below which a soil pot counts as dry (a pot node's Water task). */
+  dry_pct: z.number().int().min(0).max(100).optional(),
   notes: z.string().optional(),
 });
 export type Profile = z.infer<typeof ProfileSchema>;

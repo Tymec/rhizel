@@ -181,6 +181,13 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
   "node.calibrate": (d) => T.calibrated(d.entity_id ? entityWords(String(d.entity_id)) : T.probe),
   "node.identify": () => "Blinked node light",
   "node.test_light": () => "Tested node status light",
+  "node.button": () => "Pressed the node's button",
+  "node_template.create": () => "Added node template",
+  "node_template.update": () => "Changed node template",
+  "node_template.delete": () => "Deleted node template",
+  "node.apply_template": () => "Applied a node template",
+  "node.pot": () => "Changed pot node settings",
+  "plant.dry_level": () => "Changed dry level",
   "safety.ack": () => SA.ack,
   "safety.silence": (d) => SA.silence(num(d.minutes) || 15),
   "safety.maintenance": (d) =>

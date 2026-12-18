@@ -103,4 +103,5 @@ export const potView: NodeView = {
     },
   },
   risky: false,
+  pot: null,
 };
