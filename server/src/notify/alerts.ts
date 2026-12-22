@@ -1,8 +1,10 @@
 import {
   type AlertKind,
+  type AlertScope,
   type AlertSeverity,
   addDays,
   alertMessage,
+  alertStaysWhileAway,
   alertTopic,
   CARE_KIND_WORDS,
   type CareKind,
@@ -19,7 +21,7 @@ import { and, eq, gte, isNotNull, isNull, like, lte, sql } from "drizzle-orm";
 import type { Config } from "../config.js";
 import type { Executor } from "../db/client.js";
 import { alert, notifyLog, system, task } from "../db/schema.js";
-import { type AlertChange, type AlertRow, alertView } from "../rules/alerts.js";
+import { type AlertChange, type AlertRow, alertView, scopeInfo } from "../rules/alerts.js";
 import { getSettings } from "../settings/service.js";
 import { dispatch } from "./dispatch.js";
 
@@ -28,9 +30,7 @@ const URGENT_REPEAT_MS = 30 * 60_000;
 /** Leak-class safety criticals repeat every 5 min until acknowledged (WS-ALR-01). */
 const LEAK_REPEAT_MS = 5 * 60_000;
 const repeatMsFor = (a: Pick<AlertRow, "kind" | "severity">) =>
-  isLeakClassAlert({ kind: a.kind as AlertKind, severity: a.severity as AlertSeverity })
-    ? LEAK_REPEAT_MS
-    : URGENT_REPEAT_MS;
+  isLeakClassAlert(typed(a)) ? LEAK_REPEAT_MS : URGENT_REPEAT_MS;
 /** A sensor task held by quiet hours is still worth sending the next morning only if it's this fresh. */
 const TASK_FRESH_MS = 24 * 3600_000;
 /** A send that reached no destination is tried again this often; Warnings and Node health give up after an hour. */
@@ -41,6 +41,35 @@ const quietNow = (s: Settings, now: Date) => inQuietHours(localClock(now, s.time
 const mayNotify = (s: Settings, test: boolean) => !test || s.notify_test_systems;
 const sentOk = (r: Record<string, string>) => Object.values(r).includes("ok");
 
+const typed = (a: Pick<AlertRow, "kind" | "severity">) => ({
+  kind: a.kind as AlertKind,
+  severity: a.severity as AlertSeverity,
+});
+/** Away mode holds this alert's notification until the grower is back. */
+const heldByAway = (s: Settings, a: AlertRow, now: Date) =>
+  isAway(s.away, todayIn(s.timezone, now)) && !alertStaysWhileAway(typed(a));
+
+/** The other level mark's open alert on the same water: one of the two speaks, the critical one. */
+async function openLevelAlert(db: Executor, a: AlertRow, kind: AlertKind): Promise<AlertRow | null> {
+  const open = await db
+    .select()
+    .from(alert)
+    .where(and(eq(alert.kind, kind), eq(alert.test, a.test), isNull(alert.closedAt)));
+  const same = open.find((x) => x.scopeType === a.scopeType && x.scopeId === a.scopeId);
+  if (same) return same;
+  // One mark may be bound to the reservoir and the other to its system. Two reservoirs are never the same water.
+  const owner = async (x: AlertRow) => (await scopeInfo(db, x.scopeType as AlertScope, x.scopeId)).ownerSystemId;
+  for (const x of open) {
+    if (x.scopeType === a.scopeType) continue;
+    const mine = await owner(a);
+    if (mine && mine === (await owner(x))) return x;
+  }
+  return null;
+}
+/** A low-water alert is quiet while the critical one is open for the same water. */
+export const quietedByCritical = async (db: Executor, a: AlertRow): Promise<boolean> =>
+  a.kind === "level_low" && !!(await openLevelAlert(db, a, "level_critical"));
+
 async function send(db: Executor, config: Config, a: AlertRow, closed = false): Promise<boolean> {
   const m = alertMessage(await alertView(db, a), { baseUrl: config.publicBaseUrl, closed });
   return sentOk(await dispatch(db, config, m));
@@ -48,8 +77,10 @@ async function send(db: Executor, config: Config, a: AlertRow, closed = false): 
 
 /**
  * What an alert change sends (design §3): Urgent at once, quiet hours or not; Warnings and Node health at once
- * outside quiet hours, else held for the morning. A lowered alert sends nothing; a closed one only when it was an
- * Urgent the grower heard about ("back to 24.8 °C"). Test systems stay quiet unless Settings › Developer says so.
+ * outside quiet hours, else held for the morning. While away, what can wait is held until the grower is back. Low and
+ * critical water on the same reservoir send as one: the critical alert speaks while it is open. A lowered alert sends
+ * nothing; a closed one only when it was an Urgent the grower heard about ("back to 24.8 °C"). Test systems stay quiet
+ * unless Settings › Developer says so.
  */
 export async function notifyAlert(
   db: Executor,
@@ -62,12 +93,27 @@ export async function notifyAlert(
   if (!mayNotify(s, a.test)) return;
   if (change === "closed") {
     // Whoever heard it was urgent hears it's over, even if it came down to a warning first.
-    if (a.urgentSent) await send(db, config, a, true);
+    if (!a.urgentSent) return;
+    const other =
+      a.kind === "level_low" || a.kind === "level_critical"
+        ? await openLevelAlert(db, a, a.kind === "level_low" ? "level_critical" : "level_low")
+        : null;
+    // The water is still low by the other mark: that alert says when it's back to normal.
+    if (other) await db.update(alert).set({ urgentSent: true }).where(eq(alert.id, other.id));
+    else await send(db, config, a, true);
     return;
   }
   if (change === "lowered") return;
-  const urgent = alertTopic({ kind: a.kind as AlertKind, severity: a.severity as AlertSeverity }) === "urgent";
-  if (!urgent && quietNow(s, now)) {
+  const urgent = alertTopic(typed(a)) === "urgent";
+  if (await quietedByCritical(db, a)) {
+    // Due for its repeat, so the sweep sends it as soon as the critical alert is gone, if the water is still low.
+    await db
+      .update(alert)
+      .set({ notifiedAt: new Date(now.getTime() - URGENT_REPEAT_MS) })
+      .where(eq(alert.id, a.id));
+    return;
+  }
+  if (!urgent && (quietNow(s, now) || heldByAway(s, a, now))) {
     await db.update(alert).set({ heldAt: now }).where(eq(alert.id, a.id));
     return;
   }
@@ -101,9 +147,13 @@ async function taskMessage(db: Executor, config: Config, t: typeof task.$inferSe
 
 const taskKey = (id: string) => `sensor-task:${id}`;
 
+/** The top-up a node's low mark opened (care/sensorTasks.ts, `onLevel`): its Urgent alert is the one message. */
+const saidByAlert = (t: typeof task.$inferSelect) =>
+  t.kind === "top_up" && t.source === "reading" && t.metric === "level";
+
 /**
- * Away mode holds back care reminders, never a safety check (spec 06) or a problem a sensor found. A reminder that came
- * due while away isn't sent afterwards either: Today's Catch up lists it.
+ * Away mode holds back care reminders, never a safety check (spec 06) or a top-up a sensor asked for. A reminder that
+ * came due while away isn't sent afterwards either: Today's Catch up lists it.
  */
 function pausedByAway(s: Settings, t: typeof task.$inferSelect, now: Date): boolean {
   if (!s.away || staysWhileAway({ kind: t.kind as CareKind, source: t.source })) return false;
@@ -116,7 +166,7 @@ function pausedByAway(s: Settings, t: typeof task.$inferSelect, now: Date): bool
  */
 export async function notifySensorTask(db: Executor, config: Config, taskId: string, now: Date): Promise<void> {
   const [t] = await db.select().from(task).where(eq(task.id, taskId));
-  if (t?.scopeType !== "system") return;
+  if (t?.scopeType !== "system" || saidByAlert(t)) return;
   const s = await getSettings(db, config);
   if (t.due > todayIn(s.timezone, now) || pausedByAway(s, t, now)) return;
   const [sys] = await db.select({ isTest: system.isTest }).from(system).where(eq(system.id, t.scopeId));
@@ -138,8 +188,8 @@ export async function notifySensorTask(db: Executor, config: Config, taskId: str
 }
 
 /**
- * Every minute: Urgent repeats, and once quiet hours are over, what they held (alerts still open, sensor tasks
- * still open and fresh). Whatever closed in the night sends nothing.
+ * Every minute: Urgent repeats, and once quiet hours (or the time away) are over, what they held (alerts still open,
+ * sensor tasks still open and fresh). Whatever closed meanwhile sends nothing.
  */
 export async function sweepNotifications(db: Executor, config: Config, now: Date): Promise<void> {
   const s = await getSettings(db, config);
@@ -158,7 +208,7 @@ export async function sweepNotifications(db: Executor, config: Config, now: Date
   for (const a of due) {
     if (!mayNotify(s, a.test)) continue;
     const interval = repeatMsFor(a);
-    if (now.getTime() - a.notifiedAt!.getTime() < interval) continue;
+    if (now.getTime() - a.notifiedAt!.getTime() < interval || (await quietedByCritical(db, a))) continue;
     const ok = await send(db, config, a);
     await db
       .update(alert)
@@ -184,6 +234,7 @@ export async function sweepNotifications(db: Executor, config: Config, now: Date
       ),
     );
   for (const a of held) {
+    if (heldByAway(s, a, now)) continue;
     const ok = !mayNotify(s, a.test) || (await send(db, config, a));
     const retry = !ok && now.getTime() - a.openedAt.getTime() < GIVE_UP_MS;
     await db
@@ -220,7 +271,11 @@ export async function sweepNotifications(db: Executor, config: Config, now: Date
     const id = log.key.slice("sensor-task:".length);
     const [t] = await db.select().from(task).where(eq(task.id, id));
     const fresh =
-      t && t.state === "open" && now.getTime() - t.createdAt.getTime() < TASK_FRESH_MS && !pausedByAway(s, t, now);
+      t &&
+      t.state === "open" &&
+      now.getTime() - t.createdAt.getTime() < TASK_FRESH_MS &&
+      !saidByAlert(t) &&
+      !pausedByAway(s, t, now);
     const m = fresh ? await taskMessage(db, config, t) : null;
     const r = m ? await dispatch(db, config, m) : null;
     await db

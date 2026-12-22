@@ -29,14 +29,17 @@ export const TOPIC_WORDS: Record<Topic, { label: string; line: string }> = {
   digest: { label: "Digest", line: "The morning summary: what's due, open alerts." },
   urgent: {
     label: "Urgent",
-    line: 'Water too hot, level critical. Ignores quiet hours; repeats every 30 min until "Got it".',
+    line: 'Water too hot, water low. Ignores quiet hours; repeats every 30 min until "Got it".',
   },
   warnings: {
     label: "Warnings",
     line: "Water warm or cold, air or humidity off, a backup failed. Waits for quiet hours.",
   },
   node_health: { label: "Node health", line: "Offline, battery low, a sensor gone quiet." },
-  sensor_tasks: { label: "Sensor tasks", line: "A node made a task due. They're in Today and the digest anyway." },
+  sensor_tasks: {
+    label: "Sensor tasks",
+    line: "pH or EC off target, a pot needs water. They're in Today and the digest anyway.",
+  },
 };
 export type Topics = z.infer<typeof TopicsSchema>;
 export const covers = (topics: readonly string[], topic: string): boolean =>

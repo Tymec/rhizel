@@ -162,6 +162,62 @@ describe("levels", () => {
     await sweep(5.1);
     expect(await openAlerts(res)).toHaveLength(0);
   });
+
+  it("a low level opens an urgent alert after 10 minutes and closes 2 minutes after it's gone", async () => {
+    const { nid, sys } = await attach("unit");
+    const res = await reservoirOf(sys.id);
+    await feed(nid, "level_low", 0, 0);
+    await feed(nid, "level_low", 0, 9);
+    expect(await openAlerts(res)).toHaveLength(0);
+    await feed(nid, "level_low", 0, 10);
+    expect(await openAlerts(res)).toEqual([expect.objectContaining({ kind: "level_low", severity: "critical" })]);
+    await feed(nid, "level_low", 1, 11);
+    // A bounce neither closes it nor opens a second one.
+    await feed(nid, "level_low", 0, 12);
+    await feed(nid, "level_low", 1, 13);
+    expect(await openAlerts(res)).toHaveLength(1);
+    await sweep(15.1);
+    expect(await openAlerts(res)).toHaveLength(0);
+    expect(sent.map((s) => s.change)).toEqual(["opened", "closed"]);
+  });
+
+  it("a low level that isn't ok quality says nothing about the water", async () => {
+    const { nid, sys } = await attach("unit");
+    const res = await reservoirOf(sys.id);
+    await feed(nid, "level_low", 0, 0);
+    await feed(nid, "level_low", 0, 10);
+    await feed(nid, "level_low", 1, 11, "fault");
+    await sweep(20);
+    expect(await openAlerts(res)).toHaveLength(1);
+  });
+
+  it("a shared reservoir has one low-level alert that shows on both systems", async () => {
+    const r = await h.room();
+    const a = await h.tote(r, { name: "Rack tote" });
+    const b = await h.tote(r, { name: "Second tote" });
+    const res = await reservoirOf(a.id);
+    await t.db.update(site).set({ reservoirId: res }).where(eq(site.systemId, b.id));
+    const { nid } = await attach("unit", a.id);
+    await feed(nid, "level_low", 0, 0);
+    await feed(nid, "level_low", 0, 10);
+    const open = await openAlerts(res);
+    expect(open).toHaveLength(1);
+    expect(new Set((await alertView(t.db, open[0]!)).scope.system_ids)).toEqual(new Set([a.id, b.id]));
+  });
+
+  it("a level alert whose node moved away closes without saying back to normal", async () => {
+    const { nid, sys } = await attach("unit");
+    const res = await reservoirOf(sys.id);
+    await feed(nid, "level_critical", 0, 0);
+    await feed(nid, "level_low", 0, 0);
+    await feed(nid, "level_low", 0, 10);
+    expect(await openAlerts(res)).toHaveLength(2);
+    const other = await h.tote(await h.room());
+    await h.ok("POST", `/api/nodes/${nid}/attach`, { system_id: other.id });
+    await sweep(11);
+    expect(await openAlerts(res)).toHaveLength(0);
+    expect(sent.map((s) => s.change)).toEqual(["opened", "opened"]);
+  });
 });
 
 describe("air", () => {

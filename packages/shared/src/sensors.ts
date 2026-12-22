@@ -98,6 +98,7 @@ export function classify(value: number, l: Limits, current: Level): Level {
 export const ALERT_KINDS = [
   "out_of_range",
   "level_critical",
+  "level_low",
   "node_offline",
   "battery_low",
   "stale_entity",
@@ -171,6 +172,42 @@ export function alertTopic(a: Pick<AlertView, "kind" | "severity">): "urgent" | 
   return NODE_HEALTH.includes(a.kind) ? "node_health" : "warnings";
 }
 
+/** Whether a warning of this kind is sent while the grower is away; a critical one always is. */
+const WARNING_STAYS_WHILE_AWAY: Record<AlertKind, boolean> = {
+  // Water low.
+  level_critical: true,
+  level_low: true,
+  // A node or sensor that stopped reporting can't raise an alert either.
+  node_offline: true,
+  stale_entity: true,
+  broker_down: true,
+  // Leaks, the safety bus, and anything that weakens their guard.
+  leak: true,
+  floor_leak: true,
+  bus_tripped: true,
+  bus_disagreement: true,
+  safe_hold: true,
+  probe_fault: true,
+  maintenance_expiring: true,
+  rack_node_silent: true,
+  // Can wait until the grower is back.
+  out_of_range: false,
+  battery_low: false,
+  uncalibrated: false,
+  calibration_due: false,
+  probe_slope_low: false,
+  pen_mismatch: false,
+  config_out_of_sync: false,
+  sensor_test_due: false,
+};
+/**
+ * The alerts away mode still sends (`staysWhileAway` is the same rule for tasks). The rest open and show in the app
+ * as always; only their notification waits until the grower is back.
+ */
+export function alertStaysWhileAway(a: Pick<AlertView, "kind" | "severity">): boolean {
+  return a.severity === "critical" || WARNING_STAYS_WHILE_AWAY[a.kind];
+}
+
 const METRIC_WORDS: Record<string, { word: string; unit: string }> = {
   ph: { word: "pH", unit: "" },
   ec: { word: "EC", unit: " mS/cm" },
@@ -237,6 +274,8 @@ export function alertWords(a: Pick<AlertView, "kind" | "metric" | "value" | "lim
     }
     case "level_critical":
       return "water level is critical";
+    case "level_low":
+      return "water level is low";
     case "node_offline":
       return "node offline";
     case "battery_low":
@@ -307,7 +346,7 @@ export function alertMessage(a: AlertView, o: { baseUrl: string; closed?: boolea
     line =
       a.kind === "out_of_range" && m && a.value !== null
         ? `${a.scope.name}: ${m.word} back to ${measuredText(a.metric, a.value)}${m.unit}`
-        : `${a.scope.name}: ${alertWords(a).replace(/ is critical$/, "")} back to normal`;
+        : `${a.scope.name}: ${alertWords(a).replace(/ is (critical|low)$/, "")} back to normal`;
   } else line = `${a.scope.name}: ${alertWords(a)}`;
   const urgent = a.severity === "critical";
   return {

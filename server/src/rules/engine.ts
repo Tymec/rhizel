@@ -42,7 +42,10 @@ export type AdjustHook = (input: {
   value: number;
   at: Date;
 }) => Promise<void>;
-/** `level_low` held ("low"), cleared ("ok") or not yet held long enough ("pending"): the top-up task follows it. */
+/**
+ * `level_low` held ("low"), cleared ("ok") or not yet held long enough ("pending"): the top-up task follows it. The
+ * engine opens the Urgent alert itself, so the task sends nothing of its own (notify/alerts.ts).
+ */
 export type LevelHook = (input: { systemId: string; state: "low" | "ok" | "pending"; at: Date }) => Promise<void>;
 
 /**
@@ -77,7 +80,7 @@ type Condition = {
   /** Limits and tasks come from here (a reservoir's own system). */
   systemId: string;
   /** A target metric, or "level_critical" / "level_low". */
-  metric: TargetMetric | "level_critical" | "level_low";
+  metric: TargetMetric | LevelKind;
   value: number;
   at: Date;
   test: boolean;
@@ -85,11 +88,13 @@ type Condition = {
 
 const LIMITS_TTL_MS = 60_000;
 const LEVEL_LOW_OUT_FOR_MS = 10 * 60_000;
-/** A float at the mark bounces: the critical level clears only after the water stays above it this long. */
-const LEVEL_CRITICAL_CLEAR_MS = 2 * 60_000;
+/** A float at the mark bounces: a level alert clears only after the water stays above the mark this long. */
+const LEVEL_CLEAR_MS = 2 * 60_000;
 const RANK: Record<Level, number> = { ok: 0, warn: 1, crit: 2 };
 /** Kinds the value checks own; node health has its own sweep. */
-const VALUE_KINDS = ["out_of_range", "level_critical"] as const;
+const VALUE_KINDS = ["out_of_range", "level_critical", "level_low"] as const;
+type LevelKind = "level_critical" | "level_low";
+const isLevel = (x: string | null): x is LevelKind => x === "level_critical" || x === "level_low";
 
 type Binding = { targetType: "system" | "reservoir"; targetId: string; role: string };
 
@@ -352,6 +357,10 @@ export class RulesEngine {
     const confirmed = this.clocks.confirmed(key, asOf, outFor);
     const step: Level | "pending" = raw === "ok" ? "ok" : confirmed !== "ok" ? confirmed : "pending";
     if (c.metric === "level_low") {
+      // The alert first: a task that fails to open must not hide it. Only the task closes without the clear time.
+      const cleared = step === "ok" && this.clocks.okFor(key, asOf) >= LEVEL_CLEAR_MS;
+      if (cleared || (step !== "ok" && step !== "pending"))
+        await this.apply({ ...c, kind: "level_low", metric: null }, cleared ? null : "critical", null, outFor);
       await this.deps.onLevel?.({
         systemId: c.systemId,
         state: step === "ok" ? "ok" : step === "pending" ? "pending" : "low",
@@ -360,7 +369,7 @@ export class RulesEngine {
       return;
     }
     if (c.metric === "level_critical") {
-      if (raw === "ok" && this.clocks.okFor(key, asOf) < LEVEL_CRITICAL_CLEAR_MS) return;
+      if (raw === "ok" && this.clocks.okFor(key, asOf) < LEVEL_CLEAR_MS) return;
       await this.apply({ ...c, kind: "level_critical", metric: null }, raw === "crit" ? "critical" : null, null, 0);
       return;
     }
@@ -403,7 +412,7 @@ export class RulesEngine {
   }
 
   private async apply(
-    c: Omit<Condition, "metric"> & { metric: string | null; kind: "out_of_range" | "level_critical" },
+    c: Omit<Condition, "metric"> & { metric: string | null; kind: (typeof VALUE_KINDS)[number] },
     severity: AlertSeverity | null,
     limit: number | null,
     outForMs: number,
@@ -419,10 +428,10 @@ export class RulesEngine {
     if (r) await this.changed(r.alert, r.change);
   }
 
-  /** After an alert changed: the notification (never fatal) and the open apps. */
-  async changed(a: AlertRow, change: AlertChange): Promise<void> {
+  /** After an alert changed: the notification (never fatal; none when `silent`) and the open apps. */
+  async changed(a: AlertRow, change: AlertChange, silent = false): Promise<void> {
     try {
-      await this.deps.notify(a, change);
+      if (!silent) await this.deps.notify(a, change);
     } catch (err) {
       this.deps.log.warn({ err: String(err), alert: a.id }, "alert notification failed");
     }
@@ -475,14 +484,9 @@ export class RulesEngine {
     for (const a of open) {
       // External readings' warnings are external/limits.ts's own (MQ): never closed (or opened) here.
       if (a.scopeType === "node" || a.scopeType === "external") continue;
-      const roles =
-        a.kind === "level_critical"
-          ? ["level_critical"]
-          : Object.entries(ROLE_METRIC)
-              .filter(([, m]) => m === a.metric)
-              .map(([r]) => r);
+      const metric = isLevel(a.kind) ? a.kind : a.metric;
+      const roles = rolesOf(metric);
       if (await boundHere(this.deps.db, a.scopeType as "system" | "reservoir", a.scopeId, roles)) continue;
-      const metric = a.kind === "level_critical" ? "level_critical" : a.metric;
       const key = `${a.scopeType}:${a.scopeId}:${metric}`;
       this.conditions.delete(key);
       this.clocks.forget(key);
@@ -493,14 +497,15 @@ export class RulesEngine {
         now,
         { unbound: true },
       );
-      if (r) await this.changed(r.alert, r.change);
+      // Nothing measures the level here any more: unknown is not "back to normal", so that isn't sent.
+      if (r) await this.changed(r.alert, r.change, isLevel(a.kind));
     }
   }
 }
 
 /** The binding roles that measure a condition's metric. */
-function rolesOf(metric: Condition["metric"]): string[] {
-  if (metric === "level_low" || metric === "level_critical") return [metric];
+function rolesOf(metric: string | null): string[] {
+  if (isLevel(metric)) return [metric];
   return Object.entries(ROLE_METRIC)
     .filter(([, m]) => m === metric)
     .map(([r]) => r);

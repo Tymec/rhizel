@@ -1,4 +1,4 @@
-import { inQuietHours, type LastBackup, localClock, type Message, type Settings } from "@rhizel/shared";
+import { inQuietHours, isAway, type LastBackup, localClock, type Message, type Settings } from "@rhizel/shared";
 import type { Actor } from "../activity/context.js";
 import { withActor } from "../activity/context.js";
 import type { Config } from "../config.js";
@@ -33,16 +33,20 @@ export type DailyDeps = {
 
 /**
  * The scheduler's daily backup, called every tick. A failure sends one "Backup failed" notice (Warnings),
- * held back during quiet hours and sent on the first tick after them. Skips while a backup or restore runs.
+ * held back during quiet hours and while the grower is away, and sent on the first tick after them unless a newer
+ * backup worked. Skips while a backup or restore runs.
  */
 export function createDailyBackup(deps: DailyDeps): (now: Date) => Promise<"skipped" | "ok" | "failed"> {
   const notify = deps.notify ?? ((m: Message) => dispatch(deps.db, deps.config, m));
   let pending: Message | null = null;
 
   const flush = async (s: Settings, now: Date) => {
-    if (!pending || inQuietHours(localClock(now, s.timezone).time, s.quiet_hours)) return;
+    if (!pending) return;
+    const { date, time } = localClock(now, s.timezone);
+    if (inQuietHours(time, s.quiet_hours) || isAway(s.away, date)) return;
     const m = pending;
     pending = null;
+    if ((await readLastBackup(deps.db))?.ok) return;
     await notify(m);
   };
 

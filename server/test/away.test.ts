@@ -210,22 +210,18 @@ describe("what still arrives while away", () => {
     expect(calls()[1]!.body).toContain("Top up");
   });
 
-  it("the digest still carries alerts", async () => {
+  it("the digest carries only the alerts that are still sent", async () => {
     await awayBetween("2027-03-20", "2027-03-28");
     const now = new Date("2027-03-25T07:00:00Z");
     await lateRule("top_up", 3, now);
-    await t.db.insert(alert).values({
-      scopeType: "system",
-      scopeId: sysId,
-      kind: "out_of_range",
-      metric: "water_c",
-      severity: "warning",
-      value: 27,
-      limit: 26,
-      openedAt: now,
-    });
+    const row = { scopeType: "system", scopeId: sysId, kind: "out_of_range", openedAt: now };
+    await t.db.insert(alert).values([
+      { ...row, metric: "water_c", severity: "critical", value: 27, limit: 26 },
+      { ...row, metric: "air_c", severity: "warning", value: 31, limit: 30 },
+    ]);
     expect(await runDigest(t.db, t.app.config, now)).toBe("sent");
-    expect(calls()[0]!.body).toContain("Pepper bucket");
+    expect(calls()[0]!.body).toContain("water is 27 °C");
+    expect(calls()[0]!.body).not.toContain("31");
     expect(calls()[0]!.body).not.toContain("Top up");
   });
 
@@ -248,7 +244,7 @@ describe("what still arrives while away", () => {
     expect(calls()).toHaveLength(1);
   });
 
-  it("a pot's watering waits; the tray check and problems a sensor found do not", async () => {
+  it("a pot's watering waits; so does pH or EC; the tray check and a top-up do not", async () => {
     await h.ok("PATCH", "/api/settings", { quiet_hours: null });
     await h.ok("PUT", "/api/away", { until: addDays(today(), 5) });
     const paused = await oneOff({ kind: "water", due: today(), source: "reading" });
@@ -261,11 +257,88 @@ describe("what still arrives while away", () => {
       const problem = await oneOff({ kind, due: today(), source: "reading" });
       await notifySensorTask(t.db, t.app.config, problem.id, new Date());
     }
-    expect(calls()).toHaveLength(4);
+    expect(calls()).toHaveLength(2);
     // One held in the night before leaving is dropped by the sweep.
     await t.db.insert(notifyLog).values({ key: `sensor-task:${paused.id}`, state: "held", updatedAt: new Date() });
     await sweepNotifications(t.db, t.app.config, new Date());
-    expect(calls()).toHaveLength(4);
+    expect(calls()).toHaveLength(2);
+  });
+
+  describe("alerts", () => {
+    const noon = new Date("2027-03-25T11:00:00Z");
+    const later = (min: number) => new Date(noon.getTime() + min * 60_000);
+    const back = new Date("2027-03-29T10:00:00Z"); // the day after the last day away
+    beforeEach(() => awayBetween("2027-03-20", "2027-03-28"));
+    async function open(o: Partial<typeof alert.$inferInsert>) {
+      const [a] = await t.db
+        .insert(alert)
+        .values({
+          scopeType: "system",
+          scopeId: sysId,
+          kind: "out_of_range",
+          severity: "warning",
+          openedAt: noon,
+          ...o,
+        })
+        .returning();
+      await notifyAlert(t.db, t.app.config, a!, "opened", noon);
+      return a!;
+    }
+    const change = async (id: string, set: Partial<typeof alert.$inferInsert>) =>
+      (await t.db.update(alert).set(set).where(eq(alert.id, id)).returning())[0]!;
+
+    it.each([
+      ["low water", { kind: "level_low", severity: "critical" }],
+      ["a node offline", { kind: "node_offline", scopeType: "node", scopeId: "rz-unit-1" }],
+      ["a sensor gone quiet", { kind: "stale_entity", scopeType: "node", scopeId: "rz-unit-1", metric: "ph" }],
+      ["the broker down", { kind: "broker_down", scopeType: "node", scopeId: "broker" }],
+      ["a leak probe fault", { kind: "probe_fault", scopeType: "node", scopeId: "rz-unit-1", metric: "leak_1" }],
+      ["maintenance about to end", { kind: "maintenance_expiring", scopeType: "node", scopeId: "rz-unit-1" }],
+    ])("%s is sent at once", async (_name, o) => {
+      await open(o);
+      expect(calls()).toHaveLength(1);
+    });
+
+    it.each([
+      ["water a little warm", { metric: "water_c", value: 24.6, limit: 24 }],
+      ["a low battery", { kind: "battery_low", scopeType: "node", scopeId: "rz-unit-1", value: 15 }],
+      ["the pen and the node disagreeing", { kind: "pen_mismatch", metric: "ph", value: 6.6, limit: 6.1 }],
+      ["a sensor test due", { kind: "sensor_test_due", scopeType: "node", scopeId: "rz-unit-1" }],
+    ])("%s waits, then goes once when the grower is back", async (_name, o) => {
+      await open(o);
+      await sweepNotifications(t.db, t.app.config, later(24 * 60));
+      expect(calls()).toHaveLength(0);
+      await sweepNotifications(t.db, t.app.config, back);
+      await sweepNotifications(t.db, t.app.config, new Date(back.getTime() + 60_000));
+      expect(calls()).toHaveLength(1);
+    });
+
+    it("after the last day it still waits for quiet hours to end", async () => {
+      await h.ok("PATCH", "/api/settings", { quiet_hours: { from: "22:00", to: "07:00" } });
+      await open({ metric: "water_c", value: 24.6, limit: 24 });
+      await sweepNotifications(t.db, t.app.config, new Date("2027-03-29T00:00:00Z")); // 02:00
+      expect(calls()).toHaveLength(0);
+      await sweepNotifications(t.db, t.app.config, new Date("2027-03-29T05:00:00Z")); // 07:00
+      expect(calls()).toHaveLength(1);
+    });
+
+    it("what closed or was seen meanwhile sends nothing", async () => {
+      const closed = await open({ metric: "water_c", value: 24.6, limit: 24 });
+      const seen = await open({ metric: "air_c", value: 31, limit: 30 });
+      await notifyAlert(t.db, t.app.config, await change(closed.id, { closedAt: later(60) }), "closed", later(60));
+      await change(seen.id, { ackedAt: later(60) });
+      await sweepNotifications(t.db, t.app.config, back);
+      expect(calls()).toHaveLength(0);
+    });
+
+    it("one raised to critical while it waits is sent at once, and not again as the held one", async () => {
+      const a = await open({ metric: "water_c", value: 24.6, limit: 24 });
+      const raised = await change(a.id, { severity: "critical", value: 26.5, limit: 26 });
+      await notifyAlert(t.db, t.app.config, raised, "raised", later(30));
+      expect(calls()).toHaveLength(1);
+      await sweepNotifications(t.db, t.app.config, later(40));
+      expect(calls()).toHaveLength(1);
+    });
   });
 
   it("a watering that came due while away is not sent once back", async () => {

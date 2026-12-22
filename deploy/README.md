@@ -130,10 +130,10 @@ Everything is set up in the app under **Settings › Notifications**. Each desti
 Each device and service chooses what it **receives**, by category:
 
 - **Digest:** the daily list of what's due.
-- **Urgent:** critical sensor alerts. Ignores quiet hours and repeats every 30 min until you tap **Got it**.
+- **Urgent:** critical sensor alerts, low water included. Ignores quiet hours and repeats every 30 min until you tap **Got it**.
 - **Warnings:** sensor values off target, and a failed backup. Held during quiet hours, sent once after if still open.
 - **Node health:** a node offline, a battery low, a sensor gone quiet, the broker unreachable for 5 min. Held like Warnings.
-- **Sensor tasks:** pH, EC and top-up tasks a node's values make. Off by default.
+- **Sensor tasks:** pH and EC tasks a node's values make, and watering or top-ups a pot node asks for. Off by default.
 - **Everything**, which includes categories added later.
 
 Test systems and simulated nodes stay silent unless Settings › Developer › **Notify for test systems** is on.

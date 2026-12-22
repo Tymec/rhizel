@@ -239,6 +239,13 @@
       "when": 1797614459158,
       "tag": "0033_ext_soil_moisture",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797957767997,
+      "tag": "0034_level_low_alert",
+      "breakpoints": true
     }
   ]
 }

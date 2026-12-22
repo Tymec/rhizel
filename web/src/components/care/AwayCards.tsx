@@ -12,8 +12,8 @@ const T = strings.away;
 
 /**
  * What Today does about time away: the tasks it folds out of the lists, and the card on top that says why
- * (away, back from away, or a pile of late tasks) with Catch up. A safety check is never folded or listed, and a problem
- * a sensor found stays out of the fold while away.
+ * (away, back from away, or a pile of late tasks) with Catch up. A safety check is never folded or listed, and low
+ * water a sensor found stays out of the fold while away.
  */
 export function useAwayToday(tasks: TaskView[] | undefined, seen: number, settings: Settings | undefined) {
   const list = tasks ?? [];

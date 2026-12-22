@@ -9,6 +9,10 @@ describe("alertLine", () => {
     expect(alertLine(alert("broker_down", null))).toBe("Can't reach the node broker");
   });
 
+  it("says low water", () => {
+    expect(alertLine(alert("level_low", null))).toBe("Water level is low");
+  });
+
   it("keeps pH lower-case at the start", () => {
     expect(alertLine(alert("calibration_due", "ph"))).toBe("pH calibration is due");
     expect(alertLine(alert("calibration_due", null))).toBe("pH calibration is due");
