@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { TopicsSchema } from "../src/notify.js";
 import {
+  ALERT_KINDS,
+  type AlertKind,
   type AlertView,
   alertMessage,
+  alertStaysWhileAway,
   alertTopic,
   alertWords,
   classify,
+  isLeakClassAlert,
   measuredText,
   OUT_FOR_MS,
   ROLE_METRIC,
@@ -153,6 +157,17 @@ describe("alert categories and messages", () => {
     expect(measuredText("ec", 2.0000000000001, [2])).toBe("2.0000000000001");
     expect(alertWords(alert({ value: 26.04 }))).toBe("water is 26.04 °C (limit 26)");
   });
+  it("words low water, and its end, without a value", () => {
+    const low = alert({ kind: "level_low", metric: null, value: 0, limit: null });
+    expect(alertMessage(low, { baseUrl: "https://x.test" })).toMatchObject({
+      body: expect.stringContaining("Pepper bucket: water level is low"),
+      topic: "urgent",
+    });
+    expect(alertMessage(low, { baseUrl: "https://x.test", closed: true }).body).toContain(
+      "Pepper bucket: water level back to normal",
+    );
+    expect(isLeakClassAlert({ kind: "level_low", severity: "critical" })).toBe(false);
+  });
   it("says when an urgent one is back", () => {
     const m = alertMessage(alert({ value: 24.8 }), { baseUrl: "https://x.test", closed: true });
     expect(`${m.title} ${m.body}`).toContain("Pepper bucket: water back to 24.8 °C");
@@ -202,5 +217,38 @@ describe("plain words (review)", () => {
     expect(alertWords({ kind: "stale_entity", metric: "soil_moisture", value: null, limit: null })).toBe(
       "soil moisture has gone quiet",
     );
+  });
+});
+
+describe("what away mode still sends", () => {
+  // [as a warning, as critical]. A new kind doesn't compile here until someone decides.
+  const TABLE: Record<AlertKind, [boolean, boolean]> = {
+    out_of_range: [false, true],
+    level_critical: [true, true],
+    level_low: [true, true],
+    node_offline: [true, true],
+    battery_low: [false, true],
+    stale_entity: [true, true],
+    broker_down: [true, true],
+    uncalibrated: [false, true],
+    calibration_due: [false, true],
+    probe_slope_low: [false, true],
+    pen_mismatch: [false, true],
+    config_out_of_sync: [false, true],
+    leak: [true, true],
+    floor_leak: [true, true],
+    bus_tripped: [true, true],
+    bus_disagreement: [true, true],
+    safe_hold: [true, true],
+    probe_fault: [true, true],
+    maintenance_expiring: [true, true],
+    sensor_test_due: [false, true],
+    rack_node_silent: [true, true],
+  };
+  it.each([...ALERT_KINDS])("%s", (kind) => {
+    expect([
+      alertStaysWhileAway({ kind, severity: "warning" }),
+      alertStaysWhileAway({ kind, severity: "critical" }),
+    ]).toEqual(TABLE[kind]);
   });
 });

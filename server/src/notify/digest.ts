@@ -1,5 +1,6 @@
 import {
   type AlertView,
+  alertStaysWhileAway,
   covers,
   digestMessage,
   digestTimeFor,
@@ -14,8 +15,9 @@ import { listTasks } from "../care/tasks.js";
 import type { Config } from "../config.js";
 import type { Db, Executor } from "../db/client.js";
 import { alert, notifyLog, pushDevice } from "../db/schema.js";
-import { alertView } from "../rules/alerts.js";
+import { type AlertRow, alertView } from "../rules/alerts.js";
 import { getSettings } from "../settings/service.js";
+import { quietedByCritical } from "./alerts.js";
 import { listTargets, pingHeartbeat, readHeartbeat } from "./channels.js";
 import { dispatch } from "./dispatch.js";
 
@@ -54,13 +56,15 @@ export async function runDigest(db: Db, config: Config, now: Date): Promise<Dige
     if (log && (log.state !== "failed" || now.getTime() - log.updatedAt.getTime() < RETRY_MS)) return "done_today";
 
     const tasks = await withoutTestSystems(tx, await listTasks(tx, config, { days: 0, now }));
-    // Away mode leaves only safety checks and sensor-found problems in the task list; alerts always go in.
-    const listed = isAway(s.away, date) ? tasks.filter(staysWhileAway) : tasks;
+    // Away mode leaves only what is still sent then, tasks and alerts alike.
+    const away = isAway(s.away, date);
+    const listed = away ? tasks.filter(staysWhileAway) : tasks;
+    const alerts = await openAlerts(tx);
     const m = digestMessage(listed, {
       baseUrl: config.publicBaseUrl,
       escalateAfter: s.escalate_after_days,
       today: date,
-      alerts: await openAlerts(tx),
+      alerts: away ? alerts.filter(alertStaysWhileAway) : alerts,
     });
     const write = (state: "sent" | "empty" | "failed", detail: object) =>
       tx
@@ -89,13 +93,15 @@ export async function runDigest(db: Db, config: Config, now: Date): Promise<Dige
   return result;
 }
 
-/** Alerts still open that nobody has said "Got it" to, test ones left out (M5a design §3). */
+/** Alerts still open that nobody has said "Got it" to, test ones and a low level the critical one covers left out. */
 async function openAlerts(db: Executor): Promise<AlertView[]> {
   const rows = await db
     .select()
     .from(alert)
     .where(and(isNull(alert.closedAt), isNull(alert.ackedAt), eq(alert.test, false)));
-  return Promise.all(rows.map((a) => alertView(db, a)));
+  const spoken: AlertRow[] = [];
+  for (const a of rows) if (!(await quietedByCritical(db, a))) spoken.push(a);
+  return Promise.all(spoken.map((a) => alertView(db, a)));
 }
 
 /** Test systems (developer mode), and the plants in them, stay out of the digest (design §7). */

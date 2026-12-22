@@ -1,9 +1,11 @@
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type LastBackup, type Message, SETTINGS_DEFAULTS, type Settings } from "@rhizel/shared";
+import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createDailyBackup, dailyBackupDue } from "../src/backup/daily.js";
+import { setting } from "../src/db/schema.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
@@ -114,6 +116,35 @@ describe("daily backup", () => {
     const run = daily();
     expect(await run(d("2026-12-04T12:00:00Z"))).toBe("failed");
     expect(sent).toHaveLength(1);
+  });
+
+  it("while away the notice waits, and goes only if no newer backup worked", async () => {
+    await h.ok("PATCH", "/api/settings", { backup_time: "12:00" });
+    await t.db.insert(setting).values({ key: "away", value: { from: "2026-12-05", until: "2026-12-06" } });
+    try {
+      await rm(dir, { recursive: true });
+      const failed = daily();
+      expect(await failed(d("2026-12-06T12:00:00Z"))).toBe("failed");
+      await failed(d("2026-12-06T21:00:00Z"));
+      expect(sent).toEqual([]);
+      await failed(d("2026-12-07T07:00:00Z"));
+      expect(sent).toHaveLength(1);
+
+      sent.length = 0;
+      await t.db
+        .update(setting)
+        .set({ value: { from: "2026-12-08", until: "2026-12-09" } })
+        .where(eq(setting.key, "away"));
+      const mended = daily();
+      expect(await mended(d("2026-12-08T12:00:00Z"))).toBe("failed");
+      await mkdir(dir);
+      expect(await mended(d("2026-12-09T12:00:00Z"))).toBe("ok");
+      await mended(d("2026-12-10T07:00:00Z"));
+      expect(sent).toEqual([]);
+    } finally {
+      // These dates are past the next test's: forget them.
+      await t.db.delete(setting).where(inArray(setting.key, ["away", "last_backup"]));
+    }
   });
 });
 

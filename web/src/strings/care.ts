@@ -99,19 +99,21 @@ export const care = {
   },
   away: {
     title: "I'm away",
-    rowSub: "Pause care reminders until you're back",
+    rowSub: "Only serious notifications until you're back",
     until: "Away until",
     paused: "Paused",
-    pausedText: "Care reminders and the task list in the daily digest. Nothing is skipped or marked done.",
+    pausedText:
+      "Care reminders, pH or EC off target, and smaller warnings such as a low battery or a failed backup. They wait in the app and stay out of the daily digest; a warning still there when you're back is sent then. Nothing is skipped or marked done.",
     never: "Never paused",
     neverText:
-      "Safety alerts, leak alerts and every other alert reach you as always, and safety checks stay due, including “check that every tray is dry”. So do problems a sensor finds: low water, or pH or EC off target.",
+      "Urgent alerts such as a leak, low water or water too hot, and a sensor node that stops reporting. Safety checks stay due, including “check that every tray is dry”.",
     unchanged: "Not changed",
-    unchangedText: "Pumps, interlocks and limits. Away mode only changes reminders.",
+    unchangedText: "Pumps, interlocks and limits. Away mode only changes notifications.",
     start: "Start away mode",
     save: "Save",
     cardTitle: (day: string) => `Away until ${day}`,
-    cardText: "Care reminders are paused. Alerts, safety checks and problems a sensor finds are not.",
+    cardText:
+      "Only serious things reach you: Urgent alerts, low water, tray checks, and a sensor node that stops reporting. The rest waits here.",
     back: "I'm back",
     pausedFold: "Paused while you're away",
     taskCount: (n: number) => `${n} ${n === 1 ? "task" : "tasks"}`,

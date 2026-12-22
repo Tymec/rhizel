@@ -2,6 +2,7 @@ import { addDays } from "@rhizel/shared";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
+import { useDueCount } from "../src/components/navItems";
 import { More } from "../src/pages/More";
 import { Today } from "../src/pages/Today";
 import { strings } from "../src/strings";
@@ -65,13 +66,40 @@ describe("away mode on Today", () => {
 });
 
 describe("a problem a sensor found, while away", () => {
-  it("stays in To do", async () => {
-    const low = { ...task("0b0c", "top_up", 1), source: "reading" };
-    setup({ from: addDays(today, -2), until: addDays(today, 4) }, [low, FEED]);
+  it("low water stays in To do; pH and EC off target fold away", async () => {
+    const found = (id: string, kind: string) => ({ ...task(id, kind, 1), source: "reading" });
+    setup({ from: addDays(today, -2), until: addDays(today, 4) }, [
+      found("0b0c", "top_up"),
+      found("0b0d", "ph_adjust"),
+      found("0b0e", "ec_adjust"),
+      FEED,
+    ]);
     await screen.findByText(strings.away.pausedFold);
-    expect(paused().textContent).toContain(strings.away.taskCount(1));
+    expect(screen.getByText(strings.away.cardText)).toBeTruthy();
+    expect(paused().textContent).toContain(strings.away.taskCount(3));
     const todo = screen.getByRole("region", { name: strings.today.todo });
     expect(within(todo).getAllByRole("button", { name: strings.today.more })).toHaveLength(1);
+  });
+});
+
+describe("the Today badge, while away", () => {
+  const Badge = () => <p data-testid="due">{useDueCount()}</p>;
+  it.each([
+    [{ from: addDays(today, -2), until: addDays(today, 4) }, "2"],
+    [null, "4"],
+  ])("counts only what stays", async (away, n) => {
+    mockApi({
+      "GET /api/auth/me": { authenticated: true },
+      "GET /api/tasks": [
+        TRAYS,
+        FEED,
+        { ...task("0b0c", "top_up", 1), source: "reading" },
+        { ...task("0b0d", "ph_adjust", 1), source: "reading" },
+      ],
+      "GET /api/settings": { timezone: "UTC", away },
+    });
+    renderAt(<Badge />, { path: "/", url: "/" });
+    await waitFor(() => expect(screen.getByTestId("due").textContent).toBe(n));
   });
 });
 

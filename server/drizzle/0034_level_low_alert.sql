@@ -1,0 +1,2 @@
+ALTER TABLE "alert" DROP CONSTRAINT "alert_kind_check";--> statement-breakpoint
+ALTER TABLE "alert" ADD CONSTRAINT "alert_kind_check" CHECK ("alert"."kind" in ('out_of_range', 'level_critical', 'level_low', 'node_offline', 'battery_low', 'stale_entity', 'broker_down', 'uncalibrated', 'calibration_due', 'probe_slope_low', 'pen_mismatch', 'config_out_of_sync', 'leak', 'floor_leak', 'bus_tripped', 'bus_disagreement', 'safe_hold', 'probe_fault', 'maintenance_expiring', 'sensor_test_due', 'rack_node_silent'));

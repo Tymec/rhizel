@@ -9,12 +9,12 @@ import {
   ROLE_METRIC,
   type TargetMetric,
 } from "@rhizel/shared";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { SENSOR_CHECK, withActor } from "../activity/context.js";
 import { clockNow } from "../clock.js";
 import type { Config } from "../config.js";
 import type { Db, Executor } from "../db/client.js";
-import { alert, entity, node, reservoir, task } from "../db/schema.js";
+import { alert, entity, node, reservoir, site, system, task } from "../db/schema.js";
 import type { EventBus } from "../events/bus.js";
 import type { SampleRow } from "../ingest/writer.js";
 import {
@@ -42,7 +42,10 @@ export type AdjustHook = (input: {
   value: number;
   at: Date;
 }) => Promise<void>;
-/** `level_low` held ("low"), cleared ("ok") or not yet held long enough ("pending"): the top-up task follows it. */
+/**
+ * `level_low` held ("low"), cleared ("ok") or not yet held long enough ("pending"): the top-up task follows it. The
+ * engine opens the Urgent alert itself, so the task sends nothing of its own (notify/alerts.ts).
+ */
 export type LevelHook = (input: { systemId: string; state: "low" | "ok" | "pending"; at: Date }) => Promise<void>;
 
 /**
@@ -77,7 +80,7 @@ type Condition = {
   /** Limits and tasks come from here (a reservoir's own system). */
   systemId: string;
   /** A target metric, or "level_critical" / "level_low". */
-  metric: TargetMetric | "level_critical" | "level_low";
+  metric: TargetMetric | LevelKind;
   value: number;
   at: Date;
   test: boolean;
@@ -85,11 +88,13 @@ type Condition = {
 
 const LIMITS_TTL_MS = 60_000;
 const LEVEL_LOW_OUT_FOR_MS = 10 * 60_000;
-/** A float at the mark bounces: the critical level clears only after the water stays above it this long. */
-const LEVEL_CRITICAL_CLEAR_MS = 2 * 60_000;
+/** A float at the mark bounces: a level alert clears only after the water stays above the mark this long. */
+const LEVEL_CLEAR_MS = 2 * 60_000;
 const RANK: Record<Level, number> = { ok: 0, warn: 1, crit: 2 };
 /** Kinds the value checks own; node health has its own sweep. */
-const VALUE_KINDS = ["out_of_range", "level_critical"] as const;
+const VALUE_KINDS = ["out_of_range", "level_critical", "level_low"] as const;
+type LevelKind = "level_critical" | "level_low";
+const isLevel = (x: string | null): x is LevelKind => x === "level_critical" || x === "level_low";
 
 type Binding = { targetType: "system" | "reservoir"; targetId: string; role: string };
 
@@ -280,6 +285,7 @@ export class RulesEngine {
       if (!r) return;
       systemId = r.systemId;
     }
+    if (!(await inUse(this.deps.db, b.targetType, b.targetId))) return;
     const scopeType: AlertScope = b.targetType;
     const key = `${scopeType}:${b.targetId}:${metric}`;
     const at = new Date(row.time as Date);
@@ -352,6 +358,10 @@ export class RulesEngine {
     const confirmed = this.clocks.confirmed(key, asOf, outFor);
     const step: Level | "pending" = raw === "ok" ? "ok" : confirmed !== "ok" ? confirmed : "pending";
     if (c.metric === "level_low") {
+      // The alert first: a task that fails to open must not hide it. Only the task closes without the clear time.
+      const cleared = step === "ok" && this.clocks.okFor(key, asOf) >= LEVEL_CLEAR_MS;
+      if (cleared || (step !== "ok" && step !== "pending"))
+        await this.apply({ ...c, kind: "level_low", metric: null }, cleared ? null : "critical", null, outFor);
       await this.deps.onLevel?.({
         systemId: c.systemId,
         state: step === "ok" ? "ok" : step === "pending" ? "pending" : "low",
@@ -360,7 +370,7 @@ export class RulesEngine {
       return;
     }
     if (c.metric === "level_critical") {
-      if (raw === "ok" && this.clocks.okFor(key, asOf) < LEVEL_CRITICAL_CLEAR_MS) return;
+      if (raw === "ok" && this.clocks.okFor(key, asOf) < LEVEL_CLEAR_MS) return;
       await this.apply({ ...c, kind: "level_critical", metric: null }, raw === "crit" ? "critical" : null, null, 0);
       return;
     }
@@ -403,7 +413,7 @@ export class RulesEngine {
   }
 
   private async apply(
-    c: Omit<Condition, "metric"> & { metric: string | null; kind: "out_of_range" | "level_critical" },
+    c: Omit<Condition, "metric"> & { metric: string | null; kind: (typeof VALUE_KINDS)[number] },
     severity: AlertSeverity | null,
     limit: number | null,
     outForMs: number,
@@ -419,10 +429,10 @@ export class RulesEngine {
     if (r) await this.changed(r.alert, r.change);
   }
 
-  /** After an alert changed: the notification (never fatal) and the open apps. */
-  async changed(a: AlertRow, change: AlertChange): Promise<void> {
+  /** After an alert changed: the notification (never fatal; none when `silent`) and the open apps. */
+  async changed(a: AlertRow, change: AlertChange, silent = false): Promise<void> {
     try {
-      await this.deps.notify(a, change);
+      if (!silent) await this.deps.notify(a, change);
     } catch (err) {
       this.deps.log.warn({ err: String(err), alert: a.id }, "alert notification failed");
     }
@@ -475,14 +485,9 @@ export class RulesEngine {
     for (const a of open) {
       // External readings' warnings are external/limits.ts's own (MQ): never closed (or opened) here.
       if (a.scopeType === "node" || a.scopeType === "external") continue;
-      const roles =
-        a.kind === "level_critical"
-          ? ["level_critical"]
-          : Object.entries(ROLE_METRIC)
-              .filter(([, m]) => m === a.metric)
-              .map(([r]) => r);
+      const metric = isLevel(a.kind) ? a.kind : a.metric;
+      const roles = rolesOf(metric);
       if (await boundHere(this.deps.db, a.scopeType as "system" | "reservoir", a.scopeId, roles)) continue;
-      const metric = a.kind === "level_critical" ? "level_critical" : a.metric;
       const key = `${a.scopeType}:${a.scopeId}:${metric}`;
       this.conditions.delete(key);
       this.clocks.forget(key);
@@ -493,19 +498,35 @@ export class RulesEngine {
         now,
         { unbound: true },
       );
-      if (r) await this.changed(r.alert, r.change);
+      // Nothing measures the level here any more: unknown is not "back to normal", so that isn't sent.
+      if (r) await this.changed(r.alert, r.change, isLevel(a.kind));
     }
   }
 }
 
 /** The binding roles that measure a condition's metric. */
-function rolesOf(metric: Condition["metric"]): string[] {
-  if (metric === "level_low" || metric === "level_critical") return [metric];
+function rolesOf(metric: string | null): string[] {
+  if (isLevel(metric)) return [metric];
   return Object.entries(ROLE_METRIC)
     .filter(([, m]) => m === metric)
     .map(([r]) => r);
 }
 
+/** A retired system's water is nobody's concern, unless another system still stands on the same reservoir. */
+async function inUse(db: Executor, type: "system" | "reservoir", id: string): Promise<boolean> {
+  const live = and(eq(system.id, type === "system" ? id : reservoir.systemId), ne(system.status, "retired"));
+  if (type === "system") return (await db.select({ id: system.id }).from(system).where(live).limit(1)).length > 0;
+  const own = db.select({ id: system.id }).from(reservoir).innerJoin(system, live).where(eq(reservoir.id, id));
+  if ((await own.limit(1)).length) return true;
+  const shared = db
+    .select({ id: system.id })
+    .from(site)
+    .innerJoin(system, and(eq(system.id, site.systemId), ne(system.status, "retired")))
+    .where(and(eq(site.reservoirId, id), eq(site.status, "active")));
+  return (await shared.limit(1)).length > 0;
+}
+
+/** Something still measures this here, for a system in use. */
 async function boundHere(db: Executor, type: "system" | "reservoir", id: string, roles: string[]): Promise<boolean> {
   if (!roles.length) return false;
   const rows = (await db.execute(sql`
@@ -514,7 +535,7 @@ async function boundHere(db: Executor, type: "system" | "reservoir", id: string,
         roles.map((r) => sql`${r}`),
         sql`, `,
       )}) LIMIT 1`)) as unknown as unknown[];
-  return rows.length > 0;
+  return rows.length > 0 && (await inUse(db, type, id));
 }
 
 /** The limit a value is past at this level (the nearer side). */

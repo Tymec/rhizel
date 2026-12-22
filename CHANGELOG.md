@@ -2,10 +2,11 @@
 
 ## Coming next
 
+- Low water in a system with a level sensor is now an Urgent alert: after 10 minutes it notifies you even in quiet hours and repeats every 30 minutes until you tap Got it. The top-up task still opens, without a message of its own.
 - After a test notification Rhizel asks whether it showed up and helps if it didn't; on Samsung phones, install it from Chrome, and an app installed from Samsung Internet gets setup steps.
 - Change your password in Settings › Password, which signs out your other devices. Forgot it? A one-time code from the computer that runs Rhizel lets you set a new one from the login page.
 - Assistants can say why they changed something: the reason shows under the change in Activity and in History, and under Why when you open it.
-- Going away? Set "I'm away" and care reminders pause until that day; alerts, tray checks and problems a sensor finds still arrive. Back to a pile of late tasks, Catch up skips the light ones in one go, with Undo.
+- Going away? Set "I'm away" and only serious notifications reach you until that day: Urgent alerts, low water, tray checks, and a sensor node that stops reporting. Care reminders, pH or EC off target and smaller warnings wait in the app. Back to a pile of late tasks, Catch up skips the light ones in one go, with Undo.
 - Note how a plant looks, from 1 to 5: How it looks in More care or About this plant, and tap a score in History to correct it. Assistants can correct it too.
 - Ended a plant by mistake, or it recovered? Undo on the message puts it straight back, and Bring back on the ended plant's page returns it with its history, in its old place or not placed. Assistants can do it too.
 - External devices: read sensors and smart plugs from your MQTT broker. Add a device under Settings, pick which place or equipment each value belongs to, and the value shows as a chip on its page, in the light line and on a chart that says where it comes from. A plug that reports watts can count an equipment's energy instead of the estimate.

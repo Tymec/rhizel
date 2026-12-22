@@ -1623,7 +1623,7 @@ export const alert = pgTable(
     test: boolean("test").notNull().default(false),
     /** The last time it was sent (Urgent repeats every 30 min until acknowledged). */
     notifiedAt: ts("notified_at"),
-    /** Held by quiet hours: sent once they end, if still open. */
+    /** Held by quiet hours or away mode: sent once they end, if still open. */
     heldAt: ts("held_at"),
     /** It went out as Urgent: its clearing gets a "back to normal". */
     urgentSent: boolean("urgent_sent").notNull().default(false),

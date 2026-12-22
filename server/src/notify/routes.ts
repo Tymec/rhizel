@@ -95,7 +95,7 @@ export const notifyRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   const pushTest = async (deviceId?: string, topic?: Topic) => {
-    const r = await sendPush(db, config, testMessage(config, topic), deviceId);
+    const r = await sendPush(db, config, testMessage(config, topic), { deviceId });
     if (r === null) throw deviceId ? new NotFoundError("No such device") : noDevices();
     if (r !== "ok") throw new SendError(r);
   };

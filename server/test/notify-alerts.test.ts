@@ -1,7 +1,7 @@
 import { DEFAULT_TOPICS } from "@rhizel/shared";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { alert, task } from "../src/db/schema.js";
+import { alert, notifyLog, reservoir, task } from "../src/db/schema.js";
 import { notifyAlert, notifySensorTask, sweepNotifications } from "../src/notify/alerts.js";
 import { runDigest } from "../src/notify/digest.js";
 import type { AlertRow } from "../src/rules/alerts.js";
@@ -106,7 +106,89 @@ describe("urgent", () => {
   });
 });
 
+describe("low water", () => {
+  const level = (kind: "level_low" | "level_critical", o: Partial<typeof alert.$inferInsert> = {}) =>
+    mkAlert({ kind, metric: null, value: 0, limit: null, ...o });
+  const bodies = () => calls().map((c) => c.body);
+  const close = async (a: AlertRow, when: Date) => {
+    await t.db.update(alert).set({ closedAt: when }).where(eq(alert.id, a.id));
+    await notifyAlert(t.db, t.app.config, await reload(a.id), "closed", when);
+  };
+  beforeEach(() => target("phone", ["urgent"]));
+
+  it("ignores quiet hours, repeats every 30 minutes, says when it's back", async () => {
+    const a = await level("level_low");
+    await notifyAlert(t.db, t.app.config, a, "opened", local("23:00"));
+    expect(bodies()).toEqual([expect.stringContaining("Pepper bucket: water level is low")]);
+    await sweepNotifications(t.db, t.app.config, local("23:29"));
+    expect(calls()).toHaveLength(1);
+    await sweepNotifications(t.db, t.app.config, local("23:30"));
+    expect(calls()).toHaveLength(2);
+    await close(a, local("23:40"));
+    expect(bodies().at(-1)).toContain("water level back to normal");
+  });
+
+  it("the critical level speaks alone while it is open, then the low one goes on", async () => {
+    const low = await level("level_low");
+    await notifyAlert(t.db, t.app.config, low, "opened", local("12:00"));
+    const crit = await level("level_critical");
+    await notifyAlert(t.db, t.app.config, crit, "opened", local("12:10"));
+    expect(calls()).toHaveLength(2);
+    await sweepNotifications(t.db, t.app.config, local("12:40"));
+    expect(calls()).toHaveLength(3);
+    expect(bodies()[2]).toContain("critical");
+    // Above the critical mark, still under the low one: not "back to normal" yet.
+    await close(crit, local("12:45"));
+    expect(calls()).toHaveLength(3);
+    // It gets a few minutes: someone is probably pouring water in.
+    await sweepNotifications(t.db, t.app.config, local("12:49"));
+    expect(calls()).toHaveLength(3);
+    await sweepNotifications(t.db, t.app.config, local("12:50"));
+    expect(bodies()[3]).toContain("water level is low");
+    await close(low, local("12:55"));
+    expect(bodies()[4]).toContain("water level back to normal");
+    expect(calls()).toHaveLength(5);
+  });
+
+  it("opened under an open critical one, it is quiet until that closes", async () => {
+    // One mark on the reservoir, the other on its system: still the same water.
+    const [r] = await t.db.select().from(reservoir).where(eq(reservoir.systemId, sysId));
+    const crit = await level("level_critical", { scopeType: "reservoir", scopeId: r!.id });
+    await notifyAlert(t.db, t.app.config, crit, "opened", local("12:00"));
+    const low = await level("level_low");
+    await notifyAlert(t.db, t.app.config, low, "opened", local("12:10"));
+    await sweepNotifications(t.db, t.app.config, local("12:11"));
+    expect(calls()).toHaveLength(1);
+    await close(crit, local("12:12"));
+    // Refilled past both marks at once: one "back to normal", from the last to close.
+    await close(low, local("12:12"));
+    expect(calls()).toHaveLength(2);
+    expect(bodies()[1]).toContain("water level back to normal");
+  });
+
+  it("a critical level somewhere else doesn't quiet it", async () => {
+    const other = await h.tote(await h.room(), { name: "Other bucket" });
+    await level("level_critical", { scopeId: other.id });
+    await notifyAlert(t.db, t.app.config, await level("level_low"), "opened", local("12:00"));
+    expect(calls()).toHaveLength(1);
+  });
+});
+
 describe("a send that failed", () => {
+  it("an Urgent one whose first send never finished goes out in 5 minutes, then repeats as usual", async () => {
+    await target("phone", ["urgent"]);
+    const a = await mkAlert({ openedAt: local("23:00") });
+    await sweepNotifications(t.db, t.app.config, local("23:04"));
+    expect(calls()).toHaveLength(0);
+    await sweepNotifications(t.db, t.app.config, local("23:05"));
+    expect(calls()).toHaveLength(1);
+    expect((await reload(a.id)).urgentSent).toBe(true);
+    await sweepNotifications(t.db, t.app.config, local("23:34"));
+    expect(calls()).toHaveLength(1);
+    await sweepNotifications(t.db, t.app.config, local("23:35"));
+    expect(calls()).toHaveLength(2);
+  });
+
   it("is tried again in 5 minutes, Urgent ones through their repeat", async () => {
     await target("phone", ["urgent", "warnings"]);
     fake.reply(500);
@@ -216,7 +298,7 @@ describe("who gets what", () => {
         kind: "top_up",
         due: "2026-11-28",
         source: "reading",
-        metric: "level",
+        metric: "level_pot",
         text: "Level is low · about 2 L",
       })
       .returning();
@@ -226,6 +308,53 @@ describe("who gets what", () => {
     expect(calls()).toHaveLength(1);
     await sweepNotifications(t.db, t.app.config, local("07:05", "2026-11-29"));
     expect(calls()).toHaveLength(1);
+  });
+
+  it("the top-up a low level opened sends nothing itself: its alert does", async () => {
+    await target("all", ["*"]);
+    const [row] = await t.db
+      .insert(task)
+      .values({
+        scopeType: "system",
+        scopeId: sysId,
+        kind: "top_up",
+        due: "2026-11-28",
+        source: "reading",
+        metric: "level",
+        text: "Level is low · about 2 L",
+      })
+      .returning();
+    await notifySensorTask(t.db, t.app.config, row!.id, local("12:00"));
+    // Held in the night before an upgrade: dropped too.
+    await t.db
+      .update(notifyLog)
+      .set({ state: "held", updatedAt: local("06:00") })
+      .where(eq(notifyLog.key, `sensor-task:${row!.id}`));
+    await sweepNotifications(t.db, t.app.config, local("12:01"));
+    expect(calls()).toHaveLength(0);
+  });
+
+  it("that top-up still goes to a service with sensor tasks but not Urgent, at night in the morning", async () => {
+    await target("both", ["urgent", "sensor_tasks"]);
+    await target("tasks-only", ["sensor_tasks"]);
+    const values = {
+      scopeType: "system",
+      scopeId: sysId,
+      kind: "top_up",
+      due: "2026-11-28",
+      source: "reading",
+      metric: "level",
+      text: "Level is low · about 2 L",
+    } as const;
+    const [day] = await t.db.insert(task).values(values).returning();
+    await notifySensorTask(t.db, t.app.config, day!.id, local("12:00"));
+    expect(calls().map((c) => c.urls)).toEqual(["ntfy://tasks-only"]);
+    await t.db.update(task).set({ state: "done" }).where(eq(task.id, day!.id));
+    const [night] = await t.db.insert(task).values(values).returning();
+    await notifySensorTask(t.db, t.app.config, night!.id, local("23:00"));
+    expect(calls()).toHaveLength(1);
+    await sweepNotifications(t.db, t.app.config, local("07:00", "2026-11-29"));
+    expect(calls().map((c) => c.urls)).toEqual(["ntfy://tasks-only", "ntfy://tasks-only"]);
   });
 
   it("a sensor task due in a few days says nothing until its day, then goes once", async () => {

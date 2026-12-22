@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  CARE_KINDS,
   careState,
   dueDate,
   intersectRanges,
@@ -7,6 +8,7 @@ import {
   MaintenanceInputSchema,
   outOfRange,
   ReadingInputSchema,
+  staysWhileAway,
   templateRules,
 } from "../src/care.js";
 
@@ -98,5 +100,14 @@ describe("care model", () => {
     expect(ReadingInputSchema.safeParse({ scope_type: "system", scope_id: ID }).success).toBe(false);
     expect(ReadingInputSchema.safeParse({ scope_type: "system", scope_id: ID, ph: 15 }).success).toBe(false);
     expect(ReadingInputSchema.safeParse({ scope_type: "system", scope_id: ID, ph: 6.1 }).success).toBe(true);
+  });
+});
+
+describe("what away mode leaves alone", () => {
+  const staying = (source: string) => CARE_KINDS.filter((kind) => staysWhileAway({ kind, source }));
+  it("the tray check always, a top-up only when a sensor asked for it, nothing else", () => {
+    expect(staying("rule")).toEqual(["check_trays"]);
+    expect(staying("one_off")).toEqual(["check_trays"]);
+    expect(new Set(staying("reading"))).toEqual(new Set(["check_trays", "top_up"]));
   });
 });
