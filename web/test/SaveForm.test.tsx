@@ -45,6 +45,36 @@ describe("SaveForm", () => {
     expect(await screen.findByText("Grid is 465 × 340 mm")).toBeVisible();
   });
 
+  it("counts down a lockout and brings the button back when it ends", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const onSave = vi
+        .fn()
+        .mockRejectedValueOnce(new ApiRequestError(429, "rate_limited", "Too many", undefined, 3))
+        .mockResolvedValueOnce(undefined);
+      render(<SaveForm initial={{ name: "pw" }} onSave={onSave} render={nameField} />);
+      await user.click(screen.getByRole("button", { name: strings.actions.save }));
+      expect(await screen.findByText(strings.login.wait(3))).toBeVisible();
+      expect(screen.getByRole("button", { name: strings.actions.tryAgain })).toBeDisabled();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(screen.getByText(strings.login.wait(2))).toBeVisible();
+      await vi.advanceTimersByTimeAsync(2100);
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: strings.actions.save })).toBeEnabled();
+      expect(screen.getByLabelText("Name")).toHaveValue("pw");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says seconds and minutes plainly", () => {
+    expect(strings.login.wait(1)).toBe("Too many wrong tries. Try again in 1 second.");
+    expect(strings.login.wait(42)).toBe("Too many wrong tries. Try again in 42 seconds.");
+    expect(strings.login.wait(60)).toBe("Too many wrong tries. Try again in 1 minute.");
+    expect(strings.login.wait(61)).toBe("Too many wrong tries. Try again in 2 minutes.");
+  });
+
   it("disables submit while saving", async () => {
     const user = userEvent.setup();
     let finish!: () => void;

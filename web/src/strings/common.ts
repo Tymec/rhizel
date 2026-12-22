@@ -89,6 +89,13 @@ export const common = {
   login: {
     title: "Log in",
     password: "Password",
+    /** Shown while the server says to wait before the next try (a lockout after wrong passwords). */
+    wait: (seconds: number) => {
+      const minutes = Math.ceil(seconds / 60);
+      return seconds < 60
+        ? `Too many wrong tries. Try again in ${seconds} ${seconds === 1 ? "second" : "seconds"}.`
+        : `Too many wrong tries. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`;
+    },
   },
   pages: {
     today: "Today",

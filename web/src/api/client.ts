@@ -9,6 +9,8 @@ export class ApiRequestError extends Error {
     readonly code: string,
     message: string,
     readonly issues?: unknown,
+    /** From the Retry-After header of a 429: whole seconds until trying again is worth it. */
+    readonly retryAfterSec?: number,
   ) {
     super(message);
     this.name = "ApiRequestError";
@@ -71,15 +73,19 @@ export async function apiFetch<T>(path: string, init: ApiInit = {}): Promise<T> 
   const body: unknown = await res.json().catch(() => undefined);
   if (res.ok) return body as T;
 
+  const retryAfter = Number.parseInt(res.headers.get("retry-after") ?? "", 10);
+  const retryAfterSec = res.status === 429 && retryAfter > 0 ? retryAfter : undefined;
   const parsed = ApiErrorSchema.safeParse(body);
   if (parsed.success) {
     const { code, message, issues } = parsed.data.error;
-    throw new ApiRequestError(res.status, code, message, issues);
+    throw new ApiRequestError(res.status, code, message, issues, retryAfterSec);
   }
   // Not our JSON: a proxy error page, a gateway timeout, …
   throw new ApiRequestError(
     res.status,
     res.status === 401 ? "unauthorized" : "internal",
     res.statusText || `HTTP ${res.status}`,
+    undefined,
+    retryAfterSec,
   );
 }

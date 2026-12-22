@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useId, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useId, useState } from "react";
 import { ApiRequestError } from "../api/client";
 import { useOnline } from "../offline/online";
 import { strings } from "../strings";
@@ -28,6 +28,9 @@ export function loadErrorText(err: unknown): string {
   return errorText(err);
 }
 
+/** Whole seconds left until `until` (ms since epoch), 0 once it has passed. */
+const secondsLeft = (until: number) => Math.max(0, Math.ceil((until - Date.now()) / 1000));
+
 /**
  * A form that never loses input: on any error the values stay on screen with the error and a
  * "Try again" button. Edits need a connection: offline the button waits (the offline queue is for logs only).
@@ -46,10 +49,28 @@ export function SaveForm<T>({
   const [values, setValues] = useState<T>(initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A lockout (429 with Retry-After): a live countdown, and the button comes back when it ends.
+  const [lockedUntil, setLockedUntil] = useState(0);
+  const [wait, setWait] = useState(0);
+  useEffect(() => {
+    if (lockedUntil === 0) return;
+    const tick = () => {
+      const left = secondsLeft(lockedUntil);
+      setWait(left);
+      if (left === 0) {
+        setLockedUntil(0);
+        setError(null);
+      }
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [lockedUntil]);
+  const locked = wait > 0;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (saving || (canSubmit && !canSubmit(values))) return;
+    if (saving || locked || (canSubmit && !canSubmit(values))) return;
     setSaving(true);
     setError(null);
     try {
@@ -59,14 +80,19 @@ export function SaveForm<T>({
     } catch (err) {
       setSaving(false);
       setError(errorText(err));
+      if (err instanceof ApiRequestError && err.retryAfterSec) {
+        setWait(err.retryAfterSec);
+        setLockedUntil(Date.now() + err.retryAfterSec * 1000);
+      }
     }
   }
 
   // Offline, an edit can't wait in the queue (design: offline queue): the button waits, the typing stays.
   const online = useOnline();
+  const shownError = locked ? strings.login.wait(wait) : error;
   const label = saving
     ? strings.actions.saving
-    : error
+    : shownError
       ? strings.actions.tryAgain
       : (submitLabel ?? strings.actions.save);
   const submitButton = (
@@ -74,7 +100,7 @@ export function SaveForm<T>({
       type="submit"
       form={renderLayout ? formId : undefined}
       className="button-main"
-      disabled={!online || saving || (canSubmit ? !canSubmit(values) : false)}
+      disabled={!online || saving || locked || (canSubmit ? !canSubmit(values) : false)}
     >
       {label}
     </button>
@@ -88,12 +114,12 @@ export function SaveForm<T>({
           tabIndex={-1}
           aria-hidden="true"
           hidden
-          disabled={!online || saving || (canSubmit ? !canSubmit(values) : false)}
+          disabled={!online || saving || locked || (canSubmit ? !canSubmit(values) : false)}
         />
       )}
-      {error && (
+      {shownError && (
         <p className="form-error" role="alert">
-          {error}
+          {shownError}
         </p>
       )}
       {!renderLayout && (
