@@ -242,8 +242,7 @@ export function logReadingWithChecks(db: Db | Tx, config: Config, input: Reading
 // ------------------------------------------------------------------------------- done / snooze / skip
 
 type Found =
-  | { rule: typeof careRule.$inferSelect; row?: undefined }
-  | { row: typeof task.$inferSelect; rule?: undefined };
+  { rule: typeof careRule.$inferSelect; row?: undefined } | { row: typeof task.$inferSelect; rule?: undefined };
 
 /** A task id is "rule:<uuid>" or a task uuid; anything else is simply not found (never a database error). */
 async function findTask(db: Executor, id: string): Promise<Found> {
