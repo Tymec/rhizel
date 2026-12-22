@@ -61,8 +61,9 @@ export const costs = {
       asUsedTitle: "Counted as it is used.",
       asUsed:
         "A bottle of feed adds its share each time you use it, not on the day you paid. So this is not part of Spent, and systems don't add up to their room.",
-      onItsPlants: (amount: string, plants: number) =>
-        `${amount} of it is on its ${plants} ${plants === 1 ? "plant" : "plants"}.`,
+      /** `amount` null: all of it. */
+      onItsPlants: (amount: string | null, plants: number) =>
+        `${amount ?? "All"} of it is on its ${plants} ${plants === 1 ? "plant" : "plants"}.`,
       grownBy: "by plants while they stood in it",
       itsShare: "its share",
       itsShareAt: (price: string) => `its share · at ${price}/kWh`,

@@ -301,6 +301,7 @@ describe("Costs for one place", () => {
       "GET /api/settings": { timezone: "UTC", currency: "PLN" },
     });
     renderAt(<Costs />, { path: "/costs", url: "/costs?system=s1" });
+    expect(await screen.findByText("All of it is on its 6 plants.")).toBeInTheDocument();
     expect((await screen.findAllByText("Cost to run")).length).toBeGreaterThan(0);
     expect(screen.getByText("Its share: also lights Tray 2")).toBeInTheDocument();
     expect(screen.getByText("Purchases are listed for rooms and the whole home.")).toBeInTheDocument();

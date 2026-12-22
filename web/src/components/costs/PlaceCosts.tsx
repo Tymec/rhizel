@@ -150,7 +150,10 @@ export function SystemView({
   toRoom.set("room", s.place.room_id);
   const price = s.kwh_price === null ? null : formatMoney(Math.round(s.kwh_price * 100), s.currency);
   const share = price === null ? t.itsShare : t.itsShareAt(price);
-  const onPlants = s.passed_on.plants > 0 ? t.onItsPlants(money(s.passed_on.minor), s.passed_on.plants) : null;
+  const onPlants =
+    s.passed_on.plants > 0 && s.passed_on.minor > 0
+      ? t.onItsPlants(s.passed_on.minor === s.total_minor ? null : money(s.passed_on.minor), s.passed_on.plants)
+      : null;
   const grown = [c.grownParts(s.grown.grams, s.grown.pieces), wide && s.grown_minor > 0 ? t.grownBy : ""]
     .filter(Boolean)
     .join(", ");
