@@ -214,11 +214,28 @@ describe("a send that failed", () => {
     fake.reply(500);
     const w = await mkAlert({ severity: "warning", metric: "air_c", value: 31, limit: 30, openedAt: local("12:00") });
     await notifyAlert(t.db, t.app.config, w, "opened", local("12:00"));
-    for (const m of ["12:05", "12:30", "13:01"]) await sweepNotifications(t.db, t.app.config, local(m));
+    for (let m = 5; m <= 60; m += 5) {
+      expect((await reload(w.id)).heldAt).not.toBeNull();
+      await sweepNotifications(t.db, t.app.config, new Date(local("12:00").getTime() + m * 60_000));
+    }
     expect((await reload(w.id)).heldAt).toBeNull();
     const n = calls().length;
     await sweepNotifications(t.db, t.app.config, local("13:10"));
     expect(calls()).toHaveLength(n);
+  });
+
+  it("a warning held in the night is tried again in the morning too", async () => {
+    await target("phone", ["warnings"]);
+    const w = await mkAlert({ severity: "warning", metric: "air_c", value: 31, limit: 30, openedAt: local("23:00") });
+    await notifyAlert(t.db, t.app.config, w, "opened", local("23:00"));
+    fake.reply(500);
+    await sweepNotifications(t.db, t.app.config, local("07:00", "2026-11-29"));
+    expect((await reload(w.id)).heldAt).not.toBeNull();
+    fake.reply(200);
+    const n = calls().length;
+    await sweepNotifications(t.db, t.app.config, local("07:05", "2026-11-29"));
+    expect(calls()).toHaveLength(n + 1);
+    expect((await reload(w.id)).heldAt).toBeNull();
   });
 });
 

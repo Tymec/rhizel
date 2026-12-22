@@ -91,11 +91,12 @@ describe("daily backup", () => {
 
   it("a failure notifies once, after quiet hours", async () => {
     await rm(dir, { recursive: true });
-    const run = daily();
+    let run = daily();
     expect(await run(d("2026-12-03T03:30:00Z"))).toBe("failed");
     expect(sent).toEqual([]); // 03:30 is inside quiet hours (22:00–07:00)
     await run(d("2026-12-03T06:59:00Z"));
     expect(sent).toEqual([]);
+    run = daily(); // The server restarted in the night.
     await run(d("2026-12-03T07:00:00Z"));
     await run(d("2026-12-03T07:01:00Z"));
     expect(sent).toEqual([
