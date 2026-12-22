@@ -90,8 +90,48 @@ describe("Today", () => {
         scope: { type: "system", id: SYS_ID, name: "Aloe vera pot", room: "Spare room" },
       }),
     ]);
-    expect(await screen.findByText("Aloe vera · Aloe vera pot")).toBeInTheDocument();
+    const pot = await screen.findByRole("link", { name: "Aloe vera pot" });
+    expect(pot.closest(".task-where")).toHaveTextContent("Aloe vera · Aloe vera pot");
     expect(screen.getByRole("button", { name: strings.today.done("Water · Aloe vera") })).toBeInTheDocument();
+  });
+
+  it("the name of the thing a task is about links to its page, and the row still taps like a button", async () => {
+    const user = userEvent.setup();
+    const calls = setup({ "POST /api/tasks/rule:p/done": { maintenance_id: "m1" } }, [
+      task("rule:a", "top_up", today, "overdue"),
+      task("rule:v", "water", today, "overdue", { scope: { type: "vessel", id: "v-1", name: "Seed tray", room: "" } }),
+      task("rule:p", "water", today, "overdue", { scope: { type: "plant", id: "p-1", name: "Mint", room: "" } }),
+    ]);
+    expect(await screen.findByRole("link", { name: "DWC tote A" })).toHaveAttribute("href", `/systems/${SYS_ID}`);
+    expect(screen.getByRole("link", { name: "Seed tray" })).toHaveAttribute("href", "/vessels/v-1");
+    expect(screen.getByRole("link", { name: "Mint" })).toHaveAttribute("href", "/plants/p-1");
+    // The link is not inside the button, and the button opens nothing but the task.
+    expect(screen.getByRole("button", { name: /^Top up/ }).querySelector("a")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Water · Mint" }));
+    await waitFor(() => expect(calls.some((c) => c.path.includes("/api/tasks/rule:p/done"))).toBe(true));
+  });
+
+  it("clicking a name opens its page and completes nothing", async () => {
+    const user = userEvent.setup();
+    const calls = setup({}, [task("rule:a", "top_up", today, "overdue")]);
+    await user.click(await screen.findByRole("link", { name: "DWC tote A" }));
+    expect(calls.some((c) => c.path.includes("/done"))).toBe(false);
+  });
+
+  it("grouped by task, a pot's own name leads the row as a link; a plant-first row links its pot", async () => {
+    const user = userEvent.setup();
+    const pot = (id: string, plant: string | null, name: string) =>
+      task(id, "water", today, "overdue", {
+        plant,
+        scope: { type: "system", id: `s-${id}`, name, room: "Spare room" },
+      });
+    setup({}, [pot("rule:p1", null, "Mint pot"), pot("rule:p2", "Aloe vera", "Aloe vera pot"), ...many(4)]);
+    await user.click(await screen.findByRole("button", { name: strings.today.groupByTask }));
+    const water = await screen.findByRole("region", { name: strings.careKinds.water });
+    expect(within(water).getByRole("link", { name: "Mint pot" })).toHaveAttribute("href", "/systems/s-rule:p1");
+    expect(within(water).getByRole("link", { name: "Aloe vera pot" })).toHaveAttribute("href", "/systems/s-rule:p2");
+    expect(within(water).queryByRole("link", { name: "Aloe vera" })).toBeNull();
+    expect(within(water).getByText("Aloe vera")).toBeInTheDocument();
   });
 
   it("the tray check says what to do for the pot type", async () => {
