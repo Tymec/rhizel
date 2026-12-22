@@ -404,7 +404,9 @@ async function doneByScope(tx: Executor, tz: string, scope?: ScopeRef): Promise<
   const out = new Map<string, DoneDays>();
   const add = (s: string, k: string, t: Date) => {
     const m = out.get(s) ?? out.set(s, new Map()).get(s)!;
-    m.set(k, [...(m.get(k) ?? []), day(t)]);
+    const days = m.get(k);
+    if (days) days.push(day(t));
+    else m.set(k, [day(t)]);
   };
   for (const l of logs)
     add(scopeKey(l.scopeType, l.scopeId), l.kind === "custom" ? `custom:${l.note ?? ""}` : l.kind, l.time);

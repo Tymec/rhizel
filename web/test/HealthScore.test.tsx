@@ -31,7 +31,8 @@ function api(timeline: unknown[] = scores, p = P, extra: Record<string, unknown>
     "GET /api/vessels": [vessel()],
     "GET /api/plants": [p],
     "GET /api/care/status": [],
-    "GET /api/settings": { timezone: "UTC" },
+    // The device's own zone: these tests work out "yesterday" with local dates.
+    "GET /api/settings": { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
     [`GET /api/plants/${pid}/timeline`]: timeline,
     [`GET /api/plants/${pid}/harvests`]: { harvests: [], stats: { harvests: 0, total_weight_g: 0 } },
     [`GET /api/plants/${pid}/health-issues`]: [],

@@ -1,4 +1,5 @@
 import type { AreaView, VesselView } from "@rhizel/shared";
+import { compareNames } from "../../compareNames";
 
 export type VesselGroup = {
   key: string;
@@ -8,7 +9,7 @@ export type VesselGroup = {
   vessels: VesselView[];
 };
 
-const byName = (a: VesselView, b: VesselView) => a.name.localeCompare(b.name);
+const byName = (a: VesselView, b: VesselView) => compareNames(a.name, b.name);
 
 /**
  * The Propagate vessel list as groups: rooms in their order, in a room its areas by `sort`, then the vessels in no
