@@ -264,12 +264,23 @@ describe("Costs for one place", () => {
     expect(plain(document.body.textContent ?? "")).toContain("of 441,76 zł in all rooms");
     expect(plain(document.body.textContent ?? "")).toContain("of 186,40 zł");
     expect(screen.queryByRole("button", { name: "By room" })).not.toBeInTheDocument();
+    expect(screen.getByText(/count in the room they're in today/)).toBeInTheDocument();
     await user.click(chip);
     await waitFor(() => expect(router.state.location.search).toBe("?range=last_month"));
+    // The chip is gone: the keyboard's place moves to the range, which stays.
+    expect(screen.getByRole("button", { name: /Last month/ })).toHaveFocus();
+  });
+
+  it("this month: no note about past months, and no Electricity heading over nothing", async () => {
+    const month = new Date().toISOString().slice(0, 7);
+    setup("/costs?room=r1", { ...ROOM, from: `${month}-01`, to: `${month}-01`, electricity: [], not_counted: [] });
+    await screen.findByRole("button", { name: "Clear Grow tent" });
+    expect(screen.queryByText(/count in the room they're in today/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Electricity" })).not.toBeInTheDocument();
   });
 
   it("a room with nothing in the range offers the two ways out", async () => {
-    setup("/costs?room=r1", {
+    const { router } = setup("/costs?room=r1", {
       ...ROOM,
       spent_minor: 0,
       grown_minor: 0,
@@ -278,8 +289,10 @@ describe("Costs for one place", () => {
       not_counted: [],
     });
     expect(await screen.findByText("Nothing spent in Grow tent in this time.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "All time" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Show all rooms" })).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "All time" }));
+    await waitFor(() => expect(router.state.location.search).toBe("?room=r1&range=all"));
+    expect(screen.getByRole("button", { name: /All time/ })).toHaveFocus();
   });
 
   it("a system: cost to run, not part of Spent, and a way to its room", async () => {

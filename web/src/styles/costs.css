@@ -1013,6 +1013,15 @@
 .costs-note {
   margin: 0;
 }
+/* A link under a note lines its words up with the note; the chip is a full touch target on a phone. */
+.costs-place > .link-button:first-child {
+  margin-left: -8px;
+}
+@media (pointer: coarse) {
+  .costs-place .chip-button {
+    min-height: var(--tap);
+  }
+}
 .cost-amount {
   display: grid;
   justify-items: end;

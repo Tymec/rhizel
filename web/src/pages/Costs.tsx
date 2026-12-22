@@ -1,7 +1,7 @@
-import { RANGE_PRESETS, type RangePreset } from "@rhizel/shared";
-import { useState } from "react";
+import { RANGE_PRESETS, type RangePreset, todayIn } from "@rhizel/shared";
+import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { usePatchSettings } from "../api/careQueries";
+import { usePatchSettings, useSettings } from "../api/careQueries";
 import { ApiRequestError } from "../api/client";
 import { type CostRange, useCostSummary, useSystemCosts } from "../api/costQueries";
 import { EmptyRoom, NotCountedLines, PlaceChip, PlaceGone, SystemView } from "../components/costs/PlaceCosts";
@@ -87,6 +87,10 @@ function CostsPage() {
   const query = systemId ? system : summary;
   const [picking, setPicking] = useState(false);
   const [by, setBy] = useState<"kind" | "room">("kind");
+  const thisMonth = todayIn(useSettings().data?.timezone).slice(0, 7);
+  // Clearing the place, or `All time` on an empty one, removes the button that did it: the keyboard's place moves
+  // to the range, the control that stays, instead of falling off the page.
+  const rangeRef = useRef<HTMLButtonElement>(null);
   const s = summary.data;
   const sys = systemId ? system.data : undefined;
   const shown = systemId ? sys : s;
@@ -111,12 +115,16 @@ function CostsPage() {
       { replace: true },
     );
   };
+  const allTime = () => {
+    pick({ preset: "all" });
+    rangeRef.current?.focus();
+  };
   const openPurchase = (id: string) =>
     setParams((p) => {
       p.set("purchase", id);
       return p;
     });
-  const clearPlace = () =>
+  const clearPlace = () => {
     setParams(
       (p) => {
         p.delete("room");
@@ -125,6 +133,8 @@ function CostsPage() {
       },
       { replace: true },
     );
+    rangeRef.current?.focus();
+  };
   const purchase = params.get("purchase");
   const closePurchase = () =>
     setParams(
@@ -140,7 +150,7 @@ function CostsPage() {
   const money = (n: number) => formatMoney(n, shown?.currency ?? "PLN");
 
   const rangeButton = (
-    <button type="button" className="range-pill" onClick={() => setPicking(true)}>
+    <button ref={rangeRef} type="button" className="range-pill" onClick={() => setPicking(true)}>
       {pill}
       <Icon name="down" size={14} />
     </button>
@@ -183,18 +193,14 @@ function CostsPage() {
       {gone && <PlaceGone kind={kind} onShowAll={clearPlace} />}
       {!shown && !query.error && <Skeleton kind="rows" rows={4} />}
       {sys && !gone && (
-        <SystemView s={sys} wide={wide} money={money} search={params} onClear={clearPlace} onAll={pick} />
+        <SystemView s={sys} wide={wide} money={money} search={params} onClear={clearPlace} onAllTime={allTime} />
       )}
       {!systemId && s && !gone && (
         <>
           {s.place && <PlaceChip s={s} wide={wide} money={money} onClear={clearPlace} />}
-          {s.place && pastRooms(s.from, s.to) && <p className="muted small costs-note">{c.place.todaysRooms}</p>}
+          {s.place && pastRooms(s.from, thisMonth) && <p className="muted small costs-note">{c.place.todaysRooms}</p>}
           {s.place && nothingIn(s) ? (
-            <EmptyRoom
-              s={s}
-              onAllTime={preset === "all" ? undefined : () => pick({ preset: "all" })}
-              onShowAll={clearPlace}
-            />
+            <EmptyRoom s={s} onAllTime={preset === "all" ? undefined : allTime} onShowAll={clearPlace} />
           ) : (
             <>
               <Totals s={s} wide={wide} money={money} />
@@ -213,9 +219,11 @@ function CostsPage() {
                       money(s.place.no_room_minor),
                     )}
                   </p>
-                  <button type="button" className="link-button" onClick={clearPlace}>
-                    {c.place.showAll}
-                  </button>
+                  <div className="costs-place">
+                    <button type="button" className="link-button" onClick={clearPlace}>
+                      {c.place.showAll}
+                    </button>
+                  </div>
                 </Card>
               )}
             </>
@@ -242,8 +250,8 @@ type Money = (n: number) => string;
 const nothingIn = (s: Sum) =>
   s.spent_minor === 0 && s.grown_minor === 0 && s.electricity.length === 0 && s.purchases.length === 0;
 
-/** Whether a range reaches before its last month, where today's rooms can differ from the rooms back then. */
-const pastRooms = (from: string | null, to: string) => from === null || from.slice(0, 7) < to.slice(0, 7);
+/** Whether a range reaches before this month, where today's rooms can differ from the rooms back then. */
+const pastRooms = (from: string | null, thisMonth: string) => from === null || from.slice(0, 7) < thisMonth;
 
 function Totals({ s, wide, money }: { s: Sum; wide: boolean; money: Money }) {
   const grown = c.grownParts(s.grown.grams, s.grown.pieces);
@@ -349,6 +357,8 @@ function Electricity({ s, money, wide }: { s: Sum; money: Money; wide: boolean }
   const head = priced
     ? c.kwhAt(kwhText(s.kwh), money(Math.round((s.kwh_price ?? 0) * 100)))
     : c.kwhOnly(kwhText(s.kwh));
+  // Nothing to list and nothing to set up: no heading over an empty card.
+  if (priced && s.electricity.length === 0 && s.not_counted.length === 0) return null;
   return (
     <section className="stack-tight" aria-label={c.electricity}>
       <div className="section-h">

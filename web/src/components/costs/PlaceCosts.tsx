@@ -1,6 +1,5 @@
 import type { CostSummary, SystemCosts } from "@rhizel/shared";
 import { Link } from "react-router";
-import type { CostRange } from "../../api/costQueries";
 import { formatMoney } from "../../money";
 import { strings } from "../../strings";
 import { Icon } from "../icons";
@@ -84,11 +83,11 @@ function Nothing({
       <p className="muted small">{sub}</p>
       <div className="costs-place">
         {onAllTime && (
-          <button type="button" className="link-button" onClick={onAllTime}>
+          <button type="button" className="button-outline" onClick={onAllTime}>
             {c.ranges.all}
           </button>
         )}
-        <button type="button" className="link-button" onClick={onShowAll}>
+        <button type="button" className="button-outline" onClick={onShowAll}>
           {t.showAll}
         </button>
       </div>
@@ -118,10 +117,10 @@ export const EmptyRoom = ({
 /** A room or system that was deleted, or a link that never pointed at one. */
 export function PlaceGone({ kind, onShowAll }: { kind: "room" | "system"; onShowAll: () => void }) {
   return (
-    <Card pad className="costs-card">
+    <Card pad className="costs-card stack-tight">
       <b>{t.gone[kind]}</b>
       <div className="costs-place">
-        <button type="button" className="link-button" onClick={onShowAll}>
+        <button type="button" className="button-outline" onClick={onShowAll}>
           {t.showAll}
         </button>
       </div>
@@ -136,14 +135,14 @@ export function SystemView({
   money,
   search,
   onClear,
-  onAll,
+  onAllTime,
 }: {
   s: SystemCosts;
   wide: boolean;
   money: Money;
   search: URLSearchParams;
   onClear: () => void;
-  onAll: (r: CostRange) => void;
+  onAllTime: () => void;
 }) {
   const toRoom = new URLSearchParams(search);
   toRoom.delete("system");
@@ -176,7 +175,7 @@ export function SystemView({
         <Nothing
           title={t.nothingCounted(s.place.name)}
           sub={t.nothingCountedSub}
-          onAllTime={search.get("range") === "all" ? undefined : () => onAll({ preset: "all" })}
+          onAllTime={search.get("range") === "all" ? undefined : onAllTime}
           onShowAll={onClear}
           notCounted={s.not_counted}
         />
@@ -245,36 +244,38 @@ export function SystemView({
               </Card>
             </section>
           )}
-          <section className="stack-tight" aria-label={c.electricity}>
-            <div className="section-h">
-              <h2>{c.electricity}</h2>
-              {!wide && <span className="muted small tabular">{`${c.kwhOnly(kwhText(s.kwh))} · ${share}`}</span>}
-            </div>
-            <Card className="costs-elec">
-              {price === null && (
-                <div className="costs-elec-pad">
-                  <Link to="/settings/money" className="costs-hint">
-                    {c.setKwhPrice}
-                    <Icon name="forward" size={18} />
-                  </Link>
-                </div>
-              )}
-              {s.electricity.map((e) => (
-                <div key={e.equipment_id} className="cost-li">
-                  <span>
-                    <span className="cost-name">{e.name}</span>
-                    <span className="muted small">
-                      {e.also.length === 0
-                        ? t.onlyThis
-                        : (e.kind === "light" ? t.alsoLights : t.alsoServes)(e.also.join(", "))}
+          {(s.electricity.length > 0 || s.not_counted.length > 0) && (
+            <section className="stack-tight" aria-label={c.electricity}>
+              <div className="section-h">
+                <h2>{c.electricity}</h2>
+                {!wide && <span className="muted small tabular">{`${c.kwhOnly(kwhText(s.kwh))} · ${share}`}</span>}
+              </div>
+              <Card className="costs-elec">
+                {price === null && (
+                  <div className="costs-elec-pad">
+                    <Link to="/settings/money" className="costs-hint">
+                      {c.setKwhPrice}
+                      <Icon name="forward" size={18} />
+                    </Link>
+                  </div>
+                )}
+                {s.electricity.map((e) => (
+                  <div key={e.equipment_id} className="cost-li">
+                    <span>
+                      <span className="cost-name">{e.name}</span>
+                      <span className="muted small">
+                        {e.also.length === 0
+                          ? t.onlyThis
+                          : (e.kind === "light" ? t.alsoLights : t.alsoServes)(e.also.join(", "))}
+                      </span>
                     </span>
-                  </span>
-                  <strong className="tabular">{price === null ? c.kwhOnly(kwhText(e.kwh)) : money(e.minor)}</strong>
-                </div>
-              ))}
-              <NotCountedLines items={s.not_counted} />
-            </Card>
-          </section>
+                    <strong className="tabular">{price === null ? c.kwhOnly(kwhText(e.kwh)) : money(e.minor)}</strong>
+                  </div>
+                ))}
+                <NotCountedLines items={s.not_counted} />
+              </Card>
+            </section>
+          )}
         </div>
         <div className="costs-col">
           {s.used.length > 0 && (
