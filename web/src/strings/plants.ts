@@ -1,4 +1,4 @@
-import { measuredText } from "@rhizel/shared";
+import { measuredText, PHOTO_LIMITS } from "@rhizel/shared";
 import { care } from "./care";
 import { STAGES } from "./stages";
 
@@ -254,6 +254,8 @@ export const plants = {
     caption: "Caption",
     upload: "Add",
     uploading: "Uploading…",
+    /** The same words the server uses (server/src/photos/process.ts), so a file refused here reads like one refused there. */
+    tooBig: `Photos can be at most ${PHOTO_LIMITS.maxBytes / 1024 / 1024} MB`,
     viewerTitle: "Photo",
     saveCaption: "Save caption",
     delete: "Delete photo",

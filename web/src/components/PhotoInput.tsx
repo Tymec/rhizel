@@ -3,7 +3,7 @@ import { useUploadPhoto } from "../api/plantQueries";
 import { useSingleFlight } from "../api/singleFlight";
 import { strings } from "../strings";
 import { Icon } from "./icons";
-import { errorText } from "./SaveForm";
+import { photoErrorText, photoSizeProblem } from "./photoErrors";
 import { Sheet } from "./Sheet";
 
 /**
@@ -26,6 +26,7 @@ export function PhotoInput({
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
+  const [pickError, setPickError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!file) return setPreview(null);
@@ -36,7 +37,9 @@ export function PhotoInput({
 
   const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
-    if (f) setFile(f);
+    const problem = f ? photoSizeProblem(f) : null;
+    setPickError(problem);
+    if (f && !problem) setFile(f);
     e.target.value = ""; // the same photo can be picked again
   };
 
@@ -77,9 +80,9 @@ export function PhotoInput({
         <label htmlFor={`${ownerId}-caption`}>{strings.photo.caption}</label>
         <input id={`${ownerId}-caption`} value={caption} onChange={(e) => setCaption(e.target.value)} />
       </div>
-      {upload.error && (
+      {(pickError || upload.error) && (
         <p className="form-error" role="alert">
-          {errorText(upload.error)}
+          {pickError ?? photoErrorText(upload.error)}
         </p>
       )}
       {!renderLayout && submitButton}

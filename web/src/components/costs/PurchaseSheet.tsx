@@ -2,6 +2,7 @@ import type { PurchaseView } from "@rhizel/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { ApiRequestError } from "../../api/client";
 import {
   useCreatePurchase,
   useDeletePurchase,
@@ -18,6 +19,7 @@ import { useToday } from "../care/careWords";
 import { DateField } from "../DateField";
 import { TextField } from "../fields";
 import { Icon } from "../icons";
+import { photoErrorText, photoSizeProblem } from "../photoErrors";
 import { errorText, loadErrorText } from "../SaveForm";
 import { Sheet, useSheetCompanion } from "../Sheet";
 import { Skeleton } from "../Skeleton";
@@ -268,8 +270,10 @@ function PurchaseForm({
     upload.mutateAsync({ ownerType: "purchase", ownerId, file, caption: "" });
 
   const pickReceipt = (file: File) => {
-    if (!savedId) return setQueued((q) => [...q, file]);
+    const problem = photoSizeProblem(file);
+    if (problem) return setError(new ApiRequestError(400, "invalid_input", problem));
     setError(null);
+    if (!savedId) return setQueued((q) => [...q, file]);
     uploadOne(savedId, file).then(refetchReceipts, setError);
   };
 
@@ -315,7 +319,7 @@ function PurchaseForm({
   const blocked = draftProblem(draft) || saving;
   const errorLine = error ? (
     <p className="form-error" role="alert">
-      {errorText(error)}
+      {photoErrorText(error)}
     </p>
   ) : null;
   const day = (

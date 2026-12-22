@@ -14,6 +14,7 @@
 - Today names the plant first for a pot or jar with one plant; a jar's or pot's tray check says to check under it, and its plain Check waits while that is due. A system with up to four spots names the plant in each.
 - An app update no longer reloads the page while a sheet or form is open: it waits until you are done, so a half-filled form isn't lost.
 - After too many wrong passwords the login screen says how long to wait, counts it down, and lets you try again when it ends.
+- A photo over 25 MB is turned down right away with "Photos can be at most 25 MB", wherever you add one (a plant, a tray, equipment, a receipt), instead of after a long upload.
 
 ## 0.6.0 — 2026-12-15
 

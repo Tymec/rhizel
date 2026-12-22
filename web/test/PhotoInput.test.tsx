@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PhotoInput } from "../src/components/PhotoInput";
 import { strings } from "../src/strings";
-import { mockApi, renderAt } from "./render";
+import { httpError, mockApi, renderAt } from "./render";
 
 beforeEach(() => {
   vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: vi.fn(() => "blob:preview"), revokeObjectURL: vi.fn() }));
@@ -31,5 +31,37 @@ describe("PhotoInput", () => {
     expect(screen.getByRole("img", { name: strings.photo.preview })).toHaveAttribute("src", "blob:preview");
     await user.click(screen.getByRole("button", { name: strings.photo.upload }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/api/photos")).toBe(true));
+  });
+
+  const TOO_BIG = "Photos can be at most 25 MB";
+  const UNREADABLE = "That file isn't a photo we can read";
+
+  it("refuses a file over 25 MB before sending it, in the server's words", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({ "POST /api/photos": { id: "ph1" } });
+    open();
+    const big = new File(["x"], "huge.jpg", { type: "image/jpeg" });
+    Object.defineProperty(big, "size", { value: 26 * 1024 * 1024 });
+    await user.upload(screen.getByLabelText(strings.photo.choose), big);
+    expect(screen.getByRole("alert")).toHaveTextContent(TOO_BIG);
+    expect(strings.photo.tooBig).toBe(TOO_BIG);
+    expect(screen.getByRole("button", { name: strings.photo.upload })).toBeDisabled();
+    // A fine photo afterwards clears the message.
+    await user.upload(screen.getByLabelText(strings.photo.choose), new File(["x"], "ok.jpg", { type: "image/jpeg" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(calls.some((c) => c.path === "/api/photos")).toBe(false);
+  });
+
+  it("shows the server's words for a file it can't read, and for one a proxy refuses as too big", async () => {
+    const user = userEvent.setup();
+    let answer: unknown = httpError(400, UNREADABLE, "invalid_input");
+    mockApi({ "POST /api/photos": () => answer });
+    open();
+    await user.upload(screen.getByLabelText(strings.photo.choose), new File(["x"], "doc.jpg", { type: "image/jpeg" }));
+    await user.click(screen.getByRole("button", { name: strings.photo.upload }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(UNREADABLE);
+    answer = httpError(413, "Payload Too Large", "internal");
+    await user.click(screen.getByRole("button", { name: strings.photo.upload }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(TOO_BIG));
   });
 });
