@@ -1,6 +1,7 @@
 import { chmod, mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { addDays, todayIn } from "@rhizel/shared";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { USER, withActor } from "../src/activity/context.js";
@@ -280,6 +281,7 @@ async function seedEverything() {
     light_display: "both",
   });
   await a.ok("PATCH", "/api/settings", { extras: { costs: true, supplies: false } });
+  await a.ok("PUT", "/api/away", { until: addDays(todayIn("Europe/Warsaw"), 5) });
   await src.db
     .insert(setting)
     .values({ key: "welcome_done", value: true })

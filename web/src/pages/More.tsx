@@ -1,5 +1,9 @@
+import { useState } from "react";
 import { Link, Navigate, useLocation } from "react-router";
 import { useAbout } from "../api/aboutQueries";
+import { useSettings } from "../api/careQueries";
+import { AwaySheet } from "../components/care/AwaySheet";
+import { shortDay, useAwayNow } from "../components/care/away";
 import { Icon, type IconName } from "../components/icons";
 import { PageTitle, TopBar } from "../components/kit";
 import { PLACES, useAlertCount, useNavModel, useSafetyBadge } from "../components/navItems";
@@ -11,9 +15,9 @@ const M = strings.more;
 
 type RowProps = { to: string; icon: IconName; title: string; sub: string; end?: React.ReactNode };
 
-function MoreRow({ to, icon, title, sub, end }: RowProps) {
+function RowBody({ icon, title, sub, end }: Omit<RowProps, "to">) {
   return (
-    <Link to={to} className="kit-row settings-link">
+    <>
       <span className="settings-link-icon">
         <Icon name={icon} size={20} />
       </span>
@@ -23,6 +27,14 @@ function MoreRow({ to, icon, title, sub, end }: RowProps) {
       </span>
       {end}
       <Icon name="forward" size={18} />
+    </>
+  );
+}
+
+function MoreRow({ to, ...row }: RowProps) {
+  return (
+    <Link to={to} className="kit-row settings-link">
+      <RowBody {...row} />
     </Link>
   );
 }
@@ -34,6 +46,9 @@ export function More() {
   const alerts = useAlertCount();
   const badge = useSafetyBadge();
   const about = useAbout().data;
+  const [away, setAway] = useState(false);
+  const settings = useSettings().data;
+  const awayUntil = useAwayNow() ? settings?.away?.until : undefined;
   const from = (useLocation().state as { from?: string } | null)?.from;
   // The tab More was opened from (its header button says so); Today when nobody did, e.g. after a reload.
   const tab = PLACES.find((p) => p.to === from);
@@ -84,8 +99,16 @@ export function More() {
         {has("/costs") && <MoreRow to="/costs" icon="costs" title={M.rows.costs.title} sub={M.rows.costs.sub} />}
       </nav>
       <nav aria-label={M.rows.settings.title} className="kit-card">
+        <button type="button" className="kit-row settings-link" onClick={() => setAway(true)}>
+          <RowBody
+            icon="calendar"
+            title={strings.away.title}
+            sub={awayUntil ? strings.away.cardTitle(shortDay(awayUntil)) : strings.away.rowSub}
+          />
+        </button>
         <MoreRow to="/settings" icon="settings" title={M.rows.settings.title} sub={M.rows.settings.sub} />
       </nav>
+      <AwaySheet open={away} onClose={() => setAway(false)} />
       {about && (
         <p className="more-foot">
           <span>{M.versionLine(buildVersion(about) ?? strings.about.devShort)}</span>

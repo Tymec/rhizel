@@ -121,6 +121,7 @@ describe("export", () => {
         .tables.settings.map((r: { key: string }) => r.key)
         .sort(),
     ).toEqual([
+      "away",
       "backup_keep",
       "backup_time",
       "currency",

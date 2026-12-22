@@ -122,7 +122,7 @@ export function registerMoreTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Skip task",
       description:
-        "Skip a task from whats_due this time (no care is logged): a reminder restarts from today, a one-off is dropped.",
+        "Skip a task from whats_due this time (no care is logged): a reminder restarts from today, a one-off is dropped. When clearing several late tasks at once, leave the tray check (check_trays): it is a safety check.",
       inputSchema: { task_id: z.string().max(60) },
       annotations: WRITE,
     },

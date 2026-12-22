@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 import {
+  AWAY_MAX_DAYS,
+  addDays,
   type Extras,
+  isAway,
   SETTINGS_DEFAULTS,
   type Settings,
   type SettingsPatch,
@@ -13,7 +16,7 @@ import { clockNow } from "../clock.js";
 import type { Config } from "../config.js";
 import type { Executor } from "../db/client.js";
 import { accessKey, node, setting } from "../db/schema.js";
-import { ConflictError } from "../errors.js";
+import { ConflictError, invalid } from "../errors.js";
 
 /** The Settings timezone wins over the server's TZ, which is only the default (design §7). */
 export async function timezoneFor(db: Executor, config: Pick<Config, "timezone">): Promise<string> {
@@ -40,6 +43,7 @@ const PREFS = [
   "extras",
   "light_display",
   "suggest_dry_levels",
+  "away",
 ] as const;
 
 /** The Settings values; a missing or invalid stored value falls back to its default. */
@@ -70,7 +74,29 @@ async function anyKey(db: Executor): Promise<boolean> {
   return !!r;
 }
 
-export async function patchSettings(db: Executor, config: Config, patch: SettingsPatch): Promise<Settings> {
+/** Away mode on through `until`; while already away this moves the end and keeps the start. */
+export async function setAway(db: Executor, config: Config, until: string): Promise<Settings> {
+  const s = await getSettings(db, config);
+  const today = todayIn(s.timezone, clockNow());
+  if (until < today) throw invalid("Pick today or a later day");
+  if (until > addDays(today, AWAY_MAX_DAYS)) throw invalid("Pick a day within a year");
+  const from = isAway(s.away, today) ? s.away!.from : today;
+  return patchSettings(db, config, { away: { from, until } });
+}
+
+/** "I'm back": the last away day becomes yesterday. Does nothing when not away. */
+export async function endAway(db: Executor, config: Config): Promise<Settings> {
+  const s = await getSettings(db, config);
+  const today = todayIn(s.timezone, clockNow());
+  if (!isAway(s.away, today)) return s;
+  return patchSettings(db, config, { away: { from: s.away!.from, until: addDays(today, -1) } });
+}
+
+export async function patchSettings(
+  db: Executor,
+  config: Config,
+  patch: SettingsPatch & { away?: Settings["away"] },
+): Promise<Settings> {
   const before = await getSettings(db, config);
   const { extras: extrasPatch, ...rest } = patch;
   const values: Record<string, unknown> = { ...rest };

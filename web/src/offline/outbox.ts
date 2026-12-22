@@ -20,7 +20,7 @@ export type OutboxEntry = {
   /** Sent only after this entry (a photo on a note made offline). */
   after?: string;
   /** Kept off the task lists while it waits (a task done, snoozed or skipped offline). */
-  hides?: string;
+  hides?: string | string[];
   /** Shown on this timeline while it waits, marked "waiting to sync". */
   placeholder?: { key: readonly unknown[]; event: TimelineEvent };
   state: "waiting" | "sending" | "failed";

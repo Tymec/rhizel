@@ -12,7 +12,7 @@ const isEvent = (x: unknown): x is TimelineEvent =>
  */
 function reapply(qc: QueryClient): void {
   const open = current().filter((e) => e.state !== "failed");
-  const hidden = new Set(open.map((e) => e.hides).filter(Boolean));
+  const hidden = new Set(open.flatMap((e) => e.hides ?? []));
   const wanted = new Map(open.filter((e) => e.placeholder).map((e) => [`queued:${e.id}`, e.placeholder!]));
 
   if (hidden.size)

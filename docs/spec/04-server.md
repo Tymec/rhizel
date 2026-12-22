@@ -174,6 +174,10 @@ Every system with water risk other than `none` also gets `check_trays` every 2 d
 - Overdue tasks come back in the next digest. After a configurable number of days (`escalate_after_days`, default 3) they become a `warning`: in v1 that is the digest's priority (Apprise type `warning`, web push urgency `high`, the title counts the late ones), never extra messages.
 - Reminders respect quiet hours. They're never critical.
 
+**Away mode and Catch up**
+- Away mode is an away-until day in the app's time zone (setting `away`, set with `PUT /api/away`, ended early with `DELETE /api/away`; it ends by itself after that day). Tray checks stay, and so do the problems a sensor found (low level, pH or EC off target), because their task can be the only word of them: they are sent, listed in the digest and on Today, and counted in the badge. Everything else is paused: the digest leaves it out, a soil pot's watering reminder is not sent (nor sent later), Today folds it away and the badge skips it. Alerts (Urgent, Warnings) and Node health arrive as always, and due dates don't move. The setting is app-only; `whats_due` says until when the grower is away.
+- **Catch up** skips many late tasks at once (`POST /api/tasks/catch-up`, one transaction, undone with `POST /api/tasks/catch-up/:id/undo`; a task already done or gone is reported, not repeated). Misting, turning the pot, wiping leaves and plain plant checks are ticked to skip; everything else stays to do, and every choice can be changed. Tray checks are never listed, and the server refuses a request that names one (06). Today offers it on return from away mode, or without it from 10 late tasks with the oldest more than a week late.
+
 **Learning:** estimate triggers use the maintenance and manual-reading history (litres added vs days between refills), smoothed with an exponential moving average so they follow the seasons. The more you log, the better the "due" dates get.
 
 **UI:** Today (due and overdue, with upcoming; a rule task done today stays on the list marked "Done today" via `last_done`), task chips on system and plant cards, one-tap complete, and a care editor per system, vessel or plant.

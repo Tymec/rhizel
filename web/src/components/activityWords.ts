@@ -1,11 +1,17 @@
 import type { ActivityAction, ActivityEntry, CareKind } from "@rhizel/shared";
-import { entityWords, measuredText } from "@rhizel/shared";
+import { entityWords, measuredText, todayIn } from "@rhizel/shared";
 import { areaHref } from "../areas";
 import { strings } from "../strings";
 import { kindLabel } from "./care/careWords";
 import { scopeWords } from "./safety/eventWords";
 
 type D = Record<string, unknown>;
+/** Ending away mode sets its last day to before the day of the change; setting it never does. */
+const awayEnded = ([, to]: [unknown, unknown], time: string) => {
+  const until = (to as { until?: string } | null)?.until;
+  return !!until && until < todayIn(undefined, new Date(time));
+};
+
 const T = strings.activity;
 const num = (v: unknown) => (typeof v === "number" ? v : Number(v));
 const SA = strings.safety.activity;
@@ -41,7 +47,7 @@ const press = (d: D) => {
 const stage = (s: unknown) => strings.stages[String(s)] ?? String(s);
 
 /** What happened, without the target: "Logged Top up", "Moved → DWC tote A". */
-const WHAT: Record<ActivityAction, (d: D) => string> = {
+const WHAT: Record<ActivityAction, (d: D, time: string) => string> = {
   "location.create": () => "Added room",
   "location.update": () => "Changed room",
   "location.delete": () => "Deleted room",
@@ -127,9 +133,11 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
   "alert.close": (d) => `All clear: ${alertText(d)}`,
   "alert.ack": (d) => `Seen: ${alertText(d)}`,
   "batch.ungraduate": (d) => T.putBack(String((d.plant as { name?: string } | undefined)?.name ?? "")),
-  "settings.update": (d) => {
+  "settings.update": (d, time) => {
     // Extras are logged as flat keys: "extras.costs": [false, true].
     const c = (d.changes ?? {}) as Record<string, [unknown, unknown]>;
+    if (c.away && Object.keys(c).length === 1)
+      return awayEnded(c.away, time) ? strings.away.activityOff : strings.away.activityOn;
     const keys = Object.keys(c).filter((k) => k.startsWith("extras."));
     const only = keys.length === 1 && Object.keys(c).length === 1 ? keys[0] : null;
     const name = only ? strings.extras.rows[only.slice(7) as keyof typeof strings.extras.rows]?.title : undefined;
@@ -218,7 +226,7 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
     SA.testRecord(String(d.result ?? "passed"), d.entity_id ? entityWords(String(d.entity_id)) : T.probe),
 };
 
-export const entryWhat = (e: ActivityEntry): string => (WHAT[e.action] ?? (() => e.action))(e.data);
+export const entryWhat = (e: ActivityEntry): string => (WHAT[e.action] ?? (() => e.action))(e.data, e.time);
 /** The row's line: "Logged Top up · DWC tote A". */
 export const entryLine = (e: ActivityEntry): string =>
   e.target ? `${entryWhat(e)} · ${e.target.label}` : entryWhat(e);

@@ -163,6 +163,50 @@ export type DoneInput = z.infer<typeof DoneSchema>;
 export const SnoozeSchema = z.object({ days: z.number().int().min(1).max(30), at, seen_at });
 export const SkipSchema = z.object({ at, seen_at });
 
+// ------------------------------------------------------------------------------- away mode and catch up
+
+/** A safety check (WS-DET-09: every tray is dry). Away mode never pauses it and Catch up never skips it. */
+export function isSafetyCheck(kind: CareKind): boolean {
+  return kind === "check_trays";
+}
+
+const PROBLEM_KINDS: readonly CareKind[] = ["top_up", "ph_adjust", "ec_adjust"];
+/**
+ * What away mode leaves alone: safety checks, and a problem a sensor found (low level, pH or EC off target), since that
+ * task can be the only word of it.
+ */
+export function staysWhileAway(t: { kind: CareKind; source: string }): boolean {
+  return isSafetyCheck(t.kind) || (t.source === "reading" && PROBLEM_KINDS.includes(t.kind));
+}
+
+/** Away mode is on through the last day. `today` is the day in the app's time zone. */
+export function isAway(away: { until: string } | null | undefined, today: string): boolean {
+  return !!away && today <= away.until;
+}
+
+const CATCH_UP_SKIPS: readonly CareKind[] = ["mist", "rotate", "wipe_leaves", "check"];
+/**
+ * What Catch up ticks by itself: the small plant jobs a missed round does not matter for. One-off reminders (skipping
+ * drops them) and equipment checks stay to do.
+ */
+export function catchUpDefault(t: { kind: CareKind; source: string; scope: { type: string } }): boolean {
+  return t.source === "rule" && t.scope.type !== "equipment" && CATCH_UP_SKIPS.includes(t.kind);
+}
+
+/** Longest away date, days from today. */
+export const AWAY_MAX_DAYS = 365;
+export const AwaySchema = z.object({ until: z.iso.date() });
+
+export const CATCH_UP_MAX = 500;
+export const CatchUpSchema = z.object({
+  skip: z.array(z.string().max(60)).min(1).max(CATCH_UP_MAX),
+  at,
+  seen_at,
+});
+export type CatchUpInput = z.infer<typeof CatchUpSchema>;
+/** `gone`: asked for, but done, skipped or deleted meanwhile (left as it is). */
+export type CatchUpResult = { group_id: string; skipped: string[]; gone: string[] };
+
 export type CareState = "overdue" | "soon" | "ok" | "none";
 export type CareStatus = {
   kind: CareKind;
