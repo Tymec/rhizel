@@ -2,7 +2,9 @@ import { RANGE_PRESETS, type RangePreset } from "@rhizel/shared";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { usePatchSettings } from "../api/careQueries";
-import { type CostRange, useCostSummary } from "../api/costQueries";
+import { ApiRequestError } from "../api/client";
+import { type CostRange, useCostSummary, useSystemCosts } from "../api/costQueries";
+import { EmptyRoom, NotCountedLines, PlaceChip, PlaceGone, SystemView } from "../components/costs/PlaceCosts";
 import { PurchaseSheet } from "../components/costs/PurchaseSheet";
 import { namesText } from "../components/costs/purchaseDraft";
 import { RangeSheet } from "../components/costs/RangeSheet";
@@ -33,7 +35,10 @@ function rangeFromParams(p: URLSearchParams): CostRange {
   return preset && preset !== "this_month" ? { preset } : {};
 }
 
-/** Costs (Costs design): what was spent and grown in a range. The purchase sheet hangs off ?purchase=<id|new>. */
+/**
+ * Costs (Costs design): what was spent and grown in a range, for the whole home, one room (?room=) or one system
+ * (?system=). The purchase sheet hangs off ?purchase=<id|new>.
+ */
 export function Costs() {
   const { costs } = useExtras();
   return costs ? <CostsPage /> : <CostsOff />;
@@ -75,10 +80,19 @@ function CostsPage() {
   const [params, setParams] = useSearchParams();
   const range = rangeFromParams(params);
   const preset: RangePreset = range.preset ?? "this_month";
-  const summary = useCostSummary(range);
+  const systemId = params.get("system") ?? "";
+  const roomId = systemId ? "" : (params.get("room") ?? "");
+  const summary = useCostSummary(range, roomId, !systemId);
+  const system = useSystemCosts(range, systemId);
+  const query = systemId ? system : summary;
   const [picking, setPicking] = useState(false);
   const [by, setBy] = useState<"kind" | "room">("kind");
   const s = summary.data;
+  const sys = systemId ? system.data : undefined;
+  const shown = systemId ? sys : s;
+  const kind = systemId ? "system" : "room";
+  const gone = !!(systemId || roomId) && query.error instanceof ApiRequestError && query.error.status === 404;
+  const place = gone ? undefined : systemId ? sys?.place : s?.place;
 
   const pick = (r: CostRange) => {
     setPicking(false);
@@ -102,6 +116,15 @@ function CostsPage() {
       p.set("purchase", id);
       return p;
     });
+  const clearPlace = () =>
+    setParams(
+      (p) => {
+        p.delete("room");
+        p.delete("system");
+        return p;
+      },
+      { replace: true },
+    );
   const purchase = params.get("purchase");
   const closePurchase = () =>
     setParams(
@@ -112,9 +135,9 @@ function CostsPage() {
       { replace: true },
     );
 
-  const detail = s ? detailOf(preset, s.from, s.to) : "";
+  const detail = shown ? detailOf(preset, shown.from, shown.to) : "";
   const pill = detail ? c.rangeTitle(c.ranges[preset], detail) : c.ranges[preset];
-  const money = (n: number) => formatMoney(n, s?.currency ?? "PLN");
+  const money = (n: number) => formatMoney(n, shown?.currency ?? "PLN");
 
   const rangeButton = (
     <button type="button" className="range-pill" onClick={() => setPicking(true)}>
@@ -134,8 +157,14 @@ function CostsPage() {
   );
 
   return (
-    <section className={`page stack costs-page${summary.isPlaceholderData ? " is-stale" : ""}`}>
-      {!wide && <TopBar backTo={back.backTo} backLabel={back.backLabel} title={c.title} />}
+    <section className={`page stack costs-page${query.isPlaceholderData ? " is-stale" : ""}`}>
+      {!wide && (
+        <TopBar
+          backTo={place ? `/${kind === "system" ? "systems" : "places"}/${place.id}` : back.backTo}
+          backLabel={place?.name ?? back.backLabel}
+          title={c.title}
+        />
+      )}
       <header className="page-head">
         <div className="page-head-main">
           <h1>{c.title}</h1>
@@ -150,26 +179,55 @@ function CostsPage() {
         )}
       </header>
       {!wide && rangeButton}
-      {summary.error && <p className="form-error">{loadErrorText(summary.error)}</p>}
-      {!s && !summary.error && <Skeleton kind="rows" rows={4} />}
-      {s && (
+      {query.error && !gone && <p className="form-error">{loadErrorText(query.error)}</p>}
+      {gone && <PlaceGone kind={kind} onShowAll={clearPlace} />}
+      {!shown && !query.error && <Skeleton kind="rows" rows={4} />}
+      {sys && !gone && (
+        <SystemView s={sys} wide={wide} money={money} search={params} onClear={clearPlace} onAll={pick} />
+      )}
+      {!systemId && s && !gone && (
         <>
-          <Totals s={s} wide={wide} money={money} />
-          <div className="costs-cols">
-            <div className="costs-col">
-              <Where s={s} by={by} onBy={setBy} money={money} />
-              <Electricity s={s} money={money} wide={wide} />
-            </div>
-            <Purchases s={s} wide={wide} money={money} onOpen={openPurchase} />
-          </div>
+          {s.place && <PlaceChip s={s} wide={wide} money={money} onClear={clearPlace} />}
+          {s.place && pastRooms(s.from, s.to) && <p className="muted small costs-note">{c.place.todaysRooms}</p>}
+          {s.place && nothingIn(s) ? (
+            <EmptyRoom
+              s={s}
+              onAllTime={preset === "all" ? undefined : () => pick({ preset: "all" })}
+              onShowAll={clearPlace}
+            />
+          ) : (
+            <>
+              <Totals s={s} wide={wide} money={money} />
+              <div className="costs-cols">
+                <div className="costs-col">
+                  <Where s={s} by={by} onBy={setBy} money={money} />
+                  <Electricity s={s} money={money} wide={wide} />
+                </div>
+                <Purchases s={s} wide={wide} money={money} onOpen={openPurchase} />
+              </div>
+              {!wide && s.place && s.place.no_room_minor > 0 && (
+                <Card pad className="costs-card">
+                  <p className="muted small costs-note">
+                    {c.place.notInRoom(
+                      preset === "this_month" ? c.place.thisMonth : c.place.inThisTime,
+                      money(s.place.no_room_minor),
+                    )}
+                  </p>
+                  <button type="button" className="link-button" onClick={clearPlace}>
+                    {c.place.showAll}
+                  </button>
+                </Card>
+              )}
+            </>
+          )}
         </>
       )}
       <RangeSheet
         key={String(picking)}
         open={picking}
         range={preset}
-        from={s?.from ?? null}
-        to={s?.to ?? ""}
+        from={shown?.from ?? null}
+        to={shown?.to ?? ""}
         onPick={pick}
         onClose={() => setPicking(false)}
       />
@@ -180,6 +238,12 @@ function CostsPage() {
 
 type Sum = NonNullable<ReturnType<typeof useCostSummary>["data"]>;
 type Money = (n: number) => string;
+
+const nothingIn = (s: Sum) =>
+  s.spent_minor === 0 && s.grown_minor === 0 && s.electricity.length === 0 && s.purchases.length === 0;
+
+/** Whether a range reaches before its last month, where today's rooms can differ from the rooms back then. */
+const pastRooms = (from: string | null, to: string) => from === null || from.slice(0, 7) < to.slice(0, 7);
 
 function Totals({ s, wide, money }: { s: Sum; wide: boolean; money: Money }) {
   const grown = c.grownParts(s.grown.grams, s.grown.pieces);
@@ -232,8 +296,9 @@ function Where({
   onBy: (b: "kind" | "room") => void;
   money: Money;
 }) {
+  // One room: there is nothing to split by room.
   const rows =
-    by === "kind"
+    by === "kind" || s.place
       ? s.by_kind.map((k) => ({ key: k.kind, name: c.kinds[k.kind], minor: k.minor }))
       : s.by_room.map((r) => ({
           key: r.room_id ?? "none",
@@ -248,17 +313,19 @@ function Where({
         <h2>{c.whereItWent}</h2>
       </div>
       <Card pad className="costs-card costs-where">
-        <div className="costs-seg-wrap">
-          <Segmented
-            label={c.whereItWent}
-            value={by}
-            onChange={onBy}
-            options={[
-              { value: "kind", label: c.byKind },
-              { value: "room", label: c.byRoom },
-            ]}
-          />
-        </div>
+        {!s.place && (
+          <div className="costs-seg-wrap">
+            <Segmented
+              label={c.whereItWent}
+              value={by}
+              onChange={onBy}
+              options={[
+                { value: "kind", label: c.byKind },
+                { value: "room", label: c.byRoom },
+              ]}
+            />
+          </div>
+        )}
         <div className="costs-bars">
           {sorted.map((r) => (
             <div key={r.key} className="cost-row" data-testid="kind-row">
@@ -313,16 +380,7 @@ function Electricity({ s, money, wide }: { s: Sum; money: Money; wide: boolean }
             <strong className="tabular">{priced ? money(e.minor) : c.kwhOnly(kwhText(e.kwh))}</strong>
           </div>
         ))}
-        {s.not_counted.length > 0 && (
-          <div className="costs-elec-foot">
-            {s.not_counted.map((n) => (
-              <p key={n.equipment_id} className="costs-warn">
-                {c.notCounted(n.name, c.why[n.reason])}{" "}
-                <Link to={n.room_id ? `/places/${n.room_id}` : "/places"}>{c.fix[n.reason]}</Link>
-              </p>
-            ))}
-          </div>
-        )}
+        <NotCountedLines items={s.not_counted} />
       </Card>
     </section>
   );
@@ -350,6 +408,18 @@ function phoneLine(p: Item): string {
   const onlyPackets = p.where.packets === p.lines;
   const parts = [p.lines > 1 && !onlyPackets ? c.purchases.lines(p.lines) : "", where || p.summary].filter(Boolean);
   return c.purchases.listLine(shortDay(p.bought_on), parts.join(" · "));
+}
+
+/** A purchase's amount: on a room's Costs its part, "of" the whole when that is more. */
+function Amount({ p, money, bold }: { p: Item; money: Money; bold?: boolean }) {
+  const part = p.part_minor ?? p.total_minor;
+  const Tag = bold ? "strong" : "span";
+  return (
+    <span className="cost-amount">
+      <Tag className="tabular">{money(part)}</Tag>
+      {part !== p.total_minor && <span className="muted small tabular">{c.place.ofWhole(money(p.total_minor))}</span>}
+    </span>
+  );
 }
 
 function Purchases({ s, wide, money, onOpen }: { s: Sum; wide: boolean; money: Money; onOpen: (id: string) => void }) {
@@ -382,7 +452,7 @@ function Purchases({ s, wide, money, onOpen }: { s: Sum; wide: boolean; money: M
                   <span>{p.summary}</span>
                   {whereText(p) && <span className="muted small">{whereText(p)}</span>}
                 </span>
-                <strong className="tabular">{money(p.total_minor)}</strong>
+                <Amount p={p} money={money} bold />
               </button>
             ) : (
               <button key={p.id} type="button" className="kit-row" onClick={() => onOpen(p.id)}>
@@ -397,7 +467,9 @@ function Purchases({ s, wide, money, onOpen }: { s: Sum; wide: boolean; money: M
                   </span>
                   <span className="kit-row-sub ellipsis">{phoneLine(p)}</span>
                 </span>
-                <span className="kit-row-side tabular">{money(p.total_minor)}</span>
+                <span className="kit-row-side">
+                  <Amount p={p} money={money} />
+                </span>
                 <Icon name="forward" size={16} />
               </button>
             ),

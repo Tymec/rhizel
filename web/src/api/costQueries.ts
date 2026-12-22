@@ -10,9 +10,10 @@ import type {
   PurchaseView,
   ScopeMoney,
   ScopeQuery,
+  SystemCosts,
 } from "@rhizel/shared";
-import { keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiFetch, qs } from "./client";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ApiRequestError, apiFetch, qs } from "./client";
 
 // The server's views for the price tables (not in shared).
 export type EnergyPrice = { id: string; from_on: string; per_kwh: number };
@@ -30,7 +31,8 @@ export type CostRange = CostRangeQuery;
 export type PriceLink = { type: Exclude<LinkType, "product">; id: string };
 
 const ck = {
-  costs: (r: CostRange) => ["costs", "summary", r] as const,
+  costs: (r: CostRange, room: string) => ["costs", "summary", room, r] as const,
+  system: (r: CostRange, id: string) => ["costs", "system", id, r] as const,
   scope: (s: ScopeQuery) => ["costs", "scope", s.type, s.id] as const,
   purchase: (id: string) => ["purchases", "one", id] as const,
   price: (l: PriceLink) => ["prices", l.type, l.id] as const,
@@ -47,14 +49,33 @@ export function invalidateMoney(qc: QueryClient) {
   for (const k of ["costs", "plants", "systems", "vessels"]) void qc.invalidateQueries({ queryKey: [k] });
 }
 
-const rangeQs = (r: CostRange) => qs({ preset: r.preset, from: r.from, to: r.to });
+const rangeQs = (r: CostRange, room?: string) => qs({ preset: r.preset, from: r.from, to: r.to, room });
 
-export const useCostSummary = (range: CostRange) =>
+/** Switching the period keeps the cards in place until the new numbers arrive; another place's never stand in. */
+const samePlace =
+  (id: string) =>
+  <T>(previous: T | undefined, query: { queryKey: readonly unknown[] } | undefined) =>
+    query?.queryKey[2] === id ? previous : undefined;
+/** A room or system that isn't there is an answer, not something to try again. */
+const retryUnlessGone = (count: number, err: Error) =>
+  !(err instanceof ApiRequestError && err.status === 404) && count < 2;
+
+/** The whole home, or one room. */
+export const useCostSummary = (range: CostRange, room = "", enabled = true) =>
   useQuery({
-    queryKey: ck.costs(range),
-    queryFn: () => apiFetch<CostSummary>(`/api/costs/summary${rangeQs(range)}`),
-    // Switching the period keeps the cards in place until the new numbers arrive.
-    placeholderData: keepPreviousData,
+    queryKey: ck.costs(range, room),
+    queryFn: () => apiFetch<CostSummary>(`/api/costs/summary${rangeQs(range, room || undefined)}`),
+    placeholderData: samePlace(room),
+    retry: retryUnlessGone,
+    enabled,
+  });
+export const useSystemCosts = (range: CostRange, id: string) =>
+  useQuery({
+    queryKey: ck.system(range, id),
+    queryFn: () => apiFetch<SystemCosts>(`/api/costs/system/${encodeURIComponent(id)}${rangeQs(range)}`),
+    placeholderData: samePlace(id),
+    retry: retryUnlessGone,
+    enabled: id !== "",
   });
 export const useScopeMoney = (scope: ScopeQuery, enabled = true) =>
   useQuery({

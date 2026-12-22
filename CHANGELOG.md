@@ -2,6 +2,7 @@
 
 ## Coming next
 
+- See in Costs on a room or system now opens Costs for just that place: what a room spent and grew, or what a system costs to run. Assistants can ask for one room or system too.
 - Low water in a system with a level sensor is now an Urgent alert: after 10 minutes it notifies you even in quiet hours and repeats every 30 minutes until you tap Got it. The top-up task still opens, without a message of its own.
 - A warning held back in the night is tried again if sending it fails in the morning, and a "Backup failed" notice is no longer lost when Rhizel restarts before it was sent.
 - When a water level sensor reports a fault, a Node health alert now tells you low water can be missed, also while you're away.

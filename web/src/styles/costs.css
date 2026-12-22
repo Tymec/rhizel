@@ -997,3 +997,23 @@
     max-height: calc(100dvh - min(12vh, 96px));
   }
 }
+/* Costs for one place: the chip that names it, its notes, and a purchase's part "of" the whole. */
+.costs-place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.costs-place .chip-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+}
+.costs-note {
+  margin: 0;
+}
+.cost-amount {
+  display: grid;
+  justify-items: end;
+}

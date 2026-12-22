@@ -245,7 +245,7 @@ describe("MoneyCard, place", () => {
     expect(within(card).getByText(M.thisMonth)).toBeInTheDocument();
     expect(within(card).getByText(M.sinceItStarted)).toBeInTheDocument();
     expect(plain(card.textContent)).toContain("All of it is on its 4 plants.");
-    expect(within(card).getByRole("link", { name: M.seeInCosts })).toHaveAttribute("href", "/costs");
+    expect(within(card).getByRole("link", { name: M.seeInCosts })).toHaveAttribute("href", "/costs?system=s1");
   });
 
   it("part of it passed on", async () => {
@@ -347,5 +347,25 @@ describe("Timeline money", () => {
     expect(plain(shared!.textContent)).toContain(`· ${M.itsShareTag}`);
     expect(plain(shared!.textContent)).toContain("0,36 zł");
     expect(plain(own!.textContent)).not.toContain(M.itsShareTag);
+  });
+});
+
+describe("MoneyCard, a vessel's See in Costs", () => {
+  it("opens its room and says so", async () => {
+    mockApi({
+      "GET /api/costs/scope": { ...BASIL_MONEY, gave_back_minor: 0, badge: null, month_parts: [], passed_on: null },
+      "GET /api/settings": { timezone: "UTC", currency: "PLN" },
+    });
+    renderAt(
+      <MoneyCard variant="place" scope={{ type: "vessel", id: "v1" }} room={{ id: "r1", name: "Grow tent" }} />,
+      {
+        path: "/vessels/:id",
+        url: "/vessels/v1",
+      },
+    );
+    expect(await screen.findByRole("link", { name: "See Grow tent in Costs" })).toHaveAttribute(
+      "href",
+      "/costs?room=r1",
+    );
   });
 });

@@ -19,6 +19,7 @@ import { listEnergyPrices, listMarketPrices, setEnergyPrice, setMarketPrice } fr
 import { createPurchase, getPurchase, listPurchases, patchPurchase, priceOf, setPrice } from "../../costs/purchases.js";
 import { scopeMoney } from "../../costs/scope.js";
 import { costSummary } from "../../costs/summary.js";
+import { systemCosts } from "../../costs/system.js";
 import { invalid } from "../../errors.js";
 import { patchHarvest } from "../../plants/logs.js";
 import { timezoneFor } from "../../settings/service.js";
@@ -53,20 +54,24 @@ export function registerCostsTools(server: McpServer, { db, config }: McpDeps): 
     "get_costs",
     {
       title: "Get costs",
-      description: `What the grow cost: spent, bought, electricity, value grown, by kind and by room, in a date range (preset, default this_month; or from and to as YYYY-MM-DD). With scope_type and scope_id (plant, system, vessel, room or batch) it returns that thing's money card instead: this month, lifetime, parts (all time) and month_parts (this month), each part with its detail (names: the top equipment, products or purchase lines; via: the system or vessel it all came through; batches[].plants: the plants that came out of that batch), passed_on (what went on to plants), equipment (this month's electricity per equipment), and for a plant what it gave back and its badge. Amounts come as numbers in minor units and as formatted text in the app's currency.`,
+      description: `What the grow cost: spent, bought, electricity, value grown, by kind and by room, in a date range (preset, default this_month; or from and to as YYYY-MM-DD). With room_id, the same figures for that room alone (place says what the whole home spent and what is in no room; purchases carry part_minor, the room's part). With system_id, that system's cost to run in the range, counted as it is used (electricity share, products used, things bought for it), so it is not part of spent and systems don't add up to their room. Systems, vessels and equipment count in the room they are in today, also for past months. With scope_type and scope_id (plant, system, vessel, room or batch) it returns that thing's money card instead: this month, lifetime, parts (all time) and month_parts (this month), each part with its detail (names: the top equipment, products or purchase lines; via: the system or vessel it all came through; batches[].plants: the plants that came out of that batch), passed_on (what went on to plants), equipment (this month's electricity per equipment), and for a plant what it gave back and its badge. Amounts come as numbers in minor units and as formatted text in the app's currency.`,
       inputSchema: {
         preset: z.enum(RANGE_PRESETS).optional(),
         from: z.iso.date().optional(),
         to: z.iso.date().optional(),
         scope_type: ScopeQuery.shape.type.optional(),
         scope_id: z.uuid().optional(),
+        room_id: z.uuid().optional(),
+        system_id: z.uuid().optional(),
       },
       annotations: READ,
     },
-    ({ scope_type, scope_id, ...q }) =>
+    ({ scope_type, scope_id, room_id, system_id, ...q }) =>
       run(async () => {
         if ((scope_type === undefined) !== (scope_id === undefined))
           throw invalid("Give scope_type and scope_id together");
+        if ([scope_id, room_id, system_id].filter((x) => x !== undefined).length > 1)
+          throw invalid("Give only one of scope_id, room_id and system_id");
         const t = await today();
         const fmt = await money();
         if (scope_type !== undefined && scope_id !== undefined) {
@@ -92,7 +97,11 @@ export function registerCostsTools(server: McpServer, { db, config }: McpDeps): 
           if (err instanceof CustomRangeError) throw invalid(err.message);
           throw err;
         }
-        const s = await costSummary(db, config, range);
+        if (system_id !== undefined) {
+          const sys = await systemCosts(db, config, system_id, range, t);
+          return { ...sys, formatted: { total: fmt(sys.total_minor), grown: fmt(sys.grown_minor) } };
+        }
+        const s = await costSummary(db, config, range, { room: room_id });
         return {
           ...s,
           formatted: {

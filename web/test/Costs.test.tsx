@@ -222,3 +222,84 @@ describe("Costs", () => {
     expect(router.state.location.search).toContain("purchase=p1");
   });
 });
+
+const ROOM = {
+  ...SUMMARY,
+  spent_minor: 10340,
+  by_room: [],
+  place: { id: "r1", name: "Grow tent", all_minor: 44176, no_room_minor: 28436 },
+  purchases: [{ ...SUMMARY.purchases[0], part_minor: 4800 }],
+};
+const SYSTEM = {
+  from: "2026-11-01",
+  to: "2026-11-26",
+  currency: "PLN",
+  place: { id: "s1", name: "Tote A", room_id: "r1", room: "Grow tent" },
+  total_minor: 1540,
+  passed_on: { minor: 1540, plants: 6 },
+  kwh: 8,
+  kwh_price: 1.1,
+  grown_minor: 0,
+  grown: { grams: 0, pieces: 0 },
+  parts: [{ part: "electricity", minor: 1540 }],
+  electricity: [{ equipment_id: "e1", name: "LED panel", kind: "light", minor: 1540, kwh: 8, also: ["Tray 2"] }],
+  used: [{ key: "u1", name: "Part A", uses: 6, bought_on: null, minor: 300 }],
+  not_counted: [],
+};
+
+describe("Costs for one place", () => {
+  it("a room: its chip, its part of a purchase, no room switch, and the chip clears keeping the range", async () => {
+    const user = userEvent.setup();
+    let asked = "";
+    mockApi({
+      "GET /api/costs/summary": (_: unknown, url: URL) => {
+        asked = url.search;
+        return ROOM;
+      },
+      "GET /api/settings": { timezone: "UTC", currency: "PLN" },
+    });
+    const { router } = renderAt(<Costs />, { path: "/costs", url: "/costs?room=r1&range=last_month" });
+    const chip = await screen.findByRole("button", { name: "Clear Grow tent" });
+    expect(asked).toContain("room=r1");
+    expect(plain(document.body.textContent ?? "")).toContain("of 441,76 zł in all rooms");
+    expect(plain(document.body.textContent ?? "")).toContain("of 186,40 zł");
+    expect(screen.queryByRole("button", { name: "By room" })).not.toBeInTheDocument();
+    await user.click(chip);
+    await waitFor(() => expect(router.state.location.search).toBe("?range=last_month"));
+  });
+
+  it("a room with nothing in the range offers the two ways out", async () => {
+    setup("/costs?room=r1", {
+      ...ROOM,
+      spent_minor: 0,
+      grown_minor: 0,
+      electricity: [],
+      purchases: [],
+      not_counted: [],
+    });
+    expect(await screen.findByText("Nothing spent in Grow tent in this time.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "All time" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show all rooms" })).toBeInTheDocument();
+  });
+
+  it("a system: cost to run, not part of Spent, and a way to its room", async () => {
+    mockApi({
+      "GET /api/costs/system/s1": () => SYSTEM,
+      "GET /api/settings": { timezone: "UTC", currency: "PLN" },
+    });
+    renderAt(<Costs />, { path: "/costs", url: "/costs?system=s1" });
+    expect((await screen.findAllByText("Cost to run")).length).toBeGreaterThan(0);
+    expect(screen.getByText("Its share: also lights Tray 2")).toBeInTheDocument();
+    expect(screen.getByText("Purchases are listed for rooms and the whole home.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See Grow tent" })).toHaveAttribute("href", "/costs?room=r1");
+  });
+
+  it("a place that was deleted says so", async () => {
+    const user = userEvent.setup();
+    mockApi({ "GET /api/settings": { timezone: "UTC", currency: "PLN" } });
+    const view = renderAt(<Costs />, { path: "/costs", url: "/costs?system=gone" });
+    expect(await screen.findByText("That system isn't there any more.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Show all rooms" }));
+    await waitFor(() => expect(view.router.state.location.search).toBe(""));
+  });
+});

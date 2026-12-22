@@ -1,5 +1,6 @@
 import {
   CostRangeQuery,
+  CostSummaryQuery,
   CustomRangeError,
   EnergyPriceInputSchema,
   MarketPriceInputSchema,
@@ -35,6 +36,7 @@ import {
 } from "./purchases.js";
 import { scopeMoney } from "./scope.js";
 import { costSummary } from "./summary.js";
+import { systemCosts } from "./system.js";
 
 const IdParams = z.object({ id: z.uuid() });
 const SpeciesParams = z.object({ id: z.string() });
@@ -63,10 +65,21 @@ export const costsRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get("/api/purchases", { schema: { querystring: CostRangeQuery } }, async (req) =>
     listPurchases(db, rangeOf(req.query, await today(), "all")),
   );
-  app.get("/api/costs/summary", { schema: { querystring: CostRangeQuery } }, async (req) =>
+  app.get("/api/costs/summary", { schema: { querystring: CostSummaryQuery } }, async (req) =>
     costSummary(db, app.config, rangeOf(req.query, await today(), "this_month"), {
       locale: localeFrom(req.headers["accept-language"]),
+      room: req.query.room,
     }),
+  );
+  app.get(
+    "/api/costs/system/:id",
+    { schema: { params: z.object({ id: z.string().max(100) }), querystring: CostRangeQuery } },
+    async (req) => {
+      const t = await today();
+      return systemCosts(db, app.config, req.params.id, rangeOf(req.query, t, "this_month"), t, {
+        locale: localeFrom(req.headers["accept-language"]),
+      });
+    },
   );
   app.get("/api/costs/scope", { schema: { querystring: ScopeQuery } }, async (req) =>
     scopeMoney(db, app.config, req.query, await today(), { locale: localeFrom(req.headers["accept-language"]) }),

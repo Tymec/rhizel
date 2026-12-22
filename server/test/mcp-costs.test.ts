@@ -319,3 +319,15 @@ describe("MCP costs", () => {
     expect(pl).toMatchObject({ amountMinor: 4000 });
   });
 });
+
+describe("get_costs for one place", () => {
+  it("takes a room or a system, one filter at a time", async () => {
+    const system = await tote(roomId, { name: "Filter tote" });
+    const r = await okCall("get_costs", { room_id: roomId });
+    expect(r.place).toMatchObject({ id: roomId });
+    const sys = await okCall("get_costs", { system_id: system.id });
+    expect(sys.place).toMatchObject({ id: system.id, name: "Filter tote", room_id: roomId });
+    expect((await call("get_costs", { room_id: roomId, system_id: system.id })).isError).toBe(true);
+    expect((await call("get_costs", { room_id: "00000000-0000-4000-8000-000000000000" })).isError).toBe(true);
+  });
+});

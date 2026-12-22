@@ -530,7 +530,7 @@ function seedCosts(
 const inRange = (r: Range, d: string) => (r.from === null || d >= r.from) && d <= r.to;
 
 /** What every equipment reaches now (its scope expanded: an area pick lands on its members, never on the area). */
-async function loadServes(db: Executor): Promise<Map<string, Landing[]>> {
+export async function loadServes(db: Executor): Promise<Map<string, Landing[]>> {
   const rows = await db.select({ id: equipment.id, wholeRoom: equipment.wholeRoom }).from(equipment);
   return (await reachOfMany(db, rows)) as Map<string, Landing[]>;
 }

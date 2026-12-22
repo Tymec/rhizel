@@ -38,6 +38,45 @@ export const costs = {
       [grams > 0 ? `${grams} g` : "", pieces > 0 ? `${pieces} ${pieces === 1 ? "piece" : "pieces"}` : ""]
         .filter(Boolean)
         .join(" · "),
+    /** Costs for one room or system. */
+    place: {
+      clear: (name: string) => `Clear ${name}`,
+      ofAllRooms: (amount: string) => `of ${amount} in all rooms`,
+      notInRoomShort: (amount: string) => `not in any room: ${amount}`,
+      /** `when`: "this month" or "in this time". */
+      notInRoom: (when: string, amount: string) =>
+        `Not in any room ${when}: ${amount}, things on the shelf and general costs.`,
+      thisMonth: "this month",
+      inThisTime: "in this time",
+      showAll: "Show all rooms",
+      todaysRooms: "Systems and equipment count in the room they're in today, also for past months.",
+      /** "of 48,00 zł", under a room's part of a purchase. */
+      ofWhole: (amount: string) => `of ${amount}`,
+      nothing: (name: string) => `Nothing spent in ${name} in this time.`,
+      nothingSub: "Nothing bought for it, and no equipment with watts and hours in it.",
+      gone: { room: "That room isn't there any more.", system: "That system isn't there any more." },
+      costToRun: "Cost to run",
+      inRoom: (room: string) => `in ${room}`,
+      notSpent: "counted as it is used, so not part of Spent",
+      asUsedTitle: "Counted as it is used.",
+      asUsed:
+        "A bottle of feed adds its share each time you use it, not on the day you paid. So this is not part of Spent, and systems don't add up to their room.",
+      onItsPlants: (amount: string, plants: number) =>
+        `${amount} of it is on its ${plants} ${plants === 1 ? "plant" : "plants"}.`,
+      grownBy: "by plants while they stood in it",
+      itsShare: "its share",
+      itsShareAt: (price: string) => `its share · at ${price}/kWh`,
+      alsoLights: (names: string) => `Its share: also lights ${names}`,
+      alsoServes: (names: string) => `Its share: also serves ${names}`,
+      onlyThis: "Only this system",
+      used: "Used on it",
+      uses: (n: number) => `${n} ${n === 1 ? "use" : "uses"}`,
+      boughtOn: (day: string) => `Bought ${day}`,
+      listedElsewhere: "Purchases are listed for rooms and the whole home.",
+      see: (room: string) => `See ${room}`,
+      nothingCounted: (name: string) => `Nothing counted for ${name} in this time.`,
+      nothingCountedSub: "Nothing used on it or bought for it, and no equipment with watts and hours serving it.",
+    },
     purchaseHead: { day: "Day", shop: "Shop", what: "What", amount: "Amount" },
     ranges: {
       this_month: "This month",
@@ -176,6 +215,8 @@ export const costs = {
       /** On a plant's history, care logged on its system or vessel: "· its share". */
       itsShareTag: "its share",
       seeInCosts: "See in Costs",
+      /** On a vessel's card, which has no Costs of its own. */
+      seeRoomInCosts: (room: string) => `See ${room} in Costs`,
       change: "Change",
       /** "10,30 zł this month" beside a piece of equipment. */
       thisMonthSuffix: (amount: string) => `${amount} this month`,

@@ -14,6 +14,7 @@ import {
   purchaseLine,
   purchaseShare,
 } from "../db/schema.js";
+import { NotFoundError } from "../errors.js";
 import { energyDays, notCounted, type Range } from "./engine.js";
 import { apportion, moneyContext, roundMinor, sumOf } from "./money.js";
 import { dayIn, type Landing, loadOccupancy, noonIn } from "./occupancy.js";
@@ -36,14 +37,23 @@ function rounded<T>(entries: [T, number][], total: number): [T, number][] {
     .sort((a, b) => b[1] - a[1]);
 }
 
-/** Harvests in a range, valued by the market price on their local day (or the grower's own figure). */
-async function grownIn(db: Executor, tz: string, range: Range) {
+/**
+ * Harvests in a range, valued by the market price on their local day (or the grower's own figure). `keep` picks
+ * one place's.
+ */
+export async function grownIn(
+  db: Executor,
+  tz: string,
+  range: Range,
+  keep?: (plantId: string, at: Date, day: string) => boolean,
+) {
   // A day of slack either side (any zone); the local day is filtered exactly below.
   const from = range.from === null ? undefined : new Date(noonIn(tz, range.from).getTime() - 36 * 3_600_000);
   const to = new Date(noonIn(tz, range.to).getTime() + 36 * 3_600_000);
   const [rows, prices] = await Promise.all([
     db
       .select({
+        plantId: harvest.plantId,
         time: harvest.time,
         count: harvest.count,
         weightG: harvest.weightG,
@@ -67,7 +77,7 @@ async function grownIn(db: Executor, tz: string, range: Range) {
   let pieces = 0;
   for (const h of rows) {
     const day = dayIn(tz, h.time);
-    if (!inRange(range, day)) continue;
+    if (!inRange(range, day) || (keep && !keep(h.plantId, h.time, day))) continue;
     const price = priceOn(
       prices.filter((p) => p.speciesId === h.speciesId),
       day,
@@ -82,13 +92,14 @@ async function grownIn(db: Executor, tz: string, range: Range) {
 /**
  * The Costs page: money out of the wallet in the range (purchases on their day, in full, and electricity per day),
  * where it went by kind and by room (both adding up to the spent total), electricity per equipment, value grown.
- * `now` fixes "today" (tests).
+ * With `room`, the same for that room alone, so that the rooms and No room add up to the whole home. `now` fixes
+ * "today" (tests).
  */
 export async function costSummary(
   db: Db,
   config: Config,
   range: Range,
-  opts: { now?: Date; locale?: string } = {},
+  opts: { now?: Date; locale?: string; room?: string } = {},
 ): Promise<CostSummary> {
   const now = opts.now ?? clockNow();
   const { tz, currency } = await moneyContext(db, config, opts.locale);
@@ -97,10 +108,11 @@ export async function costSummary(
     range.from === null ? undefined : gte(purchase.boughtOn, range.from),
     lte(purchase.boughtOn, range.to),
   );
-  const [lines, shares, energy, prices, occ, equipments, rooms, grown, nc, purchases] = await Promise.all([
+  const [lines, shares, energy, prices, occ, equipments, rooms, nc, purchases] = await Promise.all([
     db
       .select({
         id: purchaseLine.id,
+        purchaseId: purchaseLine.purchaseId,
         amountMinor: purchaseLine.amountMinor,
         linkType: purchaseLine.linkType,
         linkId: purchaseLine.linkId,
@@ -125,46 +137,77 @@ export async function costSummary(
     loadOccupancy(db, tz),
     db.select({ id: equipment.id, locationId: equipment.locationId }).from(equipment),
     db.select({ id: location.id, name: location.name }).from(location),
-    grownIn(db, tz, range),
     notCounted(db),
     listPurchases(db, range),
   ]);
 
-  const boughtMinor = sumOf(lines.map((l) => l.amountMinor));
-  const electricityMinor = roundMinor(sumOf(energy.map((e) => e.minor ?? 0)));
-  const spent = boughtMinor + electricityMinor;
-
-  const byKind = new Map<SpendKind, number>();
   const add = <K>(m: Map<K, number>, k: K, v: number) => m.set(k, (m.get(k) ?? 0) + v);
-  for (const l of lines) add(byKind, lineKind((l.linkType as LinkType | null) ?? null), l.amountMinor);
-  add(byKind, "electricity", electricityMinor);
 
   // Where a line's money sits: its share targets' rooms on the purchase day; a link to equipment or a plant, its room.
   const equipmentRoom = new Map(equipments.map((e) => [e.id, e.locationId]));
   const sharesOf = new Map<string, typeof shares>();
   for (const s of shares) sharesOf.set(s.lineId, [...(sharesOf.get(s.lineId) ?? []), s]);
   const roomName = new Map(rooms.map((r) => [r.id, r.name]));
-  const byRoom = new Map<string | null, number>();
+  const room = opts.room;
+  if (room !== undefined && !roomName.has(room)) throw new NotFoundError("No such room");
   // A room id with no room behind it (gone, or never one) counts on No room.
-  const addRoom = (id: string | null, v: number) => add(byRoom, id !== null && roomName.has(id) ? id : null, v);
-  for (const l of lines) {
+  const known = (id: string | null) => (id !== null && roomName.has(id) ? id : null);
+  const roomsOf = (l: (typeof lines)[number]): [string | null, number][] => {
     const own = sharesOf.get(l.id) ?? [];
-    if (own.length > 0) {
-      for (const s of own)
-        addRoom(occ.roomOf({ type: s.targetType, id: s.targetId } as Landing, l.boughtOn), s.shareMinor);
-      // Shares always add up to the line; anything left over stays roomless.
-      addRoom(null, l.amountMinor - sumOf(own.map((s) => s.shareMinor)));
-    } else if (l.linkType === "equipment" && l.linkId) addRoom(equipmentRoom.get(l.linkId) ?? null, l.amountMinor);
+    let at: [string | null, number][];
+    if (own.length > 0)
+      at = [
+        ...own.map((s): [string | null, number] => [
+          occ.roomOf({ type: s.targetType, id: s.targetId } as Landing, l.boughtOn),
+          s.shareMinor,
+        ]),
+        // Shares always add up to the line; anything left over stays roomless.
+        [null, l.amountMinor - sumOf(own.map((s) => s.shareMinor))],
+      ];
+    else if (l.linkType === "equipment" && l.linkId) at = [[equipmentRoom.get(l.linkId) ?? null, l.amountMinor]];
     else if (l.linkType === "plant" && l.linkId)
-      addRoom(occ.roomOf({ type: "plant", id: l.linkId }, l.boughtOn), l.amountMinor);
-    else addRoom(null, l.amountMinor);
+      at = [[occ.roomOf({ type: "plant", id: l.linkId }, l.boughtOn), l.amountMinor]];
+    else at = [[null, l.amountMinor]];
+    return at.map(([id, v]) => [known(id), v]);
+  };
+
+  // Bought money is whole minor units per line and share; only electricity has fractions.
+  const boughtByRoom = new Map<string | null, number>();
+  const byKind = new Map<SpendKind, number>();
+  const partOfPurchase = new Map<string, number>();
+  for (const l of lines) {
+    for (const [id, v] of roomsOf(l)) {
+      add(boughtByRoom, id, v);
+      if (room !== undefined && id !== room) continue;
+      add(byKind, lineKind((l.linkType as LinkType | null) ?? null), v);
+      if (room !== undefined) add(partOfPurchase, l.purchaseId, v);
+    }
   }
-  for (const e of energy) addRoom(e.room_id, e.minor ?? 0);
+  const byRoom = new Map(boughtByRoom);
+  for (const e of energy) add(byRoom, known(e.room_id), e.minor ?? 0);
+
+  const allBought = sumOf(lines.map((l) => l.amountMinor));
+  const allSpent = allBought + roundMinor(sumOf(energy.map((e) => e.minor ?? 0)));
+  const roomRows = rounded([...byRoom], allSpent);
+  const roomMinor = (id: string | null) => roomRows.find(([r]) => r === id)?.[1] ?? 0;
+  const mine = room === undefined ? energy : energy.filter((e) => e.room_id === room);
+  // A room's total is its row of the whole home's by-room split, so rooms and No room add up to it.
+  const spent = room === undefined ? allSpent : roomMinor(room);
+  const boughtMinor = room === undefined ? allBought : (boughtByRoom.get(room) ?? 0);
+  const electricityMinor = spent - boughtMinor;
+  add(byKind, "electricity", electricityMinor);
+
+  const grown = await grownIn(
+    db,
+    tz,
+    range,
+    room === undefined ? undefined : (plantId, at, day) => occ.placeOfPlant(plantId, at, day).room === room,
+  );
 
   // Electricity per equipment.
   type Row = Omit<CostSummary["electricity"][number], "minor"> & { minor: number; room_id: string };
   const perEquipment = new Map<string, Row>();
-  for (const e of energy) {
+  for (const e of mine) {
     const row = perEquipment.get(e.equipment_id) ?? {
       equipment_id: e.equipment_id,
       name: e.name,
@@ -199,22 +242,31 @@ export async function costSummary(
     from: range.from,
     to: range.to,
     currency,
+    ...(room === undefined
+      ? {}
+      : { place: { id: room, name: roomName.get(room)!, all_minor: allSpent, no_room_minor: roomMinor(null) } }),
     spent_minor: spent,
     bought_minor: boughtMinor,
     electricity_minor: electricityMinor,
-    kwh: tidy(sumOf(energy.map((e) => e.kwh))),
+    kwh: tidy(sumOf(mine.map((e) => e.kwh))),
     // The price in force at the end of the range (today at the latest).
     kwh_price: priceOn(prices, [range.to, today].sort()[0]!)?.per_kwh ?? null,
     grown_minor: grown.minor,
     grown: { grams: grown.grams, pieces: grown.pieces },
     by_kind: rounded([...byKind], spent).map(([kind, minor]) => ({ kind, minor })),
-    by_room: rounded([...byRoom], spent).map(([room_id, minor]) => ({
+    by_room: (room === undefined ? roomRows : []).map(([room_id, minor]) => ({
       room_id,
       name: (room_id !== null && roomName.get(room_id)) || "No room",
       minor,
     })),
     electricity,
-    not_counted: nc,
-    purchases,
+    not_counted: room === undefined ? nc : nc.filter((n) => n.room_id === room),
+    purchases:
+      room === undefined
+        ? purchases
+        : purchases.flatMap((p) => {
+            const part = partOfPurchase.get(p.id);
+            return part === undefined ? [] : [{ ...p, part_minor: part }];
+          }),
   };
 }
