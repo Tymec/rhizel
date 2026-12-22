@@ -14,6 +14,7 @@ import { undoableChanges } from "../../activity/undo.js";
 import { careStatus, createRule, patchRule } from "../../care/rules.js";
 import { skipTask } from "../../care/tasks.js";
 import { scopeTimeline } from "../../care/timeline.js";
+import { speciesHeat } from "../../gear/heatRecord.js";
 import { createRack, patchRack } from "../../places/racks.js";
 import { patchLocation } from "../../places/rooms.js";
 import { changeLayout, patchSystem } from "../../places/service.js";
@@ -79,11 +80,15 @@ export function registerMoreTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Get species",
       description:
-        "A species' whole document: names, kind, stages, care profiles per stage, icon, seed_life_years (how long its seeds keep), harvest (false: not grown for food), and whether it is built in.",
+        "A species' whole document: names, kind, stages, care profiles per stage, icon, seed_life_years (how long its seeds keep), harvest (false: not grown for food), and whether it is built in. heat compares its seed batches sprouted on heat with those without: counts always, rates and days to the first sprout only when enough is true (2 batches and 20 seeds on each side). left_out batches are on neither side. It is what happened here, not proof that heat helps.",
       inputSchema: { id: z.string().min(1).max(80) },
       annotations: READ,
     },
-    ({ id }) => run(() => getSpecies(db, id)),
+    ({ id }) =>
+      run(async () => ({
+        ...(await getSpecies(db, id)),
+        heat: await speciesHeat(db, id, await timezoneFor(db, config)),
+      })),
   );
 
   // ------------------------------------------------------------------------------------------ care

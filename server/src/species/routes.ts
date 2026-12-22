@@ -4,6 +4,8 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { species } from "../db/schema.js";
 import { HttpError, NotFoundError } from "../errors.js";
+import { speciesHeat } from "../gear/heatRecord.js";
+import { timezoneFor } from "../settings/service.js";
 import { createSpecies, toApi, updateSpecies } from "./service.js";
 
 const IdParams = z.object({ id: z.string() });
@@ -21,6 +23,10 @@ export const speciesRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 
   app.get("/api/species/:id", { schema: { params: IdParams } }, async (req) => toApi(await find(req.params.id)));
+
+  app.get("/api/species/:id/heat", { schema: { params: IdParams } }, async (req) =>
+    speciesHeat(app.db, req.params.id, await timezoneFor(app.db, app.config)),
+  );
 
   app.post("/api/species", { schema: { body: SpeciesInputSchema } }, async (req, reply) =>
     reply.code(201).send(await createSpecies(app.db, req.body)),

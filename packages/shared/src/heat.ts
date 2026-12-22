@@ -41,3 +41,71 @@ export const HEAT_MESSAGES = {
   retired: "That heater is retired",
   wholeRoom: "That heater warms the whole room, so it can't be moved from tray to tray",
 } as const;
+
+/** The stored setting that keeps when the app began recording heat (an ISO time). Set once, never by the grower. */
+export const HEAT_SINCE_KEY = "heat_since";
+
+/**
+ * How a batch was sprouted. On heat: a heater was under its tray for more than half of the days from sowing to the
+ * first sprout; part: on some of them; not known: sown before heat was recorded.
+ */
+export const HEAT_CLASSES = ["on_heat", "part", "no_heat", "not_known"] as const;
+export type HeatClass = (typeof HEAT_CLASSES)[number];
+
+/** Days in a row on one heater, or off heat (`equipment_id` null). Both days count. */
+export type HeatSpan = {
+  /** Null also for a heater that was deleted since; `name` still says which it was. */
+  equipment_id: string | null;
+  /** Null = off heat. */
+  name: string | null;
+  from: string;
+  /** Null = still so. */
+  to: string | null;
+  days: number;
+  /** The heater's set temperature when the span ended, when known. */
+  setpoint_c: number | null;
+};
+
+export type BatchHeat = {
+  class: HeatClass;
+  /** The first day heat was recorded; a batch sown before it is not known. */
+  recorded_since: string | null;
+  /** From sowing to today (or the day the batch was done), the first and last day counted. Null when not known. */
+  days_on_heat: number | null;
+  days: number;
+  /** What the class is worked out from: the days from sowing up to the first sprout. Null when not known. */
+  until_sprout: { days_on_heat: number; days: number; sprouted_on: string | null } | null;
+  /** Newest first, covering every day; empty when not known. */
+  spans: HeatSpan[];
+  /** Heaters that warmed the tray's whole room meanwhile: said, but never counted as on heat. */
+  whole_room: { equipment_id: string; name: string }[];
+};
+
+/** Below these, on each side, a comparison says nothing. */
+export const HEAT_COMPARE_MIN = { batches: 2, seeds: 20 } as const;
+
+export type HeatGroup = {
+  batches: number;
+  sown: number;
+  sprouted: number;
+  /** 0 to 1; null while there is too little to compare. */
+  rate: number | null;
+  /** Average days from sowing to the first sprout, over the batches where it is known; null as above. */
+  days_to_first_sprout: number | null;
+  /** How many of these batches also had a heater warming their whole room. */
+  whole_room: number;
+};
+
+/** One plant kind's batches on heat and without heat, side by side. */
+export type HeatComparison = {
+  species_id: string;
+  on_heat: HeatGroup;
+  no_heat: HeatGroup;
+  /** Both sides have HEAT_COMPARE_MIN batches and seeds. */
+  enough: boolean;
+  /** Batches on neither side: on heat part of the time, heat not known, no count saved yet. */
+  left_out: { part: number; not_known: number; not_counted: number };
+};
+
+/** GET /api/seed-batches/:id/heat. */
+export type BatchHeatView = { heat: BatchHeat; compare: HeatComparison };

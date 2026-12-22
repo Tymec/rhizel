@@ -1,3 +1,4 @@
+import { HEAT_SINCE_KEY } from "@rhizel/shared";
 import { eq, getTableColumns, isNull, type SQL, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { clockNow } from "../clock.js";
@@ -118,11 +119,16 @@ export async function exportRows(
   config: Config,
   name: ExportTable,
 ): Promise<{ columns: string[]; rows: Record<string, unknown>[] }> {
-  if (name === "settings")
+  if (name === "settings") {
+    const heat = await db.select().from(s.setting).where(eq(s.setting.key, HEAT_SINCE_KEY));
     return {
       columns: ["key", "value"],
-      rows: Object.entries(await getSettings(db, config)).map(([key, value]) => ({ key, value })),
+      rows: [
+        ...Object.entries(await getSettings(db, config)).map(([key, value]) => ({ key, value })),
+        ...heat.map(({ key, value }) => ({ key, value })),
+      ],
     };
+  }
   const src: Source = EXPORT_TABLES[name];
   const cols = Object.entries(getTableColumns(src.table));
   const rows = (await db.select().from(src.table).where(src.where)) as Record<string, unknown>[];

@@ -15,6 +15,7 @@ import {
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { scopeTimeline } from "../care/timeline.js";
+import { batchHeat } from "../gear/heatRecord.js";
 import { timezoneFor } from "../settings/service.js";
 import { addCount, createBatch, getBatchView, graduate, listBatches, patchBatch, ungraduate } from "./batches.js";
 import {
@@ -51,6 +52,9 @@ export const propagationRoutes: FastifyPluginAsyncZod = async (app) => {
   );
   app.get("/api/seed-batches/:id", { schema: { params: IdParams } }, async (req) =>
     getBatchView(db, req.params.id, await tz()),
+  );
+  app.get("/api/seed-batches/:id/heat", { schema: { params: IdParams } }, async (req) =>
+    batchHeat(db, req.params.id, await tz()),
   );
   app.post("/api/seed-batches", { schema: { body: SeedBatchInputSchema } }, async (req, reply) => {
     const zone = await tz();

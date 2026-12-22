@@ -4,6 +4,7 @@ import { and, count, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { undoableChanges } from "../../activity/undo.js";
 import { photo } from "../../db/schema.js";
+import { batchHeat } from "../../gear/heatRecord.js";
 import { getBatchView } from "../../propagation/batches.js";
 import {
   createPacket,
@@ -68,7 +69,7 @@ export function registerPacketTools(server: McpServer, { db, config }: McpDeps):
     {
       title: "Get seed batch",
       description:
-        "One seed batch: species, cultivar, vessel, sown date and count, its counts over time, graduated, remaining, germination rate, gear (the lights, heaters, air pumps, pumps and fans reaching it through its vessel; whole_room marks the room's own, off means its plug says so) and heated, and its photos (newest 20 with captions; moved_from names the plant a photo came back from). list_photos with batch_id has the rest. undoable lists its counts and graduations the undo tool may still take back, with their entry_id.",
+        "One seed batch: species, cultivar, vessel, sown date and count, its counts over time, graduated, remaining, germination rate, gear (the lights, heaters, air pumps, pumps and fans reaching it through its vessel; whole_room marks the room's own, off means its plug says so) and heated, and its photos (newest 20 with captions; moved_from names the plant a photo came back from). list_photos with batch_id has the rest. heat is its heat record: class on_heat (a heater was under its tray for more than half of the days up to the first sprout), part, no_heat, or not_known (sown before heat was recorded; never read it as no heat); spans, newest first; whole_room names heaters that warmed the whole room, which never count as on heat. undoable lists its counts and graduations the undo tool may still take back, with their entry_id.",
       inputSchema: { batch_id: z.uuid() },
       annotations: READ,
     },
@@ -95,6 +96,7 @@ export function registerPacketTools(server: McpServer, { db, config }: McpDeps):
               moved_from: p.movedFrom,
             })),
           },
+          heat: (await batchHeat(db, batch_id, tz)).heat,
           undoable: await undoableChanges(db, { type: "batch", id: batch_id }),
         };
       }),
