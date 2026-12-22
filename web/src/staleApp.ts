@@ -14,10 +14,12 @@ type Deps = {
   sw: ServiceWorkerContainer | undefined;
   storage: Pick<Storage, "getItem" | "setItem"> | undefined;
   reload: () => void;
-  /** A save in flight, a field being typed in or a sheet open: don't throw that away. */
+  /** A save in flight, a field being typed in or a form open: don't throw that away. */
   busy: () => boolean;
   waitMs: number;
-  /** How often to look again while busy (the reload goes out the moment it is quiet). */
+  /** The page the grower is on. */
+  path: () => string;
+  /** How often to look again after finding the grower busy. */
   retryMs: number;
 };
 
@@ -35,8 +37,8 @@ function takeover(sw: ServiceWorkerContainer, worker: ServiceWorker | null, wait
 /**
  * After a deploy the first load runs the cached app while the service worker updates in the background, so the new
  * version's "What's new" (and its fixes) would only show on the load after. Fetch the new worker, and once it has
- * taken over, reload. At most once per version in a tab, so a failed update can't loop; while the grower is saving,
- * typing or has a sheet open it waits for a quiet moment (the reload is still just one).
+ * taken over, reload. At most once per version in a tab, so a failed update can't loop; when the grower is saving,
+ * typing or has a form open, it waits until they have moved on to another page (the reload is still just one).
  */
 export async function reloadIntoNewApp(running: string, deps: Deps = defaultDeps()): Promise<void> {
   if (!deps.storage || deps.storage.getItem(TRIED_KEY) === running) return; // no storage, no loop guard: skip
@@ -46,18 +48,24 @@ export async function reloadIntoNewApp(running: string, deps: Deps = defaultDeps
   const pending = reg?.installing ?? reg?.waiting ?? null;
   // No new worker pending: it's already in place (or there's no service worker), so a reload gets the new app.
   if (deps.sw && pending && !(await takeover(deps.sw, pending, deps.waitMs))) return;
-  while (deps.busy()) await new Promise((r) => setTimeout(r, deps.retryMs));
+  // Leaving a field or closing a sheet doesn't mean the page has nothing unsaved. A page just arrived at does.
+  let editedOn = deps.busy() ? deps.path() : undefined;
+  while (editedOn !== undefined) {
+    await new Promise((r) => setTimeout(r, deps.retryMs));
+    if (deps.busy()) editedOn = deps.path();
+    else if (deps.path() !== editedOn) editedOn = undefined;
+  }
   deps.reload();
 }
 
 /** The page reload, as an object so tests can stub it. */
 export const page = { reload: () => window.location.reload() };
 
-/** Every sheet and dialog (Sheet, the feedback sheet) is a `role="dialog"`: open means someone may be mid-form in it. */
-const OPEN_DIALOG = '[role="dialog"], [role="alertdialog"], dialog[open]';
+/** A form on the page, or a sheet (every one is a `role="dialog"`): someone may be halfway through it. */
+const OPEN_FORM = 'form, [role="dialog"]';
 
 const editing = () => {
-  if (document.querySelector(OPEN_DIALOG)) return true;
+  if (document.querySelector(OPEN_FORM)) return true;
   const el = document.activeElement;
   return el instanceof HTMLElement && (el.matches("input, textarea, select") || el.isContentEditable);
 };
@@ -76,7 +84,8 @@ const defaultDeps = (): Deps => ({
   reload: () => page.reload(),
   busy: editing,
   waitMs: 10_000,
-  retryMs: 1000,
+  path: () => window.location.pathname,
+  retryMs: 500,
 });
 
 /**

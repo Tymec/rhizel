@@ -69,6 +69,7 @@ const deps = (over: Partial<Parameters<typeof reloadIntoNewApp>[1]> = {}) => ({
   reload: vi.fn(),
   busy: () => false,
   waitMs: 10_000,
+  path: () => "/",
   retryMs: 5,
   ...over,
 });
@@ -118,13 +119,23 @@ describe("reloadIntoNewApp", () => {
     expect(noStorage.reload).not.toHaveBeenCalled();
   });
 
-  it("waits while busy and reloads once, when it is quiet", async () => {
+  it("waits while busy and reloads once, on the next quiet page", async () => {
     let busy = true;
-    const d = deps({ busy: () => busy });
+    let path = "/plants/new";
+    const d = deps({ busy: () => busy, path: () => path });
     const done = reloadIntoNewApp("0.3.0", d);
     await new Promise((r) => setTimeout(r, 30));
     expect(d.reload).not.toHaveBeenCalled();
+    busy = false; // left the field, but the page may still hold what was typed
+    await new Promise((r) => setTimeout(r, 30));
+    expect(d.reload).not.toHaveBeenCalled();
+    path = "/systems/new"; // another form, already being filled in
+    busy = true;
+    await new Promise((r) => setTimeout(r, 30));
     busy = false;
+    await new Promise((r) => setTimeout(r, 30));
+    expect(d.reload).not.toHaveBeenCalled();
+    path = "/";
     await done;
     expect(d.reload).toHaveBeenCalledTimes(1);
     await reloadIntoNewApp("0.3.0", d); // the once-per-version guard still holds
@@ -163,22 +174,26 @@ describe("useReloadWhenStale", () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it("holds the reload while a sheet is open, then reloads when it closes", async () => {
+  it.each(["sheet", "form"])("holds the reload while a %s is open, then reloads on the next page", async (kind) => {
     const reload = vi.spyOn(page, "reload").mockImplementation(() => {});
     vi.useFakeTimers();
     try {
-      const sheet = document.createElement("div");
-      sheet.setAttribute("role", "dialog");
+      const sheet = document.createElement(kind === "form" ? "form" : "div");
+      if (kind === "sheet") sheet.setAttribute("role", "dialog");
       document.body.append(sheet);
       renderHook(() => useReloadWhenStale(log, "0.3.0"), { wrapper });
       await vi.advanceTimersByTimeAsync(5000);
       expect(reload).not.toHaveBeenCalled();
       sheet.remove();
       await vi.advanceTimersByTimeAsync(1500);
+      expect(reload).not.toHaveBeenCalled();
+      window.history.pushState(null, "", "/elsewhere");
+      await vi.advanceTimersByTimeAsync(1500);
       expect(reload).toHaveBeenCalledTimes(1);
       await vi.advanceTimersByTimeAsync(5000);
       expect(reload).toHaveBeenCalledTimes(1);
     } finally {
+      window.history.pushState(null, "", "/");
       vi.useRealTimers();
     }
   });

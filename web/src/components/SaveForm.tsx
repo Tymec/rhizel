@@ -119,7 +119,9 @@ export function SaveForm<T>({
       )}
       {shownError && (
         <p className="form-error" role="alert">
-          {shownError}
+          {/* A screen reader hears the lockout once, not every second of the countdown. */}
+          {locked && <span className="visually-hidden">{error}</span>}
+          <span aria-hidden={locked}>{shownError}</span>
         </p>
       )}
       {!renderLayout && (
