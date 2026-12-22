@@ -8,7 +8,7 @@ import {
   siteLabel,
   todayIn,
 } from "@rhizel/shared";
-import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, ne, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lt, ne, notInArray, or, type SQL } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import { ensureTemplateRules } from "../care/rules.js";
 import { clockNow } from "../clock.js";
@@ -64,8 +64,29 @@ async function oldPlaceOf(db: Executor, row: PlantRow, lock = false): Promise<Ol
     .orderBy(desc(placement.validFrom))
     .limit(1);
   if (!closed) return null;
-  // Anything that used the pot after this plant left: it did not empty together with this plant.
-  const since = and(ne(placement.plantId, row.id), or(isNull(placement.validTo), gt(placement.validTo, row.endedAt!)));
+  // Plants that already shared the pot or vessel with this one. A start can be backdated to when the plant was bought,
+  // so one added after the ending is never among them.
+  const sharedWith = (home: SQL) =>
+    db
+      .select({ id: placement.plantId })
+      .from(placement)
+      .innerJoin(plant, eq(plant.id, placement.plantId))
+      .where(
+        and(
+          home,
+          lt(plant.createdAt, row.endedAt!),
+          lt(placement.validFrom, row.endedAt!),
+          or(isNull(placement.validTo), gt(placement.validTo, closed.validFrom)),
+        ),
+      );
+  // Anything else that used it after this plant left: it did not empty with this plant.
+  const usedSince = (home: SQL) =>
+    and(
+      home,
+      ne(placement.plantId, row.id),
+      or(isNull(placement.validTo), gt(placement.validTo, row.endedAt!)),
+      notInArray(placement.plantId, sharedWith(home)),
+    );
 
   if (closed.vesselId) {
     const q = db.select().from(vessel).where(eq(vessel.id, closed.vesselId));
@@ -76,7 +97,7 @@ async function oldPlaceOf(db: Executor, row: PlantRow, lock = false): Promise<Ol
       const [plants] = await db
         .select({ id: placement.id })
         .from(placement)
-        .where(and(eq(placement.vesselId, v.id), since))
+        .where(usedSince(eq(placement.vesselId, v.id)))
         .limit(1);
       const batches = await db.select().from(seedBatch).where(eq(seedBatch.vesselId, v.id));
       const sown = batches.some((b) => b.status === "active" || (b.doneAt !== null && b.doneAt > row.endedAt!));
@@ -105,6 +126,7 @@ async function oldPlaceOf(db: Executor, row: PlantRow, lock = false): Promise<Ol
   const layout = sys.layout as Layout;
   const grid = layout.type === "grid";
   const siteIds = db.select({ id: site.id }).from(site).where(eq(site.systemId, sys.id));
+  const inPot = inArray(placement.siteId, siteIds);
   // A grid spot takes one plant. A pot can hold several, but a plant that moved in since has taken it over.
   const [there] = await db
     .select({ name: plant.name })
@@ -114,8 +136,7 @@ async function oldPlaceOf(db: Executor, row: PlantRow, lock = false): Promise<Ol
       and(
         ne(placement.plantId, row.id),
         isNull(placement.validTo),
-        grid ? eq(placement.siteId, spot.id) : inArray(placement.siteId, siteIds),
-        grid ? undefined : gte(placement.validFrom, row.endedAt!),
+        grid ? eq(placement.siteId, spot.id) : usedSince(inPot),
       ),
     )
     .orderBy(asc(placement.validFrom))
@@ -124,11 +145,7 @@ async function oldPlaceOf(db: Executor, row: PlantRow, lock = false): Promise<Ol
   let revives = false;
   if (!gone && sys.status === "retired") {
     // Only a pot comes back with its plant; retiring a whole grid system was about the system.
-    const [used] = await db
-      .select({ id: placement.id })
-      .from(placement)
-      .where(and(inArray(placement.siteId, siteIds), since))
-      .limit(1);
+    const [used] = await db.select({ id: placement.id }).from(placement).where(usedSince(inPot)).limit(1);
     revives = !grid && !used;
     gone = !revives;
   }
@@ -226,6 +243,7 @@ async function restartCare(
   now: Date,
   tz: string,
 ) {
+  const today = todayIn(tz, now);
   for (const s of scopes) {
     await tx
       .update(careRule)
@@ -239,7 +257,9 @@ async function restartCare(
           eq(task.scopeType, s.type),
           eq(task.scopeId, s.id),
           inArray(task.state, ["open", "snoozed"]),
-          lt(task.due, todayIn(tz, now)),
+          lt(task.due, today),
+          // Put off to a day still to come: not late.
+          or(isNull(task.snoozedUntil), lt(task.snoozedUntil, today)),
         ),
       );
   }

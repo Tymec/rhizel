@@ -611,6 +611,29 @@ describe("Plant page care", () => {
     await waitFor(() => expect(calls.find((c) => c.path.endsWith("/bring-back"))?.body).toEqual({ undo: true }));
   });
 
+  it("Undo after ending takes the question about the emptied vessel away", async () => {
+    const user = userEvent.setup();
+    let ended = false;
+    api({
+      [`GET /api/plants/${pid}`]: () => plant(ended ? { status: "dead" } : {}),
+      [`POST /api/plants/${pid}/end`]: () => {
+        ended = true;
+        return { plant: plant({ status: "dead" }), emptied_vessel: { id: "v1", name: "Jar" } };
+      },
+      [`POST /api/plants/${pid}/bring-back`]: () => {
+        ended = false;
+        return { plant: plant(), emptied_vessel: null };
+      },
+    });
+    open();
+    await user.click(await screen.findByRole("button", { name: strings.plantFocus.menu }));
+    await user.click(screen.getByRole("button", { name: strings.plant.end }));
+    await user.click(screen.getByRole("button", { name: strings.plant.endSave }));
+    expect(await screen.findByText(strings.plant.archivePrompt("Jar"))).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: strings.actions.undo, hidden: true }));
+    await waitFor(() => expect(screen.queryByText(strings.plant.archivePrompt("Jar"))).toBeNull());
+  });
+
   it("a display plant shows no stage anywhere", async () => {
     const user = userEvent.setup();
     api({}, plant({ tracking: "display" }));

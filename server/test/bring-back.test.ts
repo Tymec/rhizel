@@ -145,6 +145,61 @@ describe("bring back later", () => {
     expect((await back(p.id, { target })).statusCode).toBe(409);
   });
 
+  it("goes back to a pot it shared, whichever plant returns first", async () => {
+    const s = await pot(await room());
+    const basil = await plant(site(s), { name: "Basil" });
+    const mint = await plant(site(s), { name: "Mint" });
+    await end(basil.id);
+    await end(mint.id);
+    await ok("POST", `/api/systems/${s.id}/retire`);
+    // Mint left later, but it was there all along: the pot still comes back with basil.
+    const first = await back(basil.id, { target: site(s) });
+    expect(first.statusCode, first.body).toBe(200);
+    expect((await ok("GET", `/api/plants/${mint.id}/bring-back`)).old_place.taken_by).toBeNull();
+    const second = await back(mint.id, { target: site(s) });
+    expect(second.statusCode, second.body).toBe(200);
+  });
+
+  it("a pot someone else moved into since is taken, also when they were bought earlier", async () => {
+    const s = await pot(await room());
+    const p = await plant(site(s));
+    await end(p.id);
+    await plant(site(s), { name: "Newcomer", acquired_at: "2026-04-01" });
+    expect((await ok("GET", `/api/plants/${p.id}/bring-back`)).old_place.taken_by).toBe("Newcomer");
+    expect((await back(p.id, { target: site(s) })).statusCode).toBe(409);
+  });
+
+  it("a water-holding pot comes back in commissioning and needs a new leak test", async () => {
+    const s = await tote(await room(), { layout: { type: "single" } });
+    await ok("POST", `/api/systems/${s.id}/leak-test`, { own_alarm: true });
+    expect((await ok("GET", `/api/systems/${s.id}`)).status).toBe("active");
+    const p = await plant(site(s));
+    await end(p.id);
+    await ok("POST", `/api/systems/${s.id}/retire`);
+    const res = await back(p.id, { target: site(s) });
+    expect(res.statusCode, res.body).toBe(200);
+    const after = await ok("GET", `/api/systems/${s.id}`);
+    expect(after.status).toBe("commissioning");
+    expect(after.leak_test.stale).toBe(true);
+  });
+
+  it("keeps a late one-off task that was put off to a day still to come", async () => {
+    const p = await plant(null);
+    await t.db.insert(task).values({
+      scopeType: "plant",
+      scopeId: p.id,
+      kind: "custom",
+      text: "Put off",
+      due: "2026-01-05",
+      snoozedUntil: "2099-01-01",
+      source: "one_off",
+    });
+    await end(p.id);
+    expect((await back(p.id)).statusCode).toBe(200);
+    const [kept] = await t.db.select().from(task).where(eq(task.scopeId, p.id));
+    expect(kept!.state).not.toBe("skipped");
+  });
+
   it("gives clear errors for a living or deleted plant and for undo with a place", async () => {
     const p = await plant(null);
     expect((await back(p.id)).statusCode).toBe(409);

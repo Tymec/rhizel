@@ -517,7 +517,7 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
     "retire_system",
     {
       title: "Retire system",
-      description: `Retire a system that's taken down (no plants left in it). Retired systems keep their history but can't be changed or used again.${NOTE}`,
+      description: `Retire a system that's taken down (no plants left in it). Retired systems keep their history but can't be changed or used; only a pot comes back, when the last plant in it is brought back.${NOTE}`,
       inputSchema: { system_id: z.uuid() },
       annotations: CONFIRMED,
     },
@@ -525,7 +525,7 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
       async ({ system_id }: { system_id: string }) => {
         const [s] = await db.select().from(system).where(eq(system.id, system_id));
         if (!s) throw new NotFoundError("No such system");
-        return `Retire ${s.name}? A retired system keeps its history but can't be changed or used again.`;
+        return `Retire ${s.name}? A retired system keeps its history but can't be changed or used.`;
       },
       ({ system_id }) => retireSystem(db, system_id),
     ),

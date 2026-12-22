@@ -7,8 +7,8 @@ export type EndedGap = { plantId: string; from: Date; to: Date; status: string; 
 
 /** The plant row only holds its current end, so earlier ones are read from the bring back activity entries. */
 export async function endedGaps(db: Executor, plantId?: string): Promise<EndedGap[]> {
-  const filters: SQL[] = [eq(activity.action, "plant.bring_back")];
-  if (plantId) filters.push(eq(activity.targetType, "plant"), eq(activity.targetId, plantId));
+  const filters: SQL[] = [eq(activity.targetType, "plant"), eq(activity.action, "plant.bring_back")];
+  if (plantId) filters.push(eq(activity.targetId, plantId));
   const rows = await db
     .select({ plantId: activity.targetId, data: activity.data })
     .from(activity)

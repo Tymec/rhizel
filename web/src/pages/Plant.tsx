@@ -96,8 +96,15 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
   const [treating, setTreating] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [archiveAsk, setArchiveAsk] = useState<{ id: string; name: string } | null>(null);
+  // The vessel ending emptied: no longer empty once Undo puts the plant back.
+  const [endEmptied, setEndEmptied] = useState<{ id: string; name: string } | null>(null);
   const [entry, setEntry] = useState<TimelineEvent | null>(null);
   const alive = p.status === "alive";
+  const emptied = archiveAsk ?? (alive ? null : endEmptied);
+  const archiveAnswered = () => {
+    setArchiveAsk(null);
+    setEndEmptied(null);
+  };
   const stage = p.stage.stage;
   const close = () => setSheet(null);
   const pl = p.placement;
@@ -475,7 +482,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
           plantId={p.id}
           onDone={(emptied) => {
             close();
-            if (emptied) setArchiveAsk(emptied);
+            setEndEmptied(emptied);
           }}
         />
       </Sheet>
@@ -494,12 +501,12 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
         {treating && <TreatmentForm plantId={p.id} issueId={treating} onDone={() => setTreating(null)} />}
       </Sheet>
       <Sheet
-        open={archiveAsk !== null}
-        title={archiveAsk ? strings.plant.archivePrompt(archiveAsk.name) : ""}
-        onClose={() => setArchiveAsk(null)}
+        open={emptied !== null}
+        title={emptied ? strings.plant.archivePrompt(emptied.name) : ""}
+        onClose={archiveAnswered}
         closeLabel={strings.plant.keep}
       >
-        {archiveAsk && <ArchivePrompt vessel={archiveAsk} onDone={() => setArchiveAsk(null)} />}
+        {emptied && <ArchivePrompt vessel={emptied} onDone={archiveAnswered} />}
       </Sheet>
       <SettlingSheet p={p} open={sheet === "settling"} onClose={close} />
       <Sheet open={editing !== null} title={strings.issueEdit.title} sub={p.name} onClose={() => setEditing(null)}>
