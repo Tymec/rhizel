@@ -102,6 +102,7 @@ export const ALERT_KINDS = [
   "node_offline",
   "battery_low",
   "stale_entity",
+  "level_fault",
   "broker_down",
   "uncalibrated",
   "calibration_due",
@@ -159,6 +160,7 @@ const NODE_HEALTH: readonly AlertKind[] = [
   "node_offline",
   "battery_low",
   "stale_entity",
+  "level_fault",
   "broker_down",
   "uncalibrated",
   "calibration_due",
@@ -180,6 +182,8 @@ const WARNING_STAYS_WHILE_AWAY: Record<AlertKind, boolean> = {
   // A node or sensor that stopped reporting can't raise an alert either.
   node_offline: true,
   stale_entity: true,
+  // Low water could be missed.
+  level_fault: true,
   broker_down: true,
   // Leaks, the safety bus, and anything that weakens their guard.
   leak: true,
@@ -282,6 +286,8 @@ export function alertWords(a: Pick<AlertView, "kind" | "metric" | "value" | "lim
       return `battery low${a.value === null ? "" : ` (${fmt(a.value)} %)`}`;
     case "stale_entity":
       return `${a.metric ? entityWords(a.metric) : "a sensor"} has gone quiet`;
+    case "level_fault":
+      return `${a.metric === "level_critical" ? "critical water level" : "water level"} sensor has a fault, so low water can be missed`;
     case "broker_down":
       return "can't reach the node broker";
     case "uncalibrated":

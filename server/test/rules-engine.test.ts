@@ -1,7 +1,8 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { activity, alert, node, reservoir, site, system } from "../src/db/schema.js";
+import { activity, alert, node, nodeEvent, reservoir, site, system } from "../src/db/schema.js";
 import { EventBus } from "../src/events/bus.js";
+import { watchedKinds } from "../src/nodes/watch.js";
 import type { AlertChange, AlertRow } from "../src/rules/alerts.js";
 import { alertView } from "../src/rules/alerts.js";
 import { RulesEngine } from "../src/rules/engine.js";
@@ -412,5 +413,209 @@ describe("restarts and flapping (review)", () => {
     expect(await openAlerts(res)).toHaveLength(1);
     await sweep(3.6);
     expect(await openAlerts(res)).toHaveLength(0);
+  });
+});
+
+describe("a level sensor in fault", () => {
+  const before = { startedAt: new Date(), brokerUpSince: null as Date | null };
+  beforeAll(() => {
+    Object.assign(before, { startedAt: engine.health.startedAt, brokerUpSince: engine.health.brokerUpSince });
+    // Up for long enough that the node checks don't wait.
+    Object.assign(engine.health, { startedAt: at(-600), brokerUpSince: at(-600) });
+  });
+  afterAll(() => {
+    Object.assign(engine.health, before);
+  });
+  const faults = async (nid: string) => (await openAlerts(nid)).filter((a) => a.kind === "level_fault");
+  const faultsSent = (nid: string) =>
+    sent.filter((s) => s.alert.scopeId === nid && s.alert.kind === "level_fault").map((s) => s.change);
+  const event = (nid: string, type: "fault" | "fault_cleared", min: number, entityId = "level_low") =>
+    t.db.insert(nodeEvent).values({ nodeId: nid, type, entityId, time: at(min) });
+
+  it("opens one warning after 5 minutes, repeats nothing, and closes at the next good value", async () => {
+    const { nid, sys } = await attach("unit");
+    // The timed top-up steps aside while the sensor watches the level, and is back while it is in fault.
+    const watches = async (min: number) => (await watchedKinds(t.db, at(min))).get(sys.id)?.has("top_up") ?? false;
+    await feed(nid, "level_low", 1, 0);
+    await feed(nid, "level_low", 0, 1, "fault");
+    await sweep(5);
+    expect(await watches(5)).toBe(true);
+    expect(await faults(nid)).toHaveLength(0);
+    await sweep(6);
+    const [a] = await faults(nid);
+    expect(a).toMatchObject({ scopeType: "node", metric: "level_low", severity: "warning", value: null });
+    expect((await alertView(t.db, a!)).scope.system_ids).toEqual([sys.id]);
+    expect(await watches(6)).toBe(false);
+    await feed(nid, "level_low", 0, 7, "fault");
+    await event(nid, "fault", 8);
+    await sweep(20);
+    expect((await faults(nid)).map((x) => x.id)).toEqual([a!.id]);
+    // Its value was never read as the level.
+    expect(await openAlerts(await reservoirOf(sys.id))).toHaveLength(0);
+    await feed(nid, "level_low", 1, 21);
+    expect(await faults(nid)).toHaveLength(0);
+    expect(await watches(21)).toBe(true);
+    expect(faultsSent(nid)).toEqual(["opened", "closed"]);
+  });
+
+  it("a short glitch opens nothing", async () => {
+    const { nid } = await attach("unit");
+    await feed(nid, "level_low", 1, 0, "fault");
+    await sweep(4);
+    await feed(nid, "level_low", 1, 4.5);
+    await feed(nid, "level_low", 1, 6, "fault");
+    await sweep(8);
+    await feed(nid, "level_low", 1, 9);
+    await sweep(30);
+    expect(faultsSent(nid)).toEqual([]);
+  });
+
+  it("goes by the node's fault and fault_cleared events too, each sensor on its own", async () => {
+    const { nid } = await attach("unit");
+    await feed(nid, "level_low", 1, 0);
+    await event(nid, "fault", 1);
+    await event(nid, "fault", 1, "level_critical");
+    await event(nid, "fault", 1, "ph");
+    await sweep(6);
+    expect(new Set((await faults(nid)).map((a) => a.metric))).toEqual(new Set(["level_low", "level_critical"]));
+    await event(nid, "fault_cleared", 7);
+    await sweep(8);
+    expect((await faults(nid)).map((a) => a.metric)).toEqual(["level_critical"]);
+  });
+
+  it("a good value sent late doesn't clear a newer fault", async () => {
+    const { nid } = await attach("unit");
+    await feed(nid, "level_low", 1, 5, "fault");
+    await sweep(10);
+    await feed(nid, "level_low", 1, 2);
+    await sweep(11);
+    expect(await faults(nid)).toHaveLength(1);
+    expect(faultsSent(nid)).toEqual(["opened"]);
+  });
+
+  it("a battery node gets its next report to take it back", async () => {
+    const { nid } = await attach("unit");
+    await t.db
+      .update(node)
+      .set({ power: "battery", conn: "asleep", reportS: 1800, lastSeenAt: at(0) })
+      .where(eq(node.id, nid));
+    await feed(nid, "level_low", 1, 0, "fault");
+    await sweep(34);
+    expect(await faults(nid)).toHaveLength(0);
+    await sweep(35);
+    expect(await faults(nid)).toHaveLength(1);
+  });
+
+  it("an offline node has its own alert; a fault already open stays", async () => {
+    const { nid } = await attach("unit");
+    const offline = (min: number) =>
+      t.db
+        .update(node)
+        .set({ conn: "offline", connAt: at(min) })
+        .where(eq(node.id, nid));
+    await feed(nid, "level_low", 1, 0, "fault");
+    await offline(1);
+    await sweep(10);
+    expect(await faults(nid)).toHaveLength(0);
+    await t.db.update(node).set({ conn: "online" }).where(eq(node.id, nid));
+    await sweep(11);
+    expect(await faults(nid)).toHaveLength(1);
+    await offline(12);
+    await sweep(20);
+    expect(await faults(nid)).toHaveLength(1);
+  });
+
+  it("a retired system's sensor stays quiet, unless another system uses the water; a moved node's alert closes", async () => {
+    const { nid, sys } = await attach("unit");
+    const other = await h.tote(await h.room());
+    await t.db
+      .update(site)
+      .set({ reservoirId: await reservoirOf(sys.id) })
+      .where(eq(site.systemId, other.id));
+    await t.db.update(system).set({ status: "retired" }).where(eq(system.id, sys.id));
+    await feed(nid, "level_low", 1, 0, "fault");
+    await sweep(6);
+    expect(await faults(nid)).toHaveLength(1);
+    await t.db.update(system).set({ status: "retired" }).where(eq(system.id, other.id));
+    await sweep(7);
+    expect(await faults(nid)).toHaveLength(0);
+    await sweep(20);
+    expect(faultsSent(nid)).toEqual(["opened", "closed"]);
+
+    const moved = await attach("unit");
+    await feed(moved.nid, "level_low", 1, 0, "fault");
+    await sweep(26);
+    expect(await faults(moved.nid)).toHaveLength(1);
+    await h.ok("POST", `/api/nodes/${moved.nid}/detach`);
+    await sweep(27);
+    expect(await faults(moved.nid)).toHaveLength(0);
+  });
+
+  it.each(["level_low", "level_critical"])("never closes an open %s alert that was waiting to clear", async (kind) => {
+    const { nid, sys } = await attach("unit");
+    const res = await reservoirOf(sys.id);
+    await feed(nid, kind, 0, 0);
+    await feed(nid, kind, 0, 10);
+    expect(await openAlerts(res)).toHaveLength(1);
+    // Above the mark for a minute, then the sensor fails: the water level isn't known to be back.
+    await feed(nid, kind, 1, 11);
+    await feed(nid, kind, 1, 12, "fault");
+    await sweep(14);
+    await sweep(30);
+    expect(await openAlerts(res)).toEqual([expect.objectContaining({ kind, severity: "critical" })]);
+    expect(await faults(nid)).toHaveLength(1);
+    // Good again: it has to stay above the mark for the whole 2 minutes once more.
+    await feed(nid, kind, 1, 31);
+    await sweep(32);
+    expect(await openAlerts(res)).toHaveLength(1);
+    await sweep(33.1);
+    expect(await openAlerts(res)).toHaveLength(0);
+    expect(changesOf(res)).toEqual(["opened", "closed"]);
+  });
+
+  it.each(["level_low", "level_critical"])(
+    "low again after a fault tells an acknowledged %s alert anew",
+    async (kind) => {
+      const { nid, sys } = await attach("unit");
+      const res = await reservoirOf(sys.id);
+      const ack = () => t.db.update(alert).set({ ackedAt: clock, notifiedAt: clock }).where(eq(alert.scopeId, res));
+      await feed(nid, kind, 0, 0);
+      await feed(nid, kind, 0, 10);
+      await ack();
+      // Still low through a fault: nothing new, "Got it" stands.
+      await feed(nid, kind, 0, 11, "fault");
+      await feed(nid, kind, 0, 12);
+      expect(changesOf(res)).toEqual(["opened"]);
+      // Refilled, then a fault before it could close, then low: that is new.
+      await feed(nid, kind, 1, 20);
+      await feed(nid, kind, 1, 21, "fault");
+      await sweep(22);
+      expect((await openAlerts(res))[0]!.ackedAt).not.toBeNull();
+      await feed(nid, kind, 0, 40);
+      expect(await openAlerts(res)).toEqual([expect.objectContaining({ kind, ackedAt: null, notifiedAt: null })]);
+      expect(changesOf(res)).toEqual(["opened", "raised"]);
+      await ack();
+      await feed(nid, kind, 0, 45);
+      expect(changesOf(res)).toEqual(["opened", "raised"]);
+    },
+  );
+
+  it("a fault event alone holds the low-water alert open too", async () => {
+    const { nid, sys } = await attach("unit");
+    const res = await reservoirOf(sys.id);
+    await feed(nid, "level_low", 0, 0);
+    await feed(nid, "level_low", 0, 10);
+    await feed(nid, "level_low", 1, 11);
+    await event(nid, "fault", 12);
+    await sweep(14);
+    expect(await openAlerts(res)).toHaveLength(1);
+  });
+
+  it("a fault while the water was already low doesn't stop the low-water alert from opening", async () => {
+    const { nid, sys } = await attach("unit");
+    await feed(nid, "level_low", 0, 0);
+    await feed(nid, "level_low", 1, 8, "fault");
+    await sweep(10);
+    expect(await openAlerts(await reservoirOf(sys.id))).toEqual([expect.objectContaining({ kind: "level_low" })]);
   });
 });

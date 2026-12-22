@@ -9,12 +9,12 @@ import {
   ROLE_METRIC,
   type TargetMetric,
 } from "@rhizel/shared";
-import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { SENSOR_CHECK, withActor } from "../activity/context.js";
 import { clockNow } from "../clock.js";
 import type { Config } from "../config.js";
 import type { Db, Executor } from "../db/client.js";
-import { alert, entity, node, reservoir, site, system, task } from "../db/schema.js";
+import { alert, entity, node, reservoir, task } from "../db/schema.js";
 import type { EventBus } from "../events/bus.js";
 import type { SampleRow } from "../ingest/writer.js";
 import {
@@ -23,9 +23,11 @@ import {
   evaluateSafety,
   type SafetyEvalState,
 } from "../safety/rules.js";
-import { type AlertChange, type AlertRow, alertView, scopeInfo, syncAlert } from "./alerts.js";
+import { type AlertChange, type AlertRow, alertView, reopenAcked, scopeInfo, syncAlert } from "./alerts.js";
 import { Clocks } from "./clock.js";
 import { checkHealth, type HealthState } from "./health.js";
+import { inUse } from "./inUse.js";
+import { isLevelRole, type LevelRole, levelSignal, wasUpBeforeFault } from "./levelFault.js";
 import { effectiveLimits } from "./targets.js";
 
 type EngineLog = { warn(obj: object, msg: string): void; debug(obj: object, msg: string): void };
@@ -80,10 +82,13 @@ type Condition = {
   /** Limits and tasks come from here (a reservoir's own system). */
   systemId: string;
   /** A target metric, or "level_critical" / "level_low". */
-  metric: TargetMetric | LevelKind;
+  metric: TargetMetric | LevelRole;
   value: number;
   at: Date;
   test: boolean;
+  /** The sensor the value came from. */
+  nodeId: string;
+  entityId: string;
 };
 
 const LIMITS_TTL_MS = 60_000;
@@ -93,8 +98,6 @@ const LEVEL_CLEAR_MS = 2 * 60_000;
 const RANK: Record<Level, number> = { ok: 0, warn: 1, crit: 2 };
 /** Kinds the value checks own; node health has its own sweep. */
 const VALUE_KINDS = ["out_of_range", "level_critical", "level_low"] as const;
-type LevelKind = "level_critical" | "level_low";
-const isLevel = (x: string | null): x is LevelKind => x === "level_critical" || x === "level_low";
 
 type Binding = { targetType: "system" | "reservoir"; targetId: string; role: string };
 
@@ -270,12 +273,13 @@ export class RulesEngine {
       });
       return;
     }
+    if (isLevelRole(b.role) && row.entityId !== "level_pot") await this.onLevelQuality(row, b, b.role);
     if (row.quality !== "ok" || row.value === null || row.value === undefined) return;
     if ((b.targetType as string) === "rack") return;
-    const metric = ROLE_METRIC[b.role] ?? (b.role === "level_low" || b.role === "level_critical" ? b.role : null);
+    const metric = ROLE_METRIC[b.role] ?? (isLevelRole(b.role) ? b.role : null);
     if (!metric) return;
     // WS-DET-04: a pot float is never a safety level, even if a binding made before the guard says so.
-    if (row.entityId === "level_pot" && (metric === "level_low" || metric === "level_critical")) return;
+    if (row.entityId === "level_pot" && isLevelRole(metric)) return;
     let systemId = b.targetId;
     if (b.targetType === "reservoir") {
       const [r] = await this.deps.db
@@ -292,9 +296,64 @@ export class RulesEngine {
     const prev = this.conditions.get(key);
     if (prev && prev.at > at) return; // an older value a battery node sent late
     const info = await scopeInfo(this.deps.db, scopeType, b.targetId);
-    const cond: Condition = { scopeType, scopeId: b.targetId, systemId, metric, value: row.value, at, test: info.test };
+    const cond: Condition = {
+      scopeType,
+      scopeId: b.targetId,
+      systemId,
+      metric,
+      value: row.value,
+      at,
+      test: info.test,
+      nodeId: row.nodeId,
+      entityId: row.entityId,
+    };
     this.conditions.set(key, cond);
+    if (isLevelRole(metric) && !row.value) await this.lowAgain(cond, metric);
     await this.feedAndCheck(key, cond, at);
+  }
+
+  /**
+   * A bound level sensor's fault or good value. A fault stops the wait before a low-water alert closes: the water
+   * can't be called back to normal by a sensor that no longer knows. A good value closes the sensor's own fault
+   * alert; the minute sweep opens it (levelFault.ts).
+   */
+  private async onLevelQuality(row: SampleRow, b: Binding, role: LevelRole): Promise<void> {
+    if (row.quality === "fault") {
+      const key = `${b.targetType}:${b.targetId}:${role}`;
+      const c = this.conditions.get(key);
+      const same = c?.nodeId === row.nodeId && c.entityId === row.entityId && c.at <= new Date(row.time as Date);
+      if (same && this.clocks.last(key)?.raw === "ok") this.dropCondition(key);
+      return;
+    }
+    if (row.quality !== "ok" || row.value === null || row.value === undefined) return;
+    // The stored signals decide: a good value a battery node sent late doesn't clear a newer fault.
+    const now = this.now();
+    if ((await levelSignal(this.deps.db, row.nodeId, row.entityId, now)).state !== "ok") return;
+    const r = await syncAlert(
+      this.deps.db,
+      { scopeType: "node", scopeId: row.nodeId, kind: "level_fault", metric: row.entityId },
+      null,
+      now,
+      { quality: "ok" },
+    );
+    if (r) await this.changed(r.alert, r.change);
+  }
+
+  /** Low again after a fault held the alert open: a "Got it" from before the refill doesn't silence it. */
+  private async lowAgain(c: Condition, kind: LevelRole): Promise<void> {
+    if (!(await wasUpBeforeFault(this.deps.db, c.nodeId, c.entityId, c.at))) return;
+    const r = await reopenAcked(
+      this.deps.db,
+      { scopeType: c.scopeType, scopeId: c.scopeId, kind, metric: null },
+      { value: c.value },
+    );
+    if (r) await this.changed(r.alert, r.change);
+  }
+
+  /** Forgets a condition: nothing opens or closes for it until its sensor's next good value. */
+  private dropCondition(key: string): void {
+    this.conditions.delete(key);
+    this.clocks.forget(key);
   }
 
   private async rawLevel(c: Condition, current: Level): Promise<Level> {
@@ -311,7 +370,7 @@ export class RulesEngine {
   private async current(key: string, c: Condition): Promise<Level> {
     const last = this.clocks.last(key)?.raw;
     if (last) return last;
-    if (c.metric === "level_low" || c.metric === "level_critical") return "ok";
+    if (isLevelRole(c.metric)) return "ok";
     const open = await this.openSeverity(c);
     if (open) return open;
     if (c.metric !== "ph" && c.metric !== "ec") return "ok";
@@ -356,6 +415,15 @@ export class RulesEngine {
     const outFor = this.outFor(c);
     const raw = this.clocks.last(key)?.raw ?? "ok";
     const confirmed = this.clocks.confirmed(key, asOf, outFor);
+    // The sensor read fine and then faulted (a `fault` event comes with no value): leave what's open alone.
+    if (
+      isLevelRole(c.metric) &&
+      raw === "ok" &&
+      (await levelSignal(this.deps.db, c.nodeId, c.entityId, now)).state === "fault"
+    ) {
+      this.dropCondition(key);
+      return;
+    }
     const step: Level | "pending" = raw === "ok" ? "ok" : confirmed !== "ok" ? confirmed : "pending";
     if (c.metric === "level_low") {
       // The alert first: a task that fails to open must not hide it. Only the task closes without the clear time.
@@ -450,8 +518,7 @@ export class RulesEngine {
       await this.queue(key, async () => {
         if (!(await boundHere(this.deps.db, c.scopeType as "system" | "reservoir", c.scopeId, rolesOf(c.metric)))) {
           // The node moved or was detached: nothing more happens here, and what it had opened closes.
-          this.conditions.delete(key);
-          this.clocks.forget(key);
+          this.dropCondition(key);
           if (c.metric === "ph" || c.metric === "ec")
             await this.deps.onAdjust?.({
               systemId: c.systemId,
@@ -485,12 +552,11 @@ export class RulesEngine {
     for (const a of open) {
       // External readings' warnings are external/limits.ts's own (MQ): never closed (or opened) here.
       if (a.scopeType === "node" || a.scopeType === "external") continue;
-      const metric = isLevel(a.kind) ? a.kind : a.metric;
+      const metric = isLevelRole(a.kind) ? a.kind : a.metric;
       const roles = rolesOf(metric);
       if (await boundHere(this.deps.db, a.scopeType as "system" | "reservoir", a.scopeId, roles)) continue;
       const key = `${a.scopeType}:${a.scopeId}:${metric}`;
-      this.conditions.delete(key);
-      this.clocks.forget(key);
+      this.dropCondition(key);
       const r = await syncAlert(
         this.deps.db,
         { scopeType: a.scopeType as AlertScope, scopeId: a.scopeId, kind: a.kind as "out_of_range", metric: a.metric },
@@ -499,31 +565,17 @@ export class RulesEngine {
         { unbound: true },
       );
       // Nothing measures the level here any more: unknown is not "back to normal", so that isn't sent.
-      if (r) await this.changed(r.alert, r.change, isLevel(a.kind));
+      if (r) await this.changed(r.alert, r.change, isLevelRole(a.kind));
     }
   }
 }
 
 /** The binding roles that measure a condition's metric. */
 function rolesOf(metric: string | null): string[] {
-  if (isLevel(metric)) return [metric];
+  if (isLevelRole(metric)) return [metric];
   return Object.entries(ROLE_METRIC)
     .filter(([, m]) => m === metric)
     .map(([r]) => r);
-}
-
-/** A retired system's water is nobody's concern, unless another system still stands on the same reservoir. */
-async function inUse(db: Executor, type: "system" | "reservoir", id: string): Promise<boolean> {
-  const live = and(eq(system.id, type === "system" ? id : reservoir.systemId), ne(system.status, "retired"));
-  if (type === "system") return (await db.select({ id: system.id }).from(system).where(live).limit(1)).length > 0;
-  const own = db.select({ id: system.id }).from(reservoir).innerJoin(system, live).where(eq(reservoir.id, id));
-  if ((await own.limit(1)).length) return true;
-  const shared = db
-    .select({ id: system.id })
-    .from(site)
-    .innerJoin(system, and(eq(system.id, site.systemId), ne(system.status, "retired")))
-    .where(and(eq(site.reservoirId, id), eq(site.status, "active")));
-  return (await shared.limit(1)).length > 0;
 }
 
 /** Something still measures this here, for a system in use. */

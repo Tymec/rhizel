@@ -6,6 +6,7 @@ import { alert } from "../db/schema.js";
 import { CHEM_ENTITIES, chemFreshWindowMs, isOffline, nodeIntervalMs } from "../nodes/offline.js";
 import { testNodeSql } from "../sim/testData.js";
 import { type AlertChange, type AlertKey, type AlertRow, type AlertWant, syncAlert } from "./alerts.js";
+import { boundLevels, levelSignal } from "./levelFault.js";
 
 /** What the health check knows about the server's own connection (M5a design §2). */
 export type HealthState = {
@@ -21,6 +22,8 @@ const DAY = 86_400_000;
 /** After a server start or a broker reconnect, nodes get this long to report before anything opens. */
 const GRACE_MS = 5 * MIN;
 const BROKER_DOWN_MS = 5 * MIN;
+/** A level sensor in fault this long opens its alert: the wait a mains node that goes offline gets. */
+const LEVEL_FAULT_MS = 5 * MIN;
 const RACK_SILENT_MS = 10 * MIN;
 const CONFIG_SYNC_GRACE_MS = 2 * MIN;
 const CALIBRATION_DUE_MS = 21 * DAY;
@@ -60,7 +63,7 @@ const offline = (n: NodeRow, now: Date) =>
   );
 
 /**
- * Node health, swept every minute: the broker, nodes offline, batteries low, bound sensors gone quiet,
+ * Node health, swept every minute: the broker, nodes offline, batteries low, bound sensors gone quiet, level sensors in fault,
  * config sync, and probe calibration / slope health (M5a + M5b).
  */
 export function checkHealth(db: Executor, state: HealthState, now: Date): Promise<Change[]> {
@@ -108,6 +111,8 @@ async function check(db: Executor, state: HealthState, now: Date): Promise<Chang
           )})`)) as unknown as EntityRow[])
     : [];
 
+  const levels = await boundLevels(db, ids);
+
   const latestCals = ids.length
     ? ((await db.execute(sql`
         SELECT DISTINCT ON (node_id, entity_id) node_id, entity_id, time, slope_pct
@@ -146,6 +151,7 @@ async function check(db: Executor, state: HealthState, now: Date): Promise<Chang
         | "rack_node_silent"
         | "battery_low"
         | "stale_entity"
+        | "level_fault"
         | "config_out_of_sync"
         | "calibration_due"
         | "probe_slope_low",
@@ -218,6 +224,14 @@ async function check(db: Executor, state: HealthState, now: Date): Promise<Chang
       await sync(nodeKey("config_out_of_sync"), null, { rev: n.cfg_rev });
     }
 
+    // A level sensor in fault: low water could be missed. Closing goes by the stored signals, so it needs no grace.
+    const levelFaults: { entityId: string; since: Date }[] = [];
+    for (const l of levels.filter((x) => x.nodeId === n.id)) {
+      const signal = await levelSignal(db, n.id, l.entityId, now);
+      if (signal.state === "ok") await sync(nodeKey("level_fault", l.entityId), null, { quality: "ok" });
+      if (signal.state === "fault") levelFaults.push({ entityId: l.entityId, since: signal.since });
+    }
+
     if (!ready) continue;
     const isBusMaster = n.role === "rack" || n.safety?.bus_role === "master";
     const isOff = offline(n, now);
@@ -233,10 +247,19 @@ async function check(db: Executor, state: HealthState, now: Date): Promise<Chang
       masterSilent ? { severity: "critical", value: Math.round((t - heard!) / MIN), limit: 10, test } : null,
       masterSilent ? { last_heard: n.last_seen_at } : {},
     );
+    // Only while the node itself is there: an offline node has its own alert.
+    const there = !isOff && (n.conn === "online" || n.conn === "asleep");
+    // A sleeping node says it once per wake: it gets its next report to take a single bad read back.
+    const faultHoldMs = LEVEL_FAULT_MS + (n.power === "battery" ? intervalMs(n) : 0);
+    for (const f of levelFaults)
+      if (there && t - f.since.getTime() >= faultHoldMs)
+        await sync(
+          nodeKey("level_fault", f.entityId),
+          { severity: "warning", value: null, limit: null, test },
+          { fault_since: f.since.toISOString() },
+        );
     for (const e of nodeEntities) {
       const last = Math.max(ms(e.last) ?? 0, ms(e.valid_from) ?? 0, since ?? 0);
-      // Only while the node itself is there: an offline node has its own alert.
-      const there = !isOff && (n.conn === "online" || n.conn === "asleep");
       // M5b §3.5: chemistry entities on mains nodes scale stale timeout with `chem_s`.
       const staleLimitMs =
         n.power === "usb" && CHEM_ENTITIES.has(e.entity_id) ? chemFreshWindowMs(n.chem_s) : 3 * intervalMs(n);
@@ -256,6 +279,7 @@ async function check(db: Executor, state: HealthState, now: Date): Promise<Chang
   for (const a of left) {
     const gone =
       !ids.includes(a.scopeId) ||
+      (a.kind === "level_fault" && !levels.some((l) => l.nodeId === a.scopeId && l.entityId === a.metric)) ||
       (ENTITY_SCOPED_KINDS.has(a.kind) && !entities.some((e) => e.node_id === a.scopeId && e.entity_id === a.metric));
     if (gone)
       await sync({ scopeType: "node", scopeId: a.scopeId, kind: a.kind as "node_offline", metric: a.metric }, null, {
@@ -270,6 +294,7 @@ const NODE_KINDS = [
   "rack_node_silent",
   "battery_low",
   "stale_entity",
+  "level_fault",
   "uncalibrated",
   "calibration_due",
   "probe_slope_low",

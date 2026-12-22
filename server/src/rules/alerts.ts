@@ -6,7 +6,7 @@ import {
   alertWords,
   type TimelineEvent,
 } from "@rhizel/shared";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { currentActor } from "../activity/context.js";
 import { placeOf, record } from "../activity/record.js";
 import { clockNow } from "../clock.js";
@@ -194,7 +194,18 @@ export async function syncAlert(
       await db.update(alert).set({ value: want.value, limit: want.limit }).where(eq(alert.id, open.id));
     return null;
   }
-  const info = await scopeInfo(db, key.scopeType, key.scopeId);
+  await recordChange(db, row, change, reason);
+  return { alert: row, change };
+}
+
+async function recordChange(
+  db: Executor,
+  row: AlertRow,
+  change: AlertChange,
+  reason: Record<string, unknown>,
+): Promise<void> {
+  const scopeType = row.scopeType as AlertScope;
+  const info = await scopeInfo(db, scopeType, row.scopeId);
   const action = {
     opened: "alert.open",
     raised: "alert.raise",
@@ -203,18 +214,45 @@ export async function syncAlert(
   } as const;
   await record(db, {
     action: action[change],
-    ...(await alertTarget(db, key.scopeType, key.scopeId, info)),
+    ...(await alertTarget(db, scopeType, row.scopeId, info)),
     entry: { type: "alert", id: row.id },
     data: {
       kind: row.kind,
       metric: row.metric,
       severity: row.severity,
       text: alertWords(row as Parameters<typeof alertWords>[0]),
-      scope: { type: key.scopeType, id: key.scopeId },
+      scope: { type: scopeType, id: row.scopeId },
     },
     reason,
   });
-  return { alert: row, change };
+}
+
+/**
+ * An open alert's "Got it" no longer counts: what it warns about went away and came back while the alert was held
+ * open. It is told again like a raise. Null when there is no open alert or nobody said "Got it".
+ */
+export async function reopenAcked(
+  db: Executor,
+  key: AlertKey,
+  reason: Record<string, unknown>,
+): Promise<{ alert: AlertRow; change: AlertChange } | null> {
+  const [row] = await db
+    .update(alert)
+    .set({ ackedAt: null, ackedBy: null, notifiedAt: null, heldAt: null })
+    .where(
+      and(
+        eq(alert.scopeType, key.scopeType),
+        eq(alert.scopeId, key.scopeId),
+        eq(alert.kind, key.kind),
+        key.metric === null ? isNull(alert.metric) : eq(alert.metric, key.metric),
+        isNull(alert.closedAt),
+        isNotNull(alert.ackedAt),
+      ),
+    )
+    .returning();
+  if (!row) return null;
+  await recordChange(db, row, "raised", reason);
+  return { alert: row, change: "raised" };
 }
 
 export type AlertQuery = { system_id?: string; node_id?: string; open?: boolean; days?: number };

@@ -291,6 +291,7 @@ describe("what still arrives while away", () => {
       ["low water", { kind: "level_low", severity: "critical" }],
       ["a node offline", { kind: "node_offline", scopeType: "node", scopeId: "rz-unit-1" }],
       ["a sensor gone quiet", { kind: "stale_entity", scopeType: "node", scopeId: "rz-unit-1", metric: "ph" }],
+      ["a level sensor fault", { kind: "level_fault", scopeType: "node", scopeId: "rz-unit-1", metric: "level_low" }],
       ["the broker down", { kind: "broker_down", scopeType: "node", scopeId: "broker" }],
       ["a leak probe fault", { kind: "probe_fault", scopeType: "node", scopeId: "rz-unit-1", metric: "leak_1" }],
       ["maintenance about to end", { kind: "maintenance_expiring", scopeType: "node", scopeId: "rz-unit-1" }],

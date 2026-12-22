@@ -110,6 +110,7 @@ describe("alert categories and messages", () => {
     expect(alertTopic({ kind: "out_of_range", severity: "warning" })).toBe("warnings");
     expect(alertTopic({ kind: "node_offline", severity: "warning" })).toBe("node_health");
     expect(alertTopic({ kind: "broker_down", severity: "warning" })).toBe("node_health");
+    expect(alertTopic({ kind: "level_fault", severity: "warning" })).toBe("node_health");
     expect(alertTopic({ kind: "uncalibrated", severity: "warning" })).toBe("node_health");
     expect(alertTopic({ kind: "calibration_due", severity: "warning" })).toBe("node_health");
     expect(alertTopic({ kind: "probe_slope_low", severity: "warning" })).toBe("node_health");
@@ -229,6 +230,7 @@ describe("what away mode still sends", () => {
     node_offline: [true, true],
     battery_low: [false, true],
     stale_entity: [true, true],
+    level_fault: [true, true],
     broker_down: [true, true],
     uncalibrated: [false, true],
     calibration_due: [false, true],
