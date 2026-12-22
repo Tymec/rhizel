@@ -157,12 +157,19 @@ describe("offline buffering", () => {
     await until(async () => (await samples(id)).length >= 1);
     const before = (await samples(id)).length;
     await dev("POST", `/api/dev/sims/${id}/offline`, {});
-    const pressedAt = Math.floor(Date.now() / 1000);
+    const from = Math.floor(Date.now() / 1000);
     await dev("POST", `/api/dev/sims/${id}/press`, {});
     await t.app.sims.wake(id);
+    const to = Math.floor(Date.now() / 1000);
     const kept = (await simOf(id)).buffer!;
-    expect(kept.presses).toEqual([pressedAt]);
-    expect(kept.readings.some((r) => r.entity === "soil_moisture")).toBe(true);
+    // The press and the reading may fall in different seconds, so each keeps its own.
+    expect(kept.presses).toHaveLength(1);
+    const pressedAt = kept.presses[0]!;
+    const readAt = kept.readings.find((r) => r.entity === "soil_moisture")!.ts;
+    for (const at of [pressedAt, readAt]) {
+      expect(at).toBeGreaterThanOrEqual(from);
+      expect(at).toBeLessThanOrEqual(to);
+    }
     // Nothing reached the server while it was off the network.
     expect(await waterLogs(systemId)).toHaveLength(0);
     expect(await samples(id)).toHaveLength(before);
@@ -175,7 +182,7 @@ describe("offline buffering", () => {
     expect(Math.floor(log!.time.getTime() / 1000)).toBe(pressedAt);
     // The buffered reading lands under the time it was taken, not at this wake.
     expect(await until(async () => (await samples(id)).length >= before + 2)).toBe(true);
-    expect((await samples(id)).some((r) => Math.floor(new Date(r.time).getTime() / 1000) === pressedAt)).toBe(true);
+    expect((await samples(id)).some((r) => Math.floor(new Date(r.time).getTime() / 1000) === readAt)).toBe(true);
     expect((await simOf(id)).buffer).toBeUndefined();
   });
 
