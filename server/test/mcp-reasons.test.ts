@@ -55,10 +55,12 @@ describe("assistant reasons", () => {
     const has = (x: (typeof tools)[number]) => "reason" in (x.inputSchema.properties ?? {});
     const writes = tools.filter((x) => !x.annotations?.readOnlyHint);
     expect(writes.length).toBeGreaterThan(50);
-    expect(writes.filter((x) => !has(x)).map((x) => x.name)).toEqual([]);
+    // Feedback is not in Activity.
+    expect(writes.filter((x) => !has(x)).map((x) => x.name)).toEqual(["mark_feedback_fixed"]);
     expect(tools.filter((x) => x.annotations?.readOnlyHint && has(x)).map((x) => x.name)).toEqual([]);
     expect(writes.filter((x) => x.inputSchema.required?.includes("reason")).map((x) => x.name)).toEqual([]);
-    for (const x of writes) expect(x.inputSchema.properties!.reason, x.name).toMatchObject({ maxLength: 200 });
+    for (const x of writes.filter(has))
+      expect(x.inputSchema.properties!.reason, x.name).toMatchObject({ maxLength: 200 });
     expect(c.getInstructions()).toMatch(/Always send reason/);
   });
 
@@ -121,6 +123,15 @@ describe("assistant reasons", () => {
     expect(reasons(rows)).toEqual(rows.map(() => ({ text: reason })));
     expect((await ok("GET", `/api/plants/${id}`)).end_reason).toBe(reason);
     expect(rows.find((r) => r.action === "plant.end")?.data).toMatchObject({ reason });
+  });
+
+  it("a correction's reason is not shown as the reason for the grower's own entry", async () => {
+    const id = await newPlant();
+    const score = await ok("POST", `/api/plants/${id}/health-scores`, { score: 3 }, 201);
+    await okCall("update_health_score", { plant_id: id, id: score.id, score: 4, reason: "You meant 4" });
+    const events = await ok("GET", `/api/plants/${id}/timeline`);
+    const row = events.find((e: { id: string }) => e.id.endsWith(score.id));
+    expect(row.data.via?.reason).toBeUndefined();
   });
 
   it("shows on the plant's history beside who did it", async () => {

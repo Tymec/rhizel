@@ -8,7 +8,7 @@ const Reason = z
   .trim()
   .max(ACTIVITY_REASON_MAX)
   .optional()
-  .describe("Why you are making this change, in one short sentence for the grower: the app's Activity shows it.");
+  .describe("Why, in one short sentence; shown to the grower.");
 
 type Handler = (...args: unknown[]) => unknown;
 type Register = (
@@ -17,15 +17,18 @@ type Register = (
   handler: Handler,
 ) => unknown;
 
+/** Not in Activity, so there is nowhere to show a reason. */
+const NO_REASON = new Set(["mark_feedback_fixed"]);
+
 /**
- * Gives every tool registered afterwards, unless it only reads, an optional `reason`: the call runs with it on the
+ * Gives every tool registered afterwards, unless it only reads or is in NO_REASON, an optional `reason`: the call runs with it on the
  * actor, so record() keeps it on each entry the call makes. A tool with its own `reason` (end_plant) still gets it,
  * so one text serves both; the others never see it. The text is only ever shown: nothing decides on it.
  */
 export function addReasons(server: McpServer): void {
   const register = server.registerTool.bind(server) as unknown as Register;
   const withReason: Register = (name, config, handler) => {
-    if (config.annotations?.readOnlyHint) return register(name, config, handler);
+    if (config.annotations?.readOnlyHint || NO_REASON.has(name)) return register(name, config, handler);
     const shape = config.inputSchema;
     const own = !!shape && "reason" in shape;
     return register(name, { ...config, inputSchema: { ...shape, reason: Reason } }, (args, extra) => {

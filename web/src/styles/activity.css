@@ -106,6 +106,10 @@
   font-size: var(--fs-sm);
   color: var(--muted);
 }
+/* Always on its own line under "via …". */
+.timeline-reason {
+  flex-basis: 100%;
+}
 .activity-why {
   overflow-wrap: anywhere;
 }

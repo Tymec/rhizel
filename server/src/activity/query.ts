@@ -139,20 +139,20 @@ export async function withVia(db: Executor, events: TimelineEvent[]): Promise<Ti
       key: sql<string>`${activity.entryType} || ':' || ${activity.entryId}`,
       type: activity.actorType,
       label: activity.actorLabel,
-      time: activity.time,
       reason: sql<string | null>`${activity.reason}->>'text'`,
     })
     .from(activity)
-    .where(
-      and(
-        inArray(activity.actorType, ["assistant", "automation"]),
-        sql`(${activity.entryType}, ${activity.entryId}) in (${sql.join(pairs, sql`, `)})`,
-      ),
-    )
+    .where(sql`(${activity.entryType}, ${activity.entryId}) in (${sql.join(pairs, sql`, `)})`)
     .orderBy(activity.time);
   const by = new Map<string, { type: string; label: string; reason?: string }>();
-  for (const r of rows)
-    if (!by.has(r.key)) by.set(r.key, { type: r.type, label: r.label, ...(r.reason && { reason: r.reason }) });
+  const seen = new Set<string>();
+  for (const r of rows) {
+    // Only the reason the entry was made for: one for a later correction isn't about the entry itself.
+    const made = !seen.has(r.key);
+    seen.add(r.key);
+    if ((r.type === "assistant" || r.type === "automation") && !by.has(r.key))
+      by.set(r.key, { type: r.type, label: r.label, ...(made && r.reason && { reason: r.reason }) });
+  }
   for (const e of events) {
     const via = by.get(e.id);
     if (via) e.data.via = via;

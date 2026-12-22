@@ -157,10 +157,10 @@ export function TimelineList({
               {typeof via?.label === "string" && (
                 <span className="timeline-via">{strings.activity.via(via.label)}</span>
               )}
-              {typeof via?.reason === "string" && <span className="timeline-reason">{via.reason}</span>}
               {d.record === true && (
                 <Badge tone="ok">{isToday(e.time) ? strings.plant.newBadge : strings.history.record}</Badge>
               )}
+              {typeof via?.reason === "string" && <span className="timeline-reason">{via.reason}</span>}
             </span>
             {e.kind === "photo" && typeof d.thumb_url === "string" && (
               <img className="timeline-thumb" src={d.thumb_url} alt="" loading="lazy" />

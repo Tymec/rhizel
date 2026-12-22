@@ -66,7 +66,7 @@ function putBackFacts(d: Record<string, unknown>, tz?: string): string[] {
   ];
 }
 
-/** One entry's details: who, why (automations), the change, what else happened with it, and a link to the thing. */
+/** One entry's details: who, why (automations and assistants), the change, what else happened with it, and a link to the thing. */
 export function ActivityEntryView({ entry, onPick }: { entry: ActivityEntry; onPick?: (e: ActivityEntry) => void }) {
   const group = useActivityGroup(entry.group_id);
   const tz = useSettings().data?.timezone;
