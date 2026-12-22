@@ -2,6 +2,7 @@ import { parseLocalTime, todayIn } from "@rhizel/shared";
 import { asc, max } from "drizzle-orm";
 import type { Executor } from "../db/client.js";
 import { batchCount, equipment, placement, plant, seedBatch, site, system, vessel } from "../db/schema.js";
+import { endedGaps } from "../plants/gaps.js";
 
 /** Where a cost lands. `room` and `general` never pass anything on. */
 export type Landing = {
@@ -41,6 +42,8 @@ export type OccupancyData = {
   systems: { id: string; locationId: string }[];
   vessels: { id: string; locationId: string }[];
   equipment: { id: string; locationId: string }[];
+  /** Stretches a plant was ended before being brought back. */
+  gaps?: { plantId: string; from: Date; to: Date }[];
 };
 
 type Placed = OccupancyData["placements"][number];
@@ -62,6 +65,7 @@ export class Occupancy {
   private readonly byVessel = new Map<string, Placed[]>();
   private readonly byPlant = new Map<string, Placed[]>();
   private readonly endedAt = new Map<string, number | null>();
+  private readonly gaps = new Map<string, { from: Date; to: Date }[]>();
   private readonly acquiredOn = new Map<string, string>();
   private readonly batchesByVessel = new Map<string, { id: string; from: string; to: string | null }[]>();
   private readonly plantsByBatch = new Map<string, string[]>();
@@ -83,6 +87,7 @@ export class Occupancy {
       const sys = p.siteId ? this.siteSystem.get(p.siteId) : undefined;
       if (sys) push(this.bySystem, sys, p);
     }
+    for (const g of data.gaps ?? []) push(this.gaps, g.plantId, g);
     const graduatedOn = new Map<string, string>();
     for (const pl of data.plants) {
       this.endedAt.set(pl.id, pl.endedAt?.getTime() ?? null);
@@ -129,10 +134,12 @@ export class Occupancy {
     return [...out];
   }
 
-  /** Whether a plant had ended by noon of `day`. */
+  /** Whether a plant was ended at noon of `day`. */
   endedBy(plantId: string, day: string): boolean {
     const ended = this.endedAt.get(plantId);
-    return ended != null && ended <= this.noon(day);
+    const noon = this.noon(day);
+    if (ended != null && ended <= noon) return true;
+    return this.gaps.get(plantId)?.some((g) => g.from.getTime() <= noon && g.to.getTime() > noon) ?? false;
   }
 
   /** Whether a plant was alive at noon of `day`: acquired on or before it and not yet ended. */
@@ -203,7 +210,7 @@ export class Occupancy {
 
 /** Everything occupancy needs, in a fixed number of queries. */
 export async function loadOccupancy(db: Executor, tz: string): Promise<Occupancy> {
-  const [placements, sites, plants, batches, counts, systems, vessels, gear] = await Promise.all([
+  const [placements, sites, plants, batches, counts, systems, vessels, gear, gaps] = await Promise.all([
     db
       .select({
         plantId: placement.plantId,
@@ -241,6 +248,7 @@ export async function loadOccupancy(db: Executor, tz: string): Promise<Occupancy
     db.select({ id: system.id, locationId: system.locationId }).from(system),
     db.select({ id: vessel.id, locationId: vessel.locationId }).from(vessel),
     db.select({ id: equipment.id, locationId: equipment.locationId }).from(equipment),
+    endedGaps(db),
   ]);
   const last = new Map(counts.map((c) => [c.batchId, c.last]));
   return new Occupancy(
@@ -252,6 +260,7 @@ export async function loadOccupancy(db: Executor, tz: string): Promise<Occupancy
       systems,
       vessels,
       equipment: gear,
+      gaps,
     },
     tz,
   );

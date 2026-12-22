@@ -14,7 +14,7 @@ export const TIMELINE_FILTERS = {
   health: (e: TimelineEvent) => ["health_issue", "treatment", "health_resolved", "health_score"].includes(e.kind),
   notes: (e: TimelineEvent) => e.kind === "journal",
   photos: (e: TimelineEvent) => e.kind === "photo",
-  stages: (e: TimelineEvent) => ["stage", "placement", "ended"].includes(e.kind),
+  stages: (e: TimelineEvent) => ["stage", "placement", "ended", "brought_back"].includes(e.kind),
 } as const;
 export type TimelineFilter = keyof typeof TIMELINE_FILTERS;
 
@@ -29,6 +29,7 @@ const ICONS: Record<TimelineEvent["kind"], IconName> = {
   harvest: "harvest",
   photo: "photo",
   ended: "end",
+  brought_back: "back",
   system_log: "places",
   node_event: "node",
   alert: "warn",
@@ -70,6 +71,8 @@ export function eventText(e: TimelineEvent): string {
       return strings.timeline.ended(
         strings.plants.endStatus[d.status as keyof typeof strings.plants.endStatus] ?? (d.status as string),
       );
+    case "brought_back":
+      return strings.timeline.broughtBack;
     case "system_log":
       return strings.timeline.systemLog(
         d.system_name as string,

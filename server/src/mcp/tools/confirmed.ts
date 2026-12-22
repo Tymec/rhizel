@@ -7,7 +7,15 @@ import {
   type ServerNotification,
   type ServerRequest,
 } from "@modelcontextprotocol/sdk/types.js";
-import { AREA_MESSAGES, type CareScope, END_STATUSES, type EquipmentDeleteCounts, measuredText } from "@rhizel/shared";
+import {
+  AREA_MESSAGES,
+  BringBackSchema,
+  type CareScope,
+  END_STATUSES,
+  type EquipmentDeleteCounts,
+  measuredText,
+  PlacementTargetSchema,
+} from "@rhizel/shared";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { inGroup } from "../../activity/context.js";
@@ -48,6 +56,7 @@ import { deleteTemplate, listTemplates } from "../../nodes/templates.js";
 import { deleteArea, pickersOf } from "../../places/areas.js";
 import { deleteLocation } from "../../places/rooms.js";
 import { retireSystem } from "../../places/service.js";
+import { bringBackPlant } from "../../plants/bringBack.js";
 import { deleteHarvest, deleteHealthScore, deleteJournal, deleteTreatment, restoreJournal } from "../../plants/logs.js";
 import { endPlant } from "../../plants/service.js";
 import { canUngraduate, ungraduate } from "../../propagation/batches.js";
@@ -553,7 +562,7 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
     "end_plant",
     {
       title: "End plant",
-      description: `A plant's life in the app ends: dead, given_away, composted, lost, or divided (split into new plants, which then name it as parent_plant_id). Its open health issues are resolved. This can't be undone.${NOTE}`,
+      description: `A plant's life in the app ends: dead, given_away, composted, lost, or divided (split into new plants, which then name it as parent_plant_id). Its open health issues are resolved. bring_back_plant brings it back.${NOTE}`,
       inputSchema: {
         plant_id: z.uuid(),
         status: z.enum(END_STATUSES),
@@ -575,7 +584,7 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
           lost: "as lost",
           divided: "as divided into new plants",
         };
-        return `End ${await plantName(db, plant_id)} ${words[status] ?? status}? This can't be undone.`;
+        return `End ${await plantName(db, plant_id)} ${words[status] ?? status}? It can be brought back later.`;
       },
       async ({ plant_id, status, at, reason }) =>
         endPlant(db, plant_id, {
@@ -584,6 +593,25 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
           reason,
         }),
     ),
+  );
+
+  server.registerTool(
+    "bring_back_plant",
+    {
+      title: "Bring back plant",
+      description: `Bring an ended plant back into the grower's plants with all its history. Care reminders start again from today and issues resolved at the end stay resolved. Without target it comes back not placed; give its old place or another one to place it (it never moves another plant; an archived or retired pot it emptied comes back with it). undo: true is only for an ending made by mistake just now: same place, and the issues the ending resolved are open again.${NOTE}`,
+      inputSchema: {
+        plant_id: z.uuid(),
+        target: PlacementTargetSchema.optional().describe("Where it goes. Leave out to leave it not placed."),
+        undo: z.boolean().optional(),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    },
+    ({ plant_id, target, undo }) =>
+      run(async () => {
+        const input = BringBackSchema.parse({ target, undo });
+        return bringBackPlant(db, plant_id, input, await timezoneFor(db, config));
+      }),
   );
 
   /** A plain date "2026-11-14" → "14 Nov". */

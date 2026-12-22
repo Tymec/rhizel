@@ -77,7 +77,7 @@ export async function loadSpecies(tx: Executor, id: string): Promise<Species> {
   return row.data as Species;
 }
 
-async function lockPlant(tx: Tx, id: string): Promise<PlantRow> {
+export async function lockPlant(tx: Tx, id: string): Promise<PlantRow> {
   const [row] = await tx.select().from(plant).where(eq(plant.id, id)).for("update");
   if (!row) throw new NotFoundError("No such plant");
   return row;
@@ -359,13 +359,13 @@ const homeOf = (p: PlantPlacement | null) =>
   !p ? null : p.type === "site" ? { system_id: p.system_id } : { vessel_id: p.vessel_id };
 
 /** Where a plant lives, as the activity log shows it. */
-const whereRef = (p: PlantPlacement | null) =>
+export const whereRef = (p: PlantPlacement | null) =>
   !p
     ? null
     : p.type === "site"
       ? { type: "system", id: p.system_id, label: p.system_name, site_key: p.site_key }
       : { type: "vessel", id: p.vessel_id, label: p.vessel_name };
-const plantRef = (v: { id: string; name: string }) => ({ type: "plant", id: v.id, label: v.name });
+export const plantRef = (v: { id: string; name: string }) => ({ type: "plant", id: v.id, label: v.name });
 
 /** The pot's or jar's name: "<plant> pot", the plant's part cut so the whole fits the 80-character limit. */
 function homeName(plantName: string, kind: NewHome["kind"]): string {
@@ -640,6 +640,11 @@ export async function endPlant(
       .update(plant)
       .set({ status: input.status, endedAt: when, endReason: input.reason?.trim() || null })
       .where(and(eq(plant.id, id), ne(plant.status, input.status)));
+    // Kept with the entry, so an undo reopens exactly these (bringBack.ts).
+    const openIssueIds = await tx
+      .select({ id: healthIssue.id })
+      .from(healthIssue)
+      .where(and(eq(healthIssue.plantId, id), isNull(healthIssue.resolvedAt)));
     await record(tx, {
       action: "plant.end",
       target: plantRef(before),
@@ -649,6 +654,7 @@ export async function endPlant(
         reason: input.reason?.trim() || null,
         from: whereRef(before.placement),
         at: when.toISOString(),
+        resolved_issues: openIssueIds.map((i) => i.id),
       },
     });
     await resolveEndedIssues(tx, id, when, {

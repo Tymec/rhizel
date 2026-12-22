@@ -422,6 +422,16 @@ const CASES: Record<string, Case> = {
     body: { status: "composted" },
     expect: ["plant.end"],
   },
+  "POST /api/plants/:id/bring-back": {
+    setup: async () => {
+      const id = await plantIn();
+      await api("POST", `/api/plants/${id}/end`, { status: "composted" });
+      return { id };
+    },
+    url: (i) => `/api/plants/${i.id}/bring-back`,
+    body: {},
+    expect: ["plant.bring_back"],
+  },
   "POST /api/plants/:id/harvests": {
     setup: async () => ({ id: await plantIn() }),
     url: (i) => `/api/plants/${i.id}/harvests`,

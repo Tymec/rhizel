@@ -27,6 +27,7 @@ import {
   usePatchIssue,
   usePatchPlant,
   useSetStage,
+  useUndoEnd,
   useUndoEntry,
   useUngraduate,
 } from "../../api/plantQueries";
@@ -153,7 +154,7 @@ export function TargetsForm({
   );
 }
 
-function Failed({ error }: { error: unknown }) {
+export function Failed({ error }: { error: unknown }) {
   return error ? (
     <p className="form-error" role="alert">
       {errorText(error)}
@@ -480,6 +481,7 @@ export function EndForm({
 }) {
   const end = useSingleFlight(useEndPlant(plantId));
   const toast = useToast();
+  const undoEnd = useUndoEnd(plantId);
   const [status, setStatus] = useState<EndStatus>("dead");
   const [reason, setReason] = useState("");
   return (
@@ -504,7 +506,7 @@ export function EndForm({
             { status, ...(reason.trim() ? { reason: reason.trim() } : {}) },
             {
               onSuccess: (r) => {
-                toast.show(strings.plant.toasts.ended);
+                toast.show(strings.plant.toasts.ended, undoEnd);
                 onDone(r.emptied_vessel);
               },
             },

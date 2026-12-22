@@ -548,7 +548,67 @@ describe("Plant page care", () => {
     await screen.findByRole("region", { name: strings.plant.history });
     expect(screen.queryByRole("region", { name: strings.plantFocus.focusLabel })).toBeNull();
     expect(screen.queryByRole("button", { name: strings.plantFocus.moreCare })).toBeNull();
-    expect(screen.queryByRole("button", { name: strings.plantFocus.menu })).toBeNull();
+    expect(screen.getByRole("button", { name: strings.plant.bringBack.action })).toBeInTheDocument();
+  });
+
+  const B = strings.plant.bringBack;
+  const ended = () => plant({ status: "dead", ended_at: "2026-11-01T00:00:00Z", placement: null });
+  const spot = { type: "site", id: "99999999-9999-4999-8999-999999999999" };
+  const bringBackApi = (old: Record<string, unknown>) =>
+    api(
+      {
+        [`GET /api/plants/${pid}/bring-back`]: {
+          old_place: { target: spot, label: "Rail · spot A2", taken_by: null, gone: false, revives: false, ...old },
+        },
+        [`POST /api/plants/${pid}/bring-back`]: { plant: plant(), emptied_vessel: null },
+      },
+      ended(),
+    );
+  const posted = (calls: ReturnType<typeof api>) => calls.find((c) => c.method === "POST");
+
+  it("brings a plant back unplaced unless another place is picked", async () => {
+    const user = userEvent.setup();
+    const calls = bringBackApi({});
+    open();
+    await user.click(await screen.findByRole("button", { name: B.action }));
+    const dialog = screen.getByRole("dialog");
+    expect(await within(dialog).findByRole("radio", { name: new RegExp(B.unplaced) })).toBeChecked();
+    await user.click(within(dialog).getByRole("button", { name: B.action }));
+    await waitFor(() => expect(posted(calls)?.body).toEqual({}));
+  });
+
+  it("brings a plant back to its old place", async () => {
+    const user = userEvent.setup();
+    const calls = bringBackApi({});
+    open();
+    await user.click(await screen.findByRole("button", { name: B.action }));
+    const dialog = screen.getByRole("dialog");
+    await user.click(await within(dialog).findByRole("radio", { name: /spot A2/ }));
+    await user.click(within(dialog).getByRole("button", { name: B.action }));
+    await waitFor(() => expect(posted(calls)?.body).toEqual({ target: spot }));
+  });
+
+  it("greys out an old place that is taken", async () => {
+    const user = userEvent.setup();
+    bringBackApi({ taken_by: "Mint 1" });
+    open();
+    await user.click(await screen.findByRole("button", { name: B.action }));
+    expect(await screen.findByRole("radio", { name: /spot A2/ })).toBeDisabled();
+    expect(screen.getByText(B.oldTaken("Mint 1"))).toBeInTheDocument();
+  });
+
+  it("offers Undo after ending", async () => {
+    const user = userEvent.setup();
+    const calls = api({
+      [`POST /api/plants/${pid}/end`]: { plant: plant({ status: "dead" }), emptied_vessel: null },
+      [`POST /api/plants/${pid}/bring-back`]: { plant: plant(), emptied_vessel: null },
+    });
+    open();
+    await user.click(await screen.findByRole("button", { name: strings.plantFocus.menu }));
+    await user.click(screen.getByRole("button", { name: strings.plant.end }));
+    await user.click(screen.getByRole("button", { name: strings.plant.endSave }));
+    await user.click(await screen.findByRole("button", { name: strings.actions.undo }));
+    await waitFor(() => expect(calls.find((c) => c.path.endsWith("/bring-back"))?.body).toEqual({ undo: true }));
   });
 
   it("a display plant shows no stage anywhere", async () => {

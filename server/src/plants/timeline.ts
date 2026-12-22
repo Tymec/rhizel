@@ -24,6 +24,7 @@ import {
 } from "../db/schema.js";
 import { NotFoundError } from "../errors.js";
 import { timelineUses } from "../gear/uses.js";
+import { endedGaps } from "./gaps.js";
 import { recoveriesOf } from "./recovery.js";
 
 /**
@@ -112,6 +113,8 @@ export async function plantTimeline(db: Db, plantId: string, tz: string): Promis
 
   for (const s of stages) push(`stage:${s.id}`, s.time, "stage", { stage: s.stage });
   const starts = new Set(places.map((x) => x.from.getTime()));
+  const gaps = await endedGaps(db, plantId);
+  const ends = new Set([...gaps.map((g) => g.from.getTime()), ...(p.endedAt ? [p.endedAt.getTime()] : [])]);
   for (const x of places) {
     const to: PlantPlacement = x.siteId
       ? {
@@ -137,7 +140,7 @@ export async function plantTimeline(db: Db, plantId: string, tz: string): Promis
         };
     push(`placement:${x.id}`, x.from, "placement", { to });
     // A close with no move in the same instant: taken out (unplaced) or ended.
-    const endedHere = p.endedAt && x.to && p.endedAt.getTime() === x.to.getTime();
+    const endedHere = x.to && ends.has(x.to.getTime());
     if (x.to && !starts.has(x.to.getTime()) && !endedHere) push(`unplaced:${x.id}`, x.to, "placement", { to: null });
   }
   for (const j of journal) push(`journal:${j.id}`, j.time, "journal", { journal_id: j.id, text: j.text });
@@ -181,6 +184,10 @@ export async function plantTimeline(db: Db, plantId: string, tz: string): Promis
     });
   events.push(...photos.map(photoEvent));
   if (p.endedAt) push(`ended:${p.id}`, p.endedAt, "ended", { status: p.status, reason: p.endReason });
+  for (const [n, g] of gaps.entries()) {
+    push(`ended:${p.id}:${n}`, g.from, "ended", { status: g.status, reason: g.reason });
+    push(`brought_back:${p.id}:${n}`, g.to, "brought_back", {});
+  }
   const now = clockNow();
   for (const r of await recoveriesOf(db, [plantId])) {
     const days = Math.round((r.endsAt.getTime() - r.startedAt.getTime()) / 86_400_000);
