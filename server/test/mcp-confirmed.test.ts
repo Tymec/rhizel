@@ -69,6 +69,7 @@ describe("confirmed MCP tools", () => {
         "end_plant",
         "retire_equipment",
         "retire_system",
+        "undo",
         "undo_graduation",
         "update_external_device",
       ].sort(),

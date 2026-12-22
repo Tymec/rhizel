@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ACTIVITY_REASON_MAX } from "@rhizel/shared";
 import { z } from "zod";
@@ -24,6 +25,7 @@ const NO_REASON = new Set(["mark_feedback_fixed"]);
  * Gives every tool registered afterwards, unless it only reads or is in NO_REASON, an optional `reason`: the call runs with it on the
  * actor, so record() keeps it on each entry the call makes. A tool with its own `reason` (end_plant) still gets it,
  * so one text serves both; the others never see it. The text is only ever shown: nothing decides on it.
+ * Each call also gets a group id of its own, so what one call did can be undone together.
  */
 export function addReasons(server: McpServer): void {
   const register = server.registerTool.bind(server) as unknown as Register;
@@ -36,7 +38,8 @@ export function addReasons(server: McpServer): void {
       // Without a schema of its own the SDK calls a handler with `extra` only.
       const call = async () => (shape ? handler(own ? args : rest, extra) : handler(extra));
       const actor = currentActor();
-      return actor && reason ? withActor({ ...actor, reason }, call) : call();
+      if (!actor) return call();
+      return withActor({ ...actor, ...(reason && { reason }), groupId: actor.groupId ?? randomUUID() }, call);
     });
   };
   server.registerTool = withReason as unknown as McpServer["registerTool"];

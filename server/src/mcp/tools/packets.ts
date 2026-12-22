@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { aliasesField, PACKET_COUNT_KINDS, PacketInputSchema, PacketPatchSchema, todayIn } from "@rhizel/shared";
 import { and, count, desc, eq } from "drizzle-orm";
 import { z } from "zod";
+import { undoableChanges } from "../../activity/undo.js";
 import { photo } from "../../db/schema.js";
 import { getBatchView } from "../../propagation/batches.js";
 import {
@@ -67,7 +68,7 @@ export function registerPacketTools(server: McpServer, { db, config }: McpDeps):
     {
       title: "Get seed batch",
       description:
-        "One seed batch: species, cultivar, vessel, sown date and count, its counts over time, graduated, remaining, germination rate, gear (the lights, heaters, air pumps, pumps and fans reaching it through its vessel; whole_room marks the room's own, off means its plug says so) and heated, and its photos (newest 20 with captions; moved_from names the plant a photo came back from). list_photos with batch_id has the rest.",
+        "One seed batch: species, cultivar, vessel, sown date and count, its counts over time, graduated, remaining, germination rate, gear (the lights, heaters, air pumps, pumps and fans reaching it through its vessel; whole_room marks the room's own, off means its plug says so) and heated, and its photos (newest 20 with captions; moved_from names the plant a photo came back from). list_photos with batch_id has the rest. undoable lists its counts and graduations the undo tool may still take back, with their entry_id.",
       inputSchema: { batch_id: z.uuid() },
       annotations: READ,
     },
@@ -94,6 +95,7 @@ export function registerPacketTools(server: McpServer, { db, config }: McpDeps):
               moved_from: p.movedFrom,
             })),
           },
+          undoable: await undoableChanges(db, { type: "batch", id: batch_id }),
         };
       }),
   );
