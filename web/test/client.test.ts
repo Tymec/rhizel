@@ -35,6 +35,22 @@ describe("apiFetch", () => {
     expect(err).toMatchObject({ status: 400, code: "invalid_input", message: "Name is required", issues: [1] });
   });
 
+  it("carries the Retry-After wait of a 429, and ignores the header on other errors", async () => {
+    const limited = new Response(JSON.stringify({ error: { code: "rate_limited", message: "Too many" } }), {
+      status: 429,
+      headers: { "content-type": "application/json", "retry-after": "42" },
+    });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(limited));
+    const err = await apiFetch("/api/auth/login", { method: "POST", json: {} }).catch((e: unknown) => e);
+    expect(err).toMatchObject({ status: 429, code: "rate_limited", retryAfterSec: 42 });
+    const other = new Response(JSON.stringify({ error: { code: "internal", message: "x" } }), {
+      status: 500,
+      headers: { "content-type": "application/json", "retry-after": "5" },
+    });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(other));
+    expect(await apiFetch("/api/x").catch((e: unknown) => e)).toMatchObject({ retryAfterSec: undefined });
+  });
+
   it("maps non-JSON error responses", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("<html>Bad gateway</html>", { status: 502 })));
     const err = await apiFetch("/api/locations").catch((e: unknown) => e);

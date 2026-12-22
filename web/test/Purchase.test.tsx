@@ -331,6 +331,27 @@ describe("Purchase sheet", () => {
     expect(form.get("owner_id")).toBe("p-new");
   });
 
+  it("a receipt over 25 MB is refused with the photo limit, not sent", async () => {
+    const user = userEvent.setup();
+    const { calls } = setup("/costs?purchase=p1");
+    await screen.findByText(/Soil 20 l/);
+    const big = new File(["x"], "receipt.jpg", { type: "image/jpeg" });
+    Object.defineProperty(big, "size", { value: 26 * 1024 * 1024 });
+    await user.upload(screen.getByLabelText(P.addReceipt), big);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Photos can be at most 25 MB");
+    expect(calls.some((c) => c.path === "/api/photos")).toBe(false);
+  });
+
+  it("a receipt the server can't read shows its message", async () => {
+    const user = userEvent.setup();
+    setup("/costs?purchase=p1", {
+      "POST /api/photos": httpError(400, "That file isn't a photo we can read", "invalid_input"),
+    });
+    await screen.findByText(/Soil 20 l/);
+    await user.upload(screen.getByLabelText(P.addReceipt), new File(["x"], "receipt.jpg", { type: "image/jpeg" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That file isn't a photo we can read");
+  });
+
   it("a receipt on an existing purchase uploads straight away", async () => {
     const user = userEvent.setup();
     const { calls } = setup("/costs?purchase=p1");
