@@ -61,6 +61,7 @@ const open = () =>
 
 afterEach(() => {
   setWide(false);
+  vi.restoreAllMocks();
   localStorage.clear();
   Reflect.deleteProperty(navigator, "serviceWorker");
 });
@@ -452,19 +453,6 @@ describe("Notifications — this device", () => {
     }
   });
 
-  it("a test on this device says where to look if nothing shows", async () => {
-    localStorage.setItem("rz-push-device", D_ID);
-    mockApi({
-      "GET /api/settings": settings(),
-      "GET /api/notify": view(),
-      [`POST /api/notify/push/devices/${D_ID}/test`]: null,
-    });
-    open();
-    await userEvent.click(await screen.findByRole("button", { name: /Firefox · Linux/ }));
-    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: strings.notify.sendTest }));
-    expect(await screen.findByText(strings.notify.testSentHere)).toBeInTheDocument();
-  });
-
   it("an app worker that never starts says to reload", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
@@ -546,5 +534,161 @@ describe("Notifications — heartbeat", () => {
     await userEvent.click(within(sheet).getByText(strings.notify.moreOptions));
     expect(within(sheet).getByText("10 s")).toBeVisible();
     expect(within(sheet).getByText("30 s")).toBeVisible();
+  });
+});
+
+const SAMSUNG =
+  "Mozilla/5.0 (Linux; Android 14; SM-S911B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/27.0 Chrome/125.0 Mobile Safari/537.36";
+const asSamsung = () => vi.spyOn(navigator, "userAgent", "get").mockReturnValue(SAMSUNG);
+
+describe("Notifications — did the test show up", () => {
+  const N = strings.notify;
+  const TEST = `POST /api/notify/push/devices/${D_ID}/test`;
+  const api = (over: Record<string, unknown> = {}) =>
+    mockApi({ "GET /api/settings": settings(), "GET /api/notify": view(), [TEST]: null, ...over });
+  const sheet = async () => {
+    await userEvent.click(await screen.findByRole("button", { name: /Firefox · Linux/ }));
+    return within(screen.getByRole("dialog"));
+  };
+  const send = (dialog: Awaited<ReturnType<typeof sheet>>) =>
+    userEvent.click(dialog.getByRole("button", { name: N.sendTest }));
+  const mine = () => localStorage.setItem("rz-push-device", D_ID);
+
+  it("asks after this device's own test and takes the focus", async () => {
+    mine();
+    api();
+    open();
+    const dialog = await sheet();
+    expect(dialog.queryByText(N.didItShow)).toBeNull();
+    await send(dialog);
+    const question = await dialog.findByRole("group", { name: N.didItShow });
+    expect(question).toHaveTextContent(N.testedHere("computer"));
+    expect(question).toHaveFocus();
+  });
+
+  it("doesn't ask after another device's test", async () => {
+    api();
+    open();
+    const dialog = await sheet();
+    await send(dialog);
+    expect(await screen.findByText(N.testSent)).toBeInTheDocument();
+    expect(dialog.queryByText(N.didItShow)).toBeNull();
+  });
+
+  it("Yes closes the question and keeps the focus in the sheet", async () => {
+    mine();
+    api();
+    open();
+    const dialog = await sheet();
+    await send(dialog);
+    await userEvent.click(await dialog.findByRole("button", { name: N.yes }));
+    expect(screen.getByText(N.youreSet)).toBeInTheDocument();
+    expect(dialog.queryByText(N.didItShow)).toBeNull();
+    expect(dialog.getByRole("button", { name: N.sendTest })).toHaveFocus();
+  });
+
+  it("No on a computer says to check the browser and offers a service", async () => {
+    mine();
+    api();
+    open();
+    const dialog = await sheet();
+    await send(dialog);
+    await userEvent.click(await dialog.findByRole("button", { name: N.no }));
+    const help = dialog.getByRole("group", { name: N.helpLabel });
+    expect(help).toHaveFocus();
+    expect(help).toHaveTextContent(N.checkBrowserLine);
+    expect(help).not.toHaveTextContent(N.installChrome);
+    await userEvent.click(within(help).getByRole("button", { name: N.services }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(screen.getByRole("region", { name: N.services })).toHaveFocus());
+  });
+
+  it("No in Samsung Internet adds Install from Chrome", async () => {
+    asSamsung();
+    setMedia({ [INSTALLED_QUERY]: true });
+    mine();
+    api();
+    try {
+      open();
+      const dialog = await sheet();
+      await send(dialog);
+      await userEvent.click(await dialog.findByRole("button", { name: N.no }));
+      const help = dialog.getByRole("group", { name: N.helpLabel });
+      expect(help).toHaveTextContent(N.checkPhoneLine);
+      expect(help).toHaveTextContent(N.installChromeLine);
+    } finally {
+      setMedia({});
+    }
+  });
+
+  it("a failed test doesn't ask", async () => {
+    mine();
+    api({ [TEST]: httpError(502, "Push service said no") });
+    open();
+    const dialog = await sheet();
+    await send(dialog);
+    expect(await screen.findByText("Push service said no")).toBeInTheDocument();
+    expect(dialog.queryByText(N.didItShow)).toBeNull();
+  });
+
+  it("a second test asks again", async () => {
+    mine();
+    api();
+    open();
+    const dialog = await sheet();
+    await send(dialog);
+    await userEvent.click(await dialog.findByRole("button", { name: N.no }));
+    await send(dialog);
+    expect(await dialog.findByRole("group", { name: N.didItShow })).toBeInTheDocument();
+    expect(dialog.queryByRole("group", { name: N.helpLabel })).toBeNull();
+  });
+});
+
+describe("Notifications — Samsung Internet setup steps", () => {
+  const N = strings.notify;
+  const nothingYet = () =>
+    mockApi({
+      "GET /api/settings": settings(),
+      "GET /api/notify": view({ push: { public_key: "BAAA", devices: [] } }),
+      "POST /api/notify/push/devices": { id: D_ID },
+    });
+  const turnOn = async () => userEvent.click(await screen.findByRole("button", { name: N.turnOnLabel }));
+  afterEach(() => setMedia({}));
+
+  it("Turn on opens the steps, and a phone that still refuses says so", async () => {
+    asSamsung();
+    setMedia({ [INSTALLED_QUERY]: true });
+    stubPush("denied");
+    const calls = nothingYet();
+    open();
+    await turnOn();
+    const dialog = within(screen.getByRole("dialog", { name: N.stepsTitle }));
+    expect(Notification.requestPermission).not.toHaveBeenCalled();
+    expect(dialog.getByText(N.stepsWhy)).toBeInTheDocument();
+    await userEvent.click(dialog.getByRole("button", { name: N.allowedThem }));
+    expect(await dialog.findByRole("alert")).toHaveTextContent(N.stillNot);
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
+  it("I've allowed them turns this device on", async () => {
+    asSamsung();
+    setMedia({ [INSTALLED_QUERY]: true });
+    stubPush("granted");
+    const calls = nothingYet();
+    open();
+    await turnOn();
+    await userEvent.click(screen.getByRole("button", { name: N.allowedThem }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("in a Samsung Internet tab Turn on stays as it was", async () => {
+    asSamsung();
+    stubPush("granted");
+    const calls = nothingYet();
+    open();
+    await turnOn();
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

@@ -127,15 +127,17 @@ function deviceLabel(ua = navigator.userAgent): string {
             : /Linux/.test(ua)
               ? "Linux"
               : "";
-  const browser = /Edg\//.test(ua)
-    ? "Edge"
-    : /Firefox\//.test(ua)
-      ? "Firefox"
-      : /Chrome\//.test(ua)
-        ? "Chrome"
-        : /Safari\//.test(ua)
-          ? "Safari"
-          : "";
+  const browser = isSamsungInternet(ua)
+    ? "Samsung Internet"
+    : /Edg\//.test(ua)
+      ? "Edge"
+      : /Firefox\//.test(ua)
+        ? "Firefox"
+        : /Chrome\//.test(ua)
+          ? "Chrome"
+          : /Safari\//.test(ua)
+            ? "Safari"
+            : "";
   if (os === "iPhone" || os === "iPad") return os;
   if (os === "Android") return browser ? `Android · ${browser}` : "Android";
   return [browser, os].filter(Boolean).join(" · ") || "Browser";
@@ -147,6 +149,9 @@ export const runsInstalled = () =>
   typeof window !== "undefined" &&
   (window.matchMedia?.(INSTALLED_QUERY).matches === true ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true);
+
+/** Samsung Internet installs the app as its own Android app, which never shows the permission question. */
+export const isSamsungInternet = (ua = navigator.userAgent) => /SamsungBrowser\//.test(ua);
 
 /** The browser didn't answer the permission question in time (Chrome hides it behind an address-bar icon). */
 export class PushPromptPendingError extends Error {

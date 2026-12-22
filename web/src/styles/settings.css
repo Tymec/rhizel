@@ -1515,3 +1515,44 @@ button.offline-line {
 .dev-send-feedback {
   justify-self: start;
 }
+
+/* "Did it show up?" and its help in a device's sheet, and the Samsung Internet setup steps (style guide §6). */
+fieldset.kit-card {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+fieldset.showed-up {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+}
+.showed-up p {
+  margin: 0;
+}
+.showed-up-answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.notify-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.notify-steps li {
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+  counter-increment: step;
+}
+.notify-steps li::before {
+  content: counter(step);
+  color: var(--muted);
+  font-weight: 800;
+}
+.notify-steps li + li {
+  border-top: 1px solid var(--border);
+}

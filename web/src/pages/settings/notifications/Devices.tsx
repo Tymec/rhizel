@@ -1,7 +1,8 @@
 import type { DeviceView, Topics } from "@rhizel/shared";
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ApiRequestError } from "../../../api/client";
 import {
+  isSamsungInternet,
   PushBlockedError,
   PushDismissedError,
   PushPromptPendingError,
@@ -22,7 +23,7 @@ import { useToast } from "../../../components/Toast";
 import { strings } from "../../../strings";
 import { dayText, lastResult, receivesText } from "../notifyWords";
 
-import { ChannelRow, GroupLabel, statusSub, TestButton, TopicSwitches } from "./parts";
+import { ChannelRow, GroupLabel, SERVICES_ID, statusSub, TestButton, TopicSwitches } from "./parts";
 
 const T = strings.notify;
 
@@ -73,17 +74,26 @@ function ThisDeviceRow({ publicKey }: { publicKey: string }) {
   const supported = pushSupported();
   const [blocked, setBlocked] = useState(() => supported && Notification.permission === "denied");
   const [busy, setBusy] = useState(false);
+  const [steps, setSteps] = useState(false);
+  const [refused, setRefused] = useState(false);
+  const samsungApp = isSamsungInternet() && runsInstalled();
   if (!supported) return <ChannelRow title={T.thisDevice} tone="off" line={T.unsupported} />;
-  if (blocked) return <ChannelRow title={T.thisDevice} tone="bad" line={T.blocked} />;
+  // The Samsung app keeps Turn on even when blocked: its steps say how to allow them.
+  if (blocked && !samsungApp) return <ChannelRow title={T.thisDevice} tone="bad" line={T.blocked} />;
   const turnOn = async () => {
     setBusy(true);
+    setRefused(false);
     try {
       const input = await subscribeThisDevice(publicKey);
       const { id } = await add.mutateAsync(input);
       rememberThisDevice(id);
+      setSteps(false);
       toast.show(T.turnedOn);
     } catch (err) {
-      if (err instanceof PushBlockedError) setBlocked(true);
+      const stillOff =
+        err instanceof PushBlockedError || err instanceof PushDismissedError || err instanceof PushPromptPendingError;
+      if (steps && stillOff) setRefused(true);
+      else if (err instanceof PushBlockedError) setBlocked(true);
       else if (err instanceof PushDismissedError) toast.show(T.notAllowed);
       else if (err instanceof PushPromptPendingError) toast.show(runsInstalled() ? T.promptHiddenApp : T.promptHidden);
       else if (err instanceof PushWorkerError) toast.show(T.workerNotReady);
@@ -110,12 +120,156 @@ function ThisDeviceRow({ publicKey }: { publicKey: string }) {
         className="this-device-on"
         aria-label={T.turnOnLabel}
         disabled={busy}
-        onClick={() => void turnOn()}
+        onClick={() => {
+          if (!samsungApp || Notification.permission === "granted") return void turnOn();
+          setRefused(false);
+          setSteps(true);
+        }}
       >
         {T.turnOn}
       </button>
+      {steps && <AllowSteps busy={busy} refused={refused} onClose={() => setSteps(false)} onDone={turnOn} />}
     </div>
   );
+}
+
+function AllowSteps({
+  busy,
+  refused,
+  onClose,
+  onDone,
+}: {
+  busy: boolean;
+  refused: boolean;
+  onClose: () => void;
+  onDone: () => Promise<void>;
+}) {
+  return (
+    <Sheet
+      open
+      title={T.stepsTitle}
+      sub={T.stepsSub}
+      onClose={onClose}
+      footer={
+        <div className="sheet-buttons">
+          <button type="button" className="button-soft" onClick={onClose}>
+            {T.notNow}
+          </button>
+          {/* aria-disabled, not disabled: the button keeps the focus while the phone answers. */}
+          <button
+            type="button"
+            className="button-primary"
+            aria-disabled={busy}
+            onClick={() => {
+              if (!busy) void onDone();
+            }}
+          >
+            {busy ? strings.actions.saving : T.allowedThem}
+          </button>
+        </div>
+      }
+    >
+      <div className="stack">
+        <ol className="kit-card notify-steps">
+          {T.steps.map(([before, bold, after]) => (
+            <li key={bold}>
+              <span>
+                {before}
+                <b>{bold}</b>
+                {after}
+              </span>
+            </li>
+          ))}
+        </ol>
+        <p className="muted small">{T.stepsWhy}</p>
+        {refused && (
+          <p className="danger-text small" role="alert">
+            {T.stillNot}
+          </p>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+/** What this screen is, for the words of the question and its help. */
+function screenKind(ua = navigator.userAgent): "phone" | "computer" | "device" {
+  if (/iPhone|Android.*Mobile/.test(ua)) return "phone";
+  return /iPad|Android/.test(ua) ? "device" : "computer";
+}
+
+/** "Did it show up?" after this device's own test, and what to try after a No. Takes the focus, so it is read out. */
+function ShowedUp({
+  answer,
+  onAnswer,
+  onServices,
+}: {
+  answer: "ask" | "no";
+  onAnswer: (yes: boolean) => void;
+  onServices: () => void;
+}) {
+  const ref = useRef<HTMLFieldSetElement>(null);
+  const title = useId();
+  const line = useId();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: move the focus again when the question turns into help
+  useEffect(() => ref.current?.focus(), [answer]);
+  const kind = screenKind();
+  if (answer === "ask")
+    return (
+      <fieldset ref={ref} className="kit-card showed-up" tabIndex={-1} aria-labelledby={title} aria-describedby={line}>
+        <b id={title}>{T.didItShow}</b>
+        <p id={line} className="muted small">
+          {T.testedHere(kind)}
+        </p>
+        <div className="showed-up-answers">
+          <button type="button" className="button-soft" onClick={() => onAnswer(false)}>
+            {T.no}
+          </button>
+          <button type="button" className="button-soft" onClick={() => onAnswer(true)}>
+            {T.yes}
+          </button>
+        </div>
+      </fieldset>
+    );
+  // The system's settings only list Rhizel when it is installed; in a tab the permission is the browser's.
+  const appSettings = kind !== "computer" && runsInstalled();
+  const iOS = /iPhone|iPad/.test(navigator.userAgent);
+  const rows = [
+    appSettings
+      ? { title: T.checkPhone, line: iOS ? T.checkIphoneLine : T.checkPhoneLine }
+      : { title: T.checkBrowser, line: T.checkBrowserLine },
+    ...(isSamsungInternet() ? [{ title: T.installChrome, line: T.installChromeLine }] : []),
+  ];
+  return (
+    <fieldset ref={ref} className="kit-card showed-up-help" tabIndex={-1} aria-label={T.helpLabel}>
+      {rows.map((r) => (
+        <div key={r.title} className="kit-row">
+          <span className="kit-row-main">
+            <span className="kit-row-title">{r.title}</span>
+            <span className="kit-row-sub">{r.line}</span>
+          </span>
+        </div>
+      ))}
+      <div className="kit-row">
+        <span className="kit-row-main">
+          <span className="kit-row-title">{T.useService}</span>
+          <span className="kit-row-sub">{kind === "phone" ? T.useServicePhone : T.useServiceOther}</span>
+        </span>
+        <button type="button" className="link-button" onClick={onServices}>
+          {T.services}
+        </button>
+      </div>
+    </fieldset>
+  );
+}
+
+/** After the sheet has closed and given the focus back, move on to the Services section. */
+function goToServices() {
+  setTimeout(() => {
+    const services = document.getElementById(SERVICES_ID);
+    services?.scrollIntoView?.({ block: "start" });
+    services?.focus({ preventScroll: true });
+  });
 }
 
 function DeviceSheet({
@@ -136,6 +290,8 @@ function DeviceSheet({
   const remove = useRemoveDevice();
   const toast = useToast();
   const [topics, setLocal] = useState<Topics>(device.topics);
+  const [answer, setAnswer] = useState<"ask" | "no" | null>(null);
+  const testRef = useRef<HTMLDivElement>(null);
   const choose = (t: Topics) => {
     const before = topics;
     setLocal(t);
@@ -156,21 +312,40 @@ function DeviceSheet({
       sub={statusSub(lastResult(device.status, true, tz))}
       onClose={onClose}
       footer={
-        <TestButton
-          busy={test.isPending}
-          onSend={(topic) =>
-            test.mutate(
-              { id: device.id, ...(topic && { topic }) },
-              {
-                onSuccess: () => toast.show(isThis ? T.testSentHere : T.testSent),
-                onError: (err) => toast.show(errorText(err)),
-              },
-            )
-          }
-        />
+        <div ref={testRef}>
+          <TestButton
+            busy={test.isPending}
+            onSend={(topic) => {
+              setAnswer(null);
+              test.mutate(
+                { id: device.id, ...(topic && { topic }) },
+                {
+                  // This screen can be asked whether it arrived; another device's can't be seen from here.
+                  onSuccess: () => (isThis ? setAnswer("ask") : toast.show(T.testSent)),
+                  onError: (err) => toast.show(errorText(err)),
+                },
+              );
+            }}
+          />
+        </div>
       }
     >
       <div className="stack">
+        {answer && (
+          <ShowedUp
+            answer={answer}
+            onAnswer={(yes) => {
+              if (!yes) return setAnswer("no");
+              setAnswer(null);
+              toast.show(T.youreSet);
+              testRef.current?.querySelector("button")?.focus();
+            }}
+            onServices={() => {
+              onClose();
+              goToServices();
+            }}
+          />
+        )}
         <TopicSwitches topics={topics} onChange={choose} />
         <button
           type="button"

@@ -9,7 +9,7 @@ import { useToast } from "../../../components/Toast";
 import { strings } from "../../../strings";
 import { lastResult, receivesText } from "../notifyWords";
 
-import { ChannelRow, Field, GroupLabel, statusSub, TestButton, TopicSwitches } from "./parts";
+import { ChannelRow, Field, GroupLabel, SERVICES_ID, statusSub, TestButton, TopicSwitches } from "./parts";
 
 const T = strings.notify;
 
@@ -19,7 +19,7 @@ export function Services({ targets, available, tz }: { targets: TargetView[]; av
   const [open, setOpen] = useState<string | "new" | null>(null);
   const opened = open === "new" ? null : targets.find((t) => t.id === open);
   return (
-    <section className="stack-tight" aria-label={T.services}>
+    <section className="stack-tight" id={SERVICES_ID} tabIndex={-1} aria-label={T.services}>
       <GroupLabel
         action={
           available && (
