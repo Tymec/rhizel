@@ -5,8 +5,14 @@ import { SERVE_TARGETS, type ServeTarget } from "./gear.js";
 export const HeatPlaceSchema = z.object({ type: z.enum(SERVE_TARGETS), id: z.uuid() });
 export type HeatPlace = z.infer<typeof HeatPlaceSchema>;
 
-/** PUT /api/equipment/:id/warms: everything the heater warms from now on; empty = nothing. */
-export const WarmsSchema = z.object({ places: z.array(HeatPlaceSchema).max(50) });
+/**
+ * PUT /api/equipment/:id/warms: everything the heater warms from now on; empty = nothing. `was`: what the sender
+ * believes it warms now; when that is no longer true nothing changes (409), so a stale list can't drop a place.
+ */
+export const WarmsSchema = z.object({
+  places: z.array(HeatPlaceSchema).max(50),
+  was: z.array(HeatPlaceSchema).max(500).optional(),
+});
 export type Warms = z.infer<typeof WarmsSchema>;
 
 /** POST /api/vessels/:id/heat: the heater warms this tray only, or this tray as well with `also`. */
@@ -40,6 +46,7 @@ export const HEAT_MESSAGES = {
   notHeater: "Only a heater can warm things",
   retired: "That heater is retired",
   wholeRoom: "That heater warms the whole room, so it can't be moved from tray to tray",
+  changed: "What it warms was changed meanwhile. Check the list and save again.",
 } as const;
 
 /** The task on a tray whose seeds are up, and the line under it: "10 of 12 tomato seeds are up". */

@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useNotWatched, useSettings, useTaskAction, useTasks, useUndoCare } from "../api/careQueries";
-import { invalidateHeat, readTrayHeat } from "../api/heatQueries";
+import { invalidateHeat } from "../api/heatQueries";
 import { useUnseenAlerts } from "../api/sensorQueries";
 import { useWelcome } from "../api/startQueries";
 import { PhoneSafetyLink } from "../components/BottomNav";
@@ -353,16 +353,13 @@ function TaskRow({
   }, [focused, reduced]);
 
   const qc = useQueryClient();
-  // "Take off heat": done, then say what the mat warms now. The mats it was on are read before it comes off.
+  // "Take off heat": done, then say what the mat warms now (the answer tells; a queued one can't yet).
   const takeOff = async () => {
-    const before = await readTrayHeat(t.scope.id);
     const r = await action.mutateAsync({ task: t, action: "done", body: {} });
-    const after = isQueued(r) ? null : await readTrayHeat(t.scope.id);
-    invalidateHeat(qc);
-    const mats = (before?.on ?? []).flatMap((was) => {
-      const now = after?.heaters.find((h) => h.equipment_id === was.equipment_id);
-      return now ? [{ heater: now.name, places: now.places.map((p) => p.name) }] : [];
-    });
+    // The action itself refetched the task lists, once the last of several quick taps was answered.
+    invalidateHeat(qc, { tasks: false });
+    const warms = isQueued(r) ? [] : (r.warms ?? []);
+    const mats = warms.map((h) => ({ heater: h.name, places: h.places.map((p) => p.name) }));
     toast.show(mats.length ? strings.heat.task.done(mats) : label, async () => {
       await undo(r);
       invalidateHeat(qc);

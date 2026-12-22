@@ -130,6 +130,7 @@ function useChangeEquipment<I, O>(fn: (input: I) => Promise<O>) {
         "vessels",
         "batches",
         "plants",
+        "tasks",
       ])
         void qc.invalidateQueries({ queryKey: [k] });
     },

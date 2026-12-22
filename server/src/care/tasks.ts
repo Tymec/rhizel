@@ -9,6 +9,7 @@ import {
   careState,
   type DoneInput,
   daysBetween,
+  type HeaterWarms,
   localClock,
   measuredText,
   type OneOffInput,
@@ -30,7 +31,7 @@ import { type Db, type Executor, isUuid, type Tx } from "../db/client.js";
 import { activity, careRule, equipment, maintenance, plant, reservoir, system, task, vessel } from "../db/schema.js";
 import { deviceSoil, withDeviceWatch } from "../env/soilHooks.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
-import { lockTrayHeaters, takeTrayOff } from "../gear/heat.js";
+import { lockTrayHeaters, takeTrayOff, warmsOfIds } from "../gear/heat.js";
 import { usesData } from "../gear/uses.js";
 import { checkPenMismatch } from "../nodes/calibration.js";
 import { watchedKinds } from "../nodes/watch.js";
@@ -324,13 +325,16 @@ function reminderText(src: { kind: string; text: string | null }): { text?: stri
   return src.kind === "custom" && src.text ? { text: src.text } : {};
 }
 
+/** The log a done task made; for "Take off heat" also what each heater it came off warms now. */
+type TaskDone = { maintenance_id?: string; reading_entry_id?: string; warms?: HeaterWarms[] };
+
 export async function completeTask(
   db: Db | Tx,
   config: Config,
   id: string,
   input: DoneInput,
   onDone?: (scope: ScopeRef) => void,
-): Promise<{ maintenance_id?: string; reading_entry_id?: string }> {
+): Promise<TaskDone> {
   return db.transaction(async (tx) => {
     const found = await findTask(tx, id);
     await assertNotDoneSince(tx, config, found, id, input.seen_at);
@@ -339,7 +343,7 @@ export async function completeTask(
     const heat = found.row?.source === "heat";
     if (heat) await lockTrayHeaters(tx, src.scopeId);
     const scope = { scope_type: src.scopeType as UpkeepScope, scope_id: src.scopeId };
-    let result: { maintenance_id?: string; reading_entry_id?: string };
+    let result: TaskDone;
     let done: { scope: ScopeRef; entry: { type: string; id: string }; data: Record<string, unknown> };
     if (src.kind === "reading") {
       if (scope.scope_type === "equipment") throw new HttpError(400, "invalid_input", "Equipment has no readings");
@@ -391,6 +395,11 @@ export async function completeTask(
         .where(eq(task.id, found.row.id));
     // The task is about the heater: doing it takes the tray off. What changed is kept for Undo.
     const off = heat ? await takeTrayOff(tx, src.scopeId) : [];
+    if (off.length)
+      result.warms = await warmsOfIds(
+        tx,
+        off.map((o) => o.equipment_id),
+      );
     await record(tx, {
       action: "task.done",
       ...(await scopeTarget(tx, done.scope)),

@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { HEAT_MESSAGES } from "@rhizel/shared";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { shortDay } from "../src/components/care/careWords";
@@ -94,7 +95,10 @@ describe("Heater page: Warms now", () => {
     await user.click(within(sheet).getByRole("button", { name: S.move.moveTo("Pepper tray") }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(calls.find((c) => c.method === "PUT")!.body).toEqual({ places: [{ type: "vessel", id: PEPPER_ID }] });
+    expect(calls.find((c) => c.method === "PUT")!.body).toEqual({
+      places: [{ type: "vessel", id: PEPPER_ID }],
+      was: [{ type: "vessel", id: VESSEL_ID }],
+    });
     expect(screen.getByRole("status")).toHaveTextContent(S.move.moved("Seed mat", ["Pepper tray"]));
   });
 
@@ -108,7 +112,12 @@ describe("Heater page: Warms now", () => {
     await user.click(within(sheet).getByRole("checkbox", { name: /Pepper tray/ }));
     await user.click(within(sheet).getByRole("checkbox", { name: /Tomato tray/ }));
     await user.click(within(sheet).getByRole("button", { name: S.move.takeOffAll }));
-    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ places: [] }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
+        places: [],
+        was: [{ type: "vessel", id: VESSEL_ID }],
+      }),
+    );
   });
 
   it("a plant it warms stays in the list so saving keeps it", async () => {
@@ -124,13 +133,60 @@ describe("Heater page: Warms now", () => {
           { type: "plant", id: JAR_ID },
           { type: "vessel", id: PEPPER_ID },
         ],
+        was: [{ type: "plant", id: JAR_ID }],
       }),
     );
   });
 
+  it("a place added elsewhere while the sheet is open stays warm", async () => {
+    const user = userEvent.setup();
+    const jarPlace = { ...place, id: JAR_ID, name: "Jar", batches: 0 };
+    let asked = 0;
+    let answer = (_: unknown) => {};
+    const second = new Promise((r) => {
+      answer = r;
+    });
+    const calls = heaterPage(
+      warms(),
+      {},
+      {
+        [`GET /api/equipment/${EQUIPMENT_ID}/warms`]: () => (++asked === 1 ? warms() : second),
+      },
+    );
+    const sheet = await openMove(user);
+    // Opening the sheet asks again; the grower ticks before the answer is in.
+    expect(asked).toBe(2);
+    await user.click(within(sheet).getByRole("checkbox", { name: /Pepper tray/ }));
+    answer(warms([place, jarPlace]));
+    await waitFor(() => expect(within(sheet).getByRole("checkbox", { name: /Jar/ })).toBeChecked());
+    await user.click(within(sheet).getByRole("button", { name: S.move.warmToo("Pepper tray") }));
+    const now = [VESSEL_ID, JAR_ID].map((id) => ({ type: "vessel", id }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
+        places: [...now, { type: "vessel", id: PEPPER_ID }],
+        was: now,
+      }),
+    );
+  });
+
+  it("says so when what it warms was changed meanwhile, and keeps the sheet open", async () => {
+    const user = userEvent.setup();
+    heaterPage(
+      warms(),
+      {},
+      {
+        [`PUT /api/equipment/${EQUIPMENT_ID}/warms`]: httpError(409, HEAT_MESSAGES.changed),
+      },
+    );
+    const sheet = await openMove(user);
+    await user.click(within(sheet).getByRole("checkbox", { name: /Pepper tray/ }));
+    await user.click(within(sheet).getByRole("button", { name: S.move.warmToo("Pepper tray") }));
+    expect(await within(sheet).findByRole("alert")).toHaveTextContent(HEAT_MESSAGES.changed);
+  });
+
   it("a failed save keeps the sheet open and says why", async () => {
     const user = userEvent.setup();
-    heaterPage(warms(), {}, { [`PUT /api/equipment/${EQUIPMENT_ID}/warms`]: httpError(500, "internal", "Broke") });
+    heaterPage(warms(), {}, { [`PUT /api/equipment/${EQUIPMENT_ID}/warms`]: httpError(500, "Broke", "internal") });
     const sheet = await openMove(user);
     await user.click(within(sheet).getByRole("checkbox", { name: /Pepper tray/ }));
     await user.click(within(sheet).getByRole("button", { name: S.move.warmToo("Pepper tray") }));
@@ -249,7 +305,7 @@ const batchHeat = (over: Record<string, unknown> = {}) => ({
 
 function batchPage(heat: unknown, compare: unknown = comparison()) {
   const b = batch({ days_to_first_sprout: 5 });
-  mockApi({
+  const calls = mockApi({
     [`GET /api/seed-batches/${b.id}`]: b,
     [`GET /api/seed-batches/${b.id}/heat`]: { heat, compare },
     [`GET /api/vessels/${VESSEL_ID}`]: tomato,
@@ -258,6 +314,7 @@ function batchPage(heat: unknown, compare: unknown = comparison()) {
     "GET /api/settings": settingsFixture(),
   });
   renderAt(<Batch />, { path: "/batches/:id", url: `/batches/${b.id}` });
+  return calls;
 }
 
 describe("Heated or not", () => {
@@ -334,7 +391,7 @@ describe("Plant kind page", () => {
   });
 
   it("shows neither card when no batch of the kind was ever on heat", async () => {
-    batchPage(
+    const calls = batchPage(
       batchHeat({
         class: "no_heat",
         days_on_heat: 0,
@@ -349,7 +406,9 @@ describe("Plant kind page", () => {
       }),
     );
     await screen.findByRole("heading", { level: 1 });
-    await new Promise((r) => setTimeout(r, 100));
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith("/heat"))).toBe(true));
+    // Let the answer render.
+    await act(() => new Promise((r) => setTimeout(r, 0)));
     expect(screen.queryByRole("region", { name: S.batch.title })).toBeNull();
     expect(screen.queryByRole("region", { name: S.compare.title("Habanero") })).toBeNull();
   });
@@ -385,18 +444,11 @@ const LOG_ID = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1";
 
 function todayPage(places: unknown[] = []) {
   let done = false;
-  const on = { equipment_id: EQUIPMENT_ID, name: "Seed mat", setpoint_c: 26, since: SINCE };
   return mockApi({
     "GET /api/tasks": () => (done ? [] : [heatTask]),
-    [`GET /api/vessels/${VESSEL_ID}/heat`]: () => ({
-      vessel_id: VESSEL_ID,
-      on: done ? [] : [on],
-      heaters: [matWarms("Seed mat", EQUIPMENT_ID, done ? places : [place])],
-      whole_room: [],
-    }),
     [`POST /api/tasks/${heatTask.id}/done`]: () => {
       done = true;
-      return { maintenance_id: LOG_ID };
+      return { maintenance_id: LOG_ID, warms: [matWarms("Seed mat", EQUIPMENT_ID, places)] };
     },
     [`POST /api/tasks/${heatTask.id}/skip`]: {},
     [`DELETE /api/maintenance/${LOG_ID}`]: undefined,
@@ -427,6 +479,16 @@ describe("Today: Take off heat", () => {
     await user.click(await screen.findByRole("button", { name: "Take off heat · Tomato tray" }));
     expect(await screen.findByText("Off heat. Seed mat now warms Pepper tray.")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("sends the tap at once, asking nothing about the tray first", async () => {
+    const user = userEvent.setup();
+    const calls = todayPage();
+    showToday();
+    await user.click(await screen.findByRole("button", { name: "Take off heat · Tomato tray" }));
+    await screen.findByText("Off heat. Seed mat warms nothing now.");
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
+    expect(calls.some((c) => c.path.endsWith("/heat"))).toBe(false);
   });
 
   it("can be skipped like any task", async () => {

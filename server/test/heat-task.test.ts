@@ -196,6 +196,8 @@ describe("take off heat: answering it", () => {
     await warms(mat, [tray(v), tray(next)]);
     const { batch, task: x } = await ready();
     const done = await c.ok("POST", `/api/tasks/${x.id}/done`, {}, 201);
+    // The answer says what the mat warms now, so the app needs no second request.
+    expect(done.warms).toMatchObject([{ equipment_id: mat, places: [{ type: "vessel", id: next }] }]);
     expect((await heatOf(v)).on).toEqual([]);
     expect((await heatOf(next)).on).toHaveLength(1);
     expect(await due()).toEqual([]);

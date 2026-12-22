@@ -78,6 +78,21 @@ describe("what a heater warms", () => {
     expect((await picks(mat.id)).sort()).toEqual([`vessel:${b.id}`, `vessel:${other.id}`].sort());
   });
 
+  it("refuses a list made from what it no longer warms", async () => {
+    const r = await room();
+    const [a, b, d] = [await vessel(r), await vessel(r), await vessel(r)];
+    const mat = await heater(r, [tray(a.id)]);
+    const put = (was: unknown, status: number) =>
+      ok("PUT", `/api/equipment/${mat.id}/warms`, { places: [tray(a.id), tray(d.id)], was }, status);
+    // Someone else added b meanwhile: saving the old list would drop it.
+    await warms(mat.id, [tray(a.id), tray(b.id)]);
+    await put([tray(a.id)], 409);
+    await put([tray(a.id), tray(d.id)], 409);
+    expect(ids((await ok("GET", `/api/equipment/${mat.id}/warms`)) as HeaterWarms)).toEqual([a.id, b.id].sort());
+    // The order doesn't matter.
+    expect(ids((await put([tray(b.id), tray(a.id)], 200)) as HeaterWarms)).toEqual([a.id, d.id].sort());
+  });
+
   it("refuses other equipment, a whole-room heater, a retired one and a tray in another room", async () => {
     const r = await room();
     const v = await vessel(r);

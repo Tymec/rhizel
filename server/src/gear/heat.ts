@@ -11,7 +11,7 @@ import {
 import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
 import type { Db, Executor } from "../db/client.js";
 import { equipment, equipmentPeriod, equipmentServes, plant, seedBatch, system, vessel } from "../db/schema.js";
-import { HttpError, NotFoundError } from "../errors.js";
+import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { patchEquipment } from "./equipment.js";
 import { areaMembers, type Serve, serveKey } from "./reach.js";
 
@@ -159,9 +159,25 @@ const heaterWarms = async (tx: Executor, id: string) => (await warmsOf(tx, [awai
 /** GET /api/equipment/:id/warms. */
 export const getWarms = (db: Db, id: string): Promise<HeaterWarms> => db.transaction((tx) => heaterWarms(tx, id));
 
+/** What some heaters warm now, by name. */
+export const warmsOfIds = async (tx: Executor, ids: string[]): Promise<HeaterWarms[]> =>
+  warmsOf(tx, await tx.select().from(equipment).where(inArray(equipment.id, ids)).orderBy(asc(equipment.name)));
+
 /** Sets what a heater warms: these places only, these as well, or these no longer. Counts from now. */
-export async function moveHeat(db: Db, id: string, mode: HeatMode, places: HeatPlace[]): Promise<HeaterWarms> {
+export async function moveHeat(
+  db: Db,
+  id: string,
+  mode: HeatMode,
+  places: HeatPlace[],
+  was?: HeatPlace[],
+): Promise<HeaterWarms> {
   return db.transaction(async (tx) => {
+    if (was) {
+      await lockHeater(tx, id);
+      const now = new Set((await heaterWarms(tx, id)).places.map(serveKey));
+      const seen = new Set(was.map(serveKey));
+      if (now.size !== seen.size || [...now].some((k) => !seen.has(k))) throw new ConflictError(HEAT_MESSAGES.changed);
+    }
     await move(tx, id, mode, places);
     return heaterWarms(tx, id);
   });

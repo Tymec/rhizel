@@ -26,7 +26,11 @@ export function WarmsCard({ e, roomName }: { e: EquipmentDetail; roomName?: stri
             type="button"
             className="link-button settings-add"
             aria-label={S.moveLabel(e.name)}
-            onClick={() => setOpen(true)}
+            onClick={() => {
+              // What it warms can have been changed on another device since this page loaded.
+              void warms.refetch();
+              setOpen(true);
+            }}
           >
             {S.move}
           </button>

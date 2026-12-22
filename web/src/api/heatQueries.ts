@@ -1,4 +1,4 @@
-import type { BatchHeatView, HeatComparison, HeaterWarms, HeatPlace, PutOnHeat, TrayHeat } from "@rhizel/shared";
+import type { BatchHeatView, HeatComparison, HeaterWarms, PutOnHeat, TrayHeat, Warms } from "@rhizel/shared";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { invalidateCare } from "./careQueries";
 import { apiFetch } from "./client";
@@ -35,14 +35,10 @@ export const useSpeciesHeat = (speciesId: string) =>
     queryFn: () => apiFetch<HeatComparison>(`/api/species/${speciesId}/heat`),
   });
 
-/** The tray's heat as it is now, outside React Query; null when it can't be read (offline). */
-export const readTrayHeat = (vesselId: string): Promise<TrayHeat | null> =>
-  apiFetch<TrayHeat>(`/api/vessels/${vesselId}/heat`).catch(() => null);
-
 /** Everything a moved mat shows in: heater, tray, batch, plant kind, tasks, activity and costs. */
-export function invalidateHeat(qc: QueryClient) {
+export function invalidateHeat(qc: QueryClient, opts?: { tasks?: boolean }) {
   invalidatePlaces(qc);
-  invalidateCare(qc);
+  invalidateCare(qc, opts);
   for (const k of ["equipment-detail", "light", "batches", "species", "activity", "prices", "purchases"])
     void qc.invalidateQueries({ queryKey: [k] });
 }
@@ -52,10 +48,10 @@ function useHeatChange<I, O>(fn: (input: I) => Promise<O>) {
   return useMutation({ mutationFn: fn, onSettled: () => invalidateHeat(qc) });
 }
 
-/** Sets the whole list of places a heater warms. */
+/** Sets the whole list of places a heater warms; refused when it no longer warms what the sheet showed. */
 export const useMoveHeat = (equipmentId: string) =>
-  useHeatChange((places: HeatPlace[]) =>
-    apiFetch<HeaterWarms>(`/api/equipment/${equipmentId}/warms`, { method: "PUT", json: { places } }),
+  useHeatChange((body: Warms) =>
+    apiFetch<HeaterWarms>(`/api/equipment/${equipmentId}/warms`, { method: "PUT", json: body }),
   );
 export const usePutOnHeat = (vesselId: string) =>
   useHeatChange((body: PutOnHeat) =>

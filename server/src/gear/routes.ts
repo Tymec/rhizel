@@ -94,7 +94,7 @@ export const gearRoutes: FastifyPluginAsyncZod = async (app) => {
   );
   app.get("/api/equipment/:id/warms", { schema: { params: IdParams } }, async (req) => getWarms(db, req.params.id));
   app.put("/api/equipment/:id/warms", { schema: { params: IdParams, body: WarmsSchema } }, async (req) =>
-    moveHeat(db, req.params.id, "only", req.body.places),
+    moveHeat(db, req.params.id, "only", req.body.places, req.body.was),
   );
   app.get("/api/vessels/:id/heat", { schema: { params: IdParams } }, async (req) => trayHeat(db, req.params.id));
   app.post("/api/vessels/:id/heat", { schema: { params: IdParams, body: PutOnHeatSchema } }, async (req) =>

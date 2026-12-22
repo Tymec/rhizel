@@ -1,5 +1,5 @@
 import { type BatchView, HEAT_TASK_TEXT, heatHint, type Species, todayIn } from "@rhizel/shared";
-import { and, desc, eq, inArray, ne, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, or } from "drizzle-orm";
 import { currentActor, HEAT_CHECK, withActor } from "../activity/context.js";
 import { record } from "../activity/record.js";
 import { clockNow } from "../clock.js";
@@ -63,7 +63,7 @@ async function readyBatch(tx: Executor, vesselId: string, first: string | null):
 
 /** Closes the open heat tasks that no longer have a reason. Call after anything that can take the reason away. */
 export async function settleHeatTasks(tx: Executor): Promise<void> {
-  for (const row of await tx.select().from(task).where(openOnes)) {
+  for (const row of await tx.select().from(task).where(openOnes).orderBy(asc(task.id))) {
     const ready = await readyBatch(tx, row.scopeId, row.batchId);
     if (ready?.id === row.batchId) continue;
     if (ready) {

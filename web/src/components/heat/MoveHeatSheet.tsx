@@ -40,7 +40,12 @@ export function MoveHeatSheet({
   const toast = useToast();
   const wide = useWide();
   const current = new Map(warms.places.map((p) => [reachKey(p.type, p.id), p]));
-  const [ticked, setTicked] = useState<string[]>(() => [...current.keys()]);
+  // Only what the grower changed: the rest follows what it warms, which can refetch while the sheet is open.
+  const [picked, setPicked] = useState<Record<string, boolean>>({});
+  const ticked = [
+    ...[...current.keys()].filter((k) => picked[k] !== false),
+    ...Object.keys(picked).filter((k) => picked[k] && !current.has(k)),
+  ];
 
   const lists = [vessels, systems, batches, species];
   const failed = lists.find((q) => q.isError && !q.data);
@@ -96,14 +101,17 @@ export function MoveHeatSheet({
   };
 
   const save = () => {
-    const places: HeatPlace[] = ticked.map((k) => unkey(k) as HeatPlace);
+    const toPlaces = (keys: string[]) => keys.map((k) => unkey(k) as HeatPlace);
     const list = ticked.map(nameOf);
-    move.mutate(places, {
-      onSuccess: () => {
-        toast.show(S.moved(warms.name, list));
-        onClose();
+    move.mutate(
+      { places: toPlaces(ticked), was: toPlaces([...current.keys()]) },
+      {
+        onSuccess: () => {
+          toast.show(S.moved(warms.name, list));
+          onClose();
+        },
       },
-    });
+    );
   };
 
   const group = (label: string, choices: Choice[]) =>
@@ -115,7 +123,7 @@ export function MoveHeatSheet({
             <input
               type="checkbox"
               checked={ticked.includes(c.key)}
-              onChange={(e) => setTicked((t) => (e.target.checked ? [...t, c.key] : t.filter((k) => k !== c.key)))}
+              onChange={(e) => setPicked({ ...picked, [c.key]: e.target.checked })}
             />
             <span className="kit-row-main">
               <span className="kit-row-title">{c.name}</span>
