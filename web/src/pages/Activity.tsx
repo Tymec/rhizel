@@ -8,11 +8,12 @@ import { ActivityEntryView } from "../components/ActivityEntry";
 import { entryLine, entryWhat, saidReason } from "../components/activityWords";
 import { DateField, describeDay } from "../components/DateField";
 import { SelectField } from "../components/fields";
-import { EmptyState, TopBar } from "../components/kit";
+import { Badge, EmptyState, TopBar } from "../components/kit";
 import { useMoreBack } from "../components/moreBack";
 import { loadErrorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
+import { plantsUndone, type Undone, undoneState } from "../components/undo/undoState";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 
@@ -41,7 +42,7 @@ export function dayHeading(day: string, today: string): string {
   return `${d.side} ${d.main}`;
 }
 
-type Line = { entry: ActivityEntry; text: string };
+type Line = { entry: ActivityEntry; text: string; undone: Undone | null };
 
 /**
  * Rows as shown: an import's plants collapse to one "Added N plants" row; plants made by a graduation hide
@@ -51,6 +52,8 @@ type Line = { entry: ActivityEntry; text: string };
 function lines(entries: ActivityEntry[], groups: ActivityPage["groups"]): Line[] {
   const shown = new Set<string>();
   const out: Line[] = [];
+  const mates = new Map<string, ActivityEntry[]>();
+  for (const e of entries) if (e.group_id) mates.set(e.group_id, [...(mates.get(e.group_id) ?? []), e]);
   for (const e of entries) {
     const g = e.group_id;
     const counts = g ? groups[g] : undefined;
@@ -59,10 +62,13 @@ function lines(entries: ActivityEntry[], groups: ActivityPage["groups"]): Line[]
     if (g && e.action === "plant.create" && (other || plants > 1)) {
       if (other || shown.has(g)) continue;
       shown.add(g);
-      out.push({ entry: e, text: T.plants(plants) });
+      const loaded = mates.get(g)!.filter((x) => x.action === "plant.create");
+      // The row's details offer the undo, so open it on a plant that can still be undone.
+      const entry = loaded.find((x) => x.undo?.can) ?? e;
+      out.push({ entry, text: T.plants(plants), undone: plantsUndone(loaded, plants) });
       continue;
     }
-    out.push({ entry: e, text: entryLine(e) });
+    out.push({ entry: e, text: entryLine(e), undone: undoneState(e, (g && mates.get(g)) || []) });
   }
   return out;
 }
@@ -124,16 +130,21 @@ export function Activity() {
         >
           <h2 className="step-h">{dayHeading(d.day, today)}</h2>
           <div className="activity-list">
-            {d.rows.map(({ entry, text }) => (
+            {d.rows.map(({ entry, text, undone }) => (
               <button
                 key={entry.id}
                 type="button"
-                className="activity-row"
+                className={undone ? "activity-row activity-undone" : "activity-row"}
                 aria-current={wide && picked?.id === entry.id ? "true" : undefined}
                 onClick={() => setPicked(entry)}
               >
                 <span className="activity-row-main">
                   <span className="activity-row-what ellipsis">{text}</span>
+                  {undone && (
+                    <span>
+                      <Badge tone="plain">{undone.partly ? T.undo.partly : T.undo.badge}</Badge>
+                    </span>
+                  )}
                   {saidReason(entry.reason) && <span className="activity-row-why">{saidReason(entry.reason)}</span>}
                   {!wide && <Meta entry={entry} tz={tz} />}
                 </span>
@@ -199,7 +210,7 @@ export function Activity() {
                 <>
                   <h3 className="sheet-title">{entryWhat(picked)}</h3>
                   <p className="sheet-sub">{sub}</p>
-                  <ActivityEntryView entry={picked} onPick={setPicked} />
+                  <ActivityEntryView key={picked.id} entry={picked} onPick={setPicked} />
                 </>
               ) : (
                 <p className="muted">{T.pick}</p>
@@ -212,7 +223,7 @@ export function Activity() {
       )}
       {!wide && (
         <Sheet open={picked !== null} title={picked ? entryWhat(picked) : ""} sub={sub} onClose={() => setPicked(null)}>
-          {picked && <ActivityEntryView entry={picked} onPick={setPicked} />}
+          {picked && <ActivityEntryView key={picked.id} entry={picked} onPick={setPicked} />}
         </Sheet>
       )}
     </section>

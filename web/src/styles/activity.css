@@ -95,6 +95,11 @@
 .activity-row-what {
   font-weight: 700;
 }
+/* Beside the "Undone" badge, so not by the line alone. */
+.activity-undone .activity-row-what {
+  text-decoration: line-through;
+  color: var(--muted);
+}
 /* An assistant's reason: two lines on a row or in History, all of it in the details. */
 .activity-row-why,
 .timeline-reason {
@@ -240,6 +245,10 @@
   align-items: center;
   justify-content: center;
   text-decoration: none;
+}
+.activity-undo {
+  display: grid;
+  gap: 8px;
 }
 .timeline-via {
   font-size: var(--fs-sm);
