@@ -3,8 +3,17 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import type { Sql } from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as schema from "../src/db/schema.js";
-import { envReading, equipment, equipmentServes, lightBeside, system, vessel } from "../src/db/schema.js";
-import { heatedBy } from "../src/gear/reach.js";
+import {
+  envReading,
+  equipment,
+  equipmentServes,
+  extDevice,
+  extMapping,
+  lightBeside,
+  system,
+  vessel,
+} from "../src/db/schema.js";
+import { gearOf, heatedBy } from "../src/gear/reach.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
@@ -204,5 +213,75 @@ describe("heatedBy", () => {
     const many = await count((await make(8)).slice(0, 30));
     expect(many.size).toBeGreaterThan(few.size);
     expect(many.n).toBe(few.n);
+  });
+});
+
+describe("gearOf", () => {
+  const gear = async (type: "vessel" | "system" | "plant" | "batch", id: string) =>
+    (await gearOf(t.db, [{ type, id }])).get(`${type}:${id}`)?.gear ?? [];
+
+  it("lists own, area and whole-room equipment of the five kinds, by kind then nearest", async () => {
+    const r = await room();
+    const a = await inArea(r, "Bench");
+    const v = await newVessel(r);
+    await t.db.update(vessel).set({ areaId: a }).where(eq(vessel.id, v.id));
+    const roomHeat = await heater(r, [], { wholeRoom: true, setpointC: 22 });
+    const mat = await heater(r, [{ type: "vessel", id: v.id }], { setpointC: 27 });
+    const lamp = await heater(r, [{ type: "area", id: a }], { kind: "light", setpointC: 9 });
+    const fan = await heater(r, [{ type: "vessel", id: v.id }], { kind: "fan" });
+    await heater(r, [{ type: "vessel", id: v.id }], { kind: "tool" });
+    await heater(r, [{ type: "vessel", id: v.id }], { kind: "pump", status: "retired", retiredAt: new Date() });
+    const got = await gear("vessel", v.id);
+    expect(got.map((x) => [x.equipment_id, x.kind, x.whole_room, x.setpoint_c])).toEqual([
+      [lamp.id, "light", false, null],
+      [mat.id, "heater", false, 27],
+      [roomHeat.id, "heater", true, 22],
+      [fan.id, "fan", false, null],
+    ]);
+    expect((await one("vessel", v.id))?.equipment_id).toBe(mat.id);
+  });
+
+  it("a whole-room heater shows as gear but does not make a thing heated", async () => {
+    const r = await room();
+    const v = await newVessel(r);
+    await heater(r, [], { wholeRoom: true });
+    expect(await gear("vessel", v.id)).toHaveLength(1);
+    expect(await one("vessel", v.id)).toBeNull();
+  });
+
+  it("a plant has its own pick, its pot's and the room's", async () => {
+    const r = await room();
+    const v = await newVessel(r);
+    const p = await plant({ type: "vessel", id: v.id }, { name: "Own" });
+    const own = await heater(r, [{ type: "plant", id: p.id }], { name: "Zzz" });
+    const pots = await heater(r, [{ type: "vessel", id: v.id }], { name: "Aaa" });
+    const rooms = await heater(r, [], { wholeRoom: true, name: "Bbb" });
+    expect((await gear("plant", p.id)).map((x) => x.equipment_id)).toEqual([own.id, pots.id, rooms.id]);
+  });
+
+  it("says off only when a fresh plug reading does", async () => {
+    const r = await room();
+    const v = await newVessel(r);
+    const h = await heater(r, [{ type: "vessel", id: v.id }]);
+    const off = async () => (await gear("vessel", v.id))[0]?.off;
+    expect(await off()).toBe(false);
+    const [d] = await t.db.insert(extDevice).values({ name: "Plug", topic: "test/gear-plug" }).returning();
+    const [m] = await t.db
+      .insert(extMapping)
+      .values({
+        deviceId: d!.id,
+        metric: "on",
+        targetType: "equipment",
+        targetId: h.id,
+        lastValue: 0,
+        lastAt: new Date(),
+      })
+      .returning();
+    expect(await off()).toBe(true);
+    await t.db
+      .update(extMapping)
+      .set({ lastAt: new Date(0) })
+      .where(eq(extMapping.id, m!.id));
+    expect(await off()).toBe(false);
   });
 });

@@ -33,7 +33,19 @@ export const useExternal = (enabled = true) =>
   });
 
 /** Everything a device change can move: places, charts, equipment pages, costs. */
-const AFTER_DEVICE = ["external", "env-series", "equipment", "equipment-detail", "light", "costs", "areas", "plants"];
+const AFTER_DEVICE = [
+  "external",
+  "env-series",
+  "equipment",
+  "equipment-detail",
+  "light",
+  "costs",
+  "areas",
+  "systems",
+  "vessels",
+  "batches",
+  "plants",
+];
 function useAfterDevice() {
   const qc = useQueryClient();
   return () => {

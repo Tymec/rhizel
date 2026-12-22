@@ -989,7 +989,7 @@ describe("Plant page: where it sits and what affects it", () => {
     const calls = inJar({ "GET /api/affects": [affects({ position: "beside" })] });
     open();
     const card = await screen.findByRole("region", { name: strings.gear.affects.title });
-    expect(within(card).getByText("LED panel")).toBeInTheDocument();
+    expect(await within(card).findByText("LED panel")).toBeInTheDocument();
     expect(within(card).getByText("Light · 45 W · Grow shelf")).toBeInTheDocument();
     expect(within(card).getByText(strings.gear.affects.beside)).toBeInTheDocument();
     expect(within(card).queryByRole("button", { name: strings.gear.equipment.add })).toBeNull();

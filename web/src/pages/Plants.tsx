@@ -7,6 +7,7 @@ import { useLocations, usePlants, useSpeciesIcons, useSystems } from "../api/que
 import { ActionMenu } from "../components/ActionMenu";
 import { PhoneSafetyLink } from "../components/BottomNav";
 import { shortDay, useDaysSince } from "../components/care/careWords";
+import { GearRow, shownGear } from "../components/gear/GearRow";
 import { Icon } from "../components/icons";
 import { Badge, Card, EmptyBox, GroupHeader, Row } from "../components/kit";
 import { MoreButton } from "../components/MoreButton";
@@ -65,6 +66,11 @@ export function Plants() {
   const alive = all.filter((p) => p.status === "alive");
   const ended = all.filter((p) => p.status !== "alive");
   const shown = showEnded ? all : alive;
+  // A pot or system one plant has to itself has no row here, so the plant's row shows its gear; shared ones don't.
+  const homeOf = (p: PlantView) =>
+    !p.placement ? p.id : p.placement.type === "site" ? p.placement.system_id : p.placement.vessel_id;
+  const living = new Map<string, number>();
+  for (const p of alive) living.set(homeOf(p), (living.get(homeOf(p)) ?? 0) + 1);
   const q = normalize(query.trim());
   // What a plant's row shows of its names (pot, kind, cultivar), and the other name that matched when none of them did.
   // Joined, so a search for two of the words ("basil sweet") still finds the plant.
@@ -165,7 +171,9 @@ export function Plants() {
             <Card>
               {g.plants.map((p) => {
                 const also = q ? otherName(q, p.aliases, visibleNames(p)) : undefined;
+                const gear = p.status === "alive" && living.get(homeOf(p)) === 1 && shownGear(p, "card").length > 0;
                 const hasBadges =
+                  gear ||
                   also !== undefined ||
                   p.open_issues > 0 ||
                   (p.status === "alive" &&
@@ -211,6 +219,7 @@ export function Plants() {
                           {also !== undefined && (
                             <span className="search-also muted small">{strings.search.alsoCalled(also)}</span>
                           )}
+                          {gear && <GearRow thing={p} scope="card" />}
                           <ModifierBadges p={p} />
                           {p.open_issues > 0 && <Badge tone="warn">{strings.plants.issues(p.open_issues)}</Badge>}
                         </>

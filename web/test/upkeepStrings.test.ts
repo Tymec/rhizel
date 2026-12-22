@@ -3,17 +3,17 @@ import { describe, expect, it } from "vitest";
 import { strings } from "../src/strings";
 import { equipment, HEATED, tool, vessel } from "./fixtures";
 
-describe("strings and fixtures for upkeep, Heated and other names", () => {
+describe("strings and fixtures for upkeep, gear icons and other names", () => {
   it("gear.kinds has a word for every EquipmentKind", () => {
     for (const k of EQUIPMENT_KINDS) expect(strings.gear.kinds[k]).toBeTruthy();
     expect(strings.gear.kinds.tool).toBe("Tool");
   });
 
-  it("the Heated words read with and without a setpoint", () => {
-    expect(strings.heated.badge).toBe("Heated");
-    expect(strings.heated.badgeAt(27)).toBe("Heated · 27 °C");
-    expect(strings.heated.heater("Heat mat", 25.5)).toBe("Heat mat, probe 25.5 °C");
-    expect(strings.heated.heater("Heat mat", null)).toBe("Heat mat");
+  it("the gear icon words read with and without a setpoint", () => {
+    expect(strings.gearBadges.item("Heater", 27, false)).toBe("Heater 27 °C");
+    expect(strings.gearBadges.item("light", null, true)).toBe("light off");
+    expect(strings.gearBadges.title(["Heat mat"], 25.5, false)).toBe("Heat mat, probe 25.5 °C");
+    expect(strings.gearBadges.title(["Heat mat"], null, false)).toBe("Heat mat");
   });
 
   it("the other-names words count and name", () => {

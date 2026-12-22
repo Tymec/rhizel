@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { aliasesField } from "./aliases.js";
-import { type HeatedBy, UsesSchema } from "./gear.js";
+import { type GearBadge, type HeatedBy, UsesSchema } from "./gear.js";
 import { DateSchema, PlacementTargetSchema, TimeSchema } from "./plants.js";
 
 export const VESSEL_KINDS = ["cube_tray", "jar", "glass", "vase", "pot", "other"] as const;
@@ -104,6 +104,8 @@ export type VesselView = {
   aliases: string[];
   /** The heater that warms it, when one does. */
   heated: HeatedBy | null;
+  /** The equipment reaching it now, for the gear icons (absent in data cached from an older server). */
+  gear?: GearBadge[];
   plant_count: number;
   /** Of plant_count, the display-only ones (left out of "N plants" counts). */
   display_count: number;
@@ -138,4 +140,6 @@ export type BatchView = {
   aliases: string[];
   /** The heater that warms its vessel, when one does. */
   heated: HeatedBy | null;
+  /** The equipment reaching it now, for the gear icons (absent in data cached from an older server). */
+  gear?: GearBadge[];
 };

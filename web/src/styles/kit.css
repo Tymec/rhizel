@@ -239,21 +239,43 @@
   background: var(--surface-2);
   color: var(--muted);
 }
-/* The Heated badge: a muted pill with a flame (style guide §4.6). */
+/* Gear icons: what reaches a system, vessel, batch or plant (style guide §4.2). */
 .page-head-badges {
   margin: 4px 0 0;
 }
-.heated-badge {
+.gear-row {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 9px;
   font-size: var(--fs-xs);
   font-weight: 700;
-  padding: 2px 9px 2px 7px;
-  border-radius: var(--r-pill);
-  background: var(--surface-2);
   color: var(--muted);
   white-space: nowrap;
+}
+.gear-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.gear-off svg {
+  opacity: 0.4;
+}
+.gear-row-open {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+/* Lands below the sticky top bar when the gear icons open it. */
+.affects {
+  scroll-margin-top: 68px;
+}
+@media (pointer: coarse), (max-width: 899px) {
+  .gear-row-open {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 /* Leaks and the safety bus only (style guide §8.2). */
 .badge-danger {

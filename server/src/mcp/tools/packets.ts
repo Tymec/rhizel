@@ -67,7 +67,7 @@ export function registerPacketTools(server: McpServer, { db, config }: McpDeps):
     {
       title: "Get seed batch",
       description:
-        "One seed batch: species, cultivar, vessel, sown date and count, its counts over time, graduated, remaining, germination rate, and its photos (newest 20 with captions; moved_from names the plant a photo came back from). list_photos with batch_id has the rest.",
+        "One seed batch: species, cultivar, vessel, sown date and count, its counts over time, graduated, remaining, germination rate, gear (the lights, heaters, air pumps, pumps and fans reaching it through its vessel; whole_room marks the room's own, off means its plug says so) and heated, and its photos (newest 20 with captions; moved_from names the plant a photo came back from). list_photos with batch_id has the rest.",
       inputSchema: { batch_id: z.uuid() },
       annotations: READ,
     },

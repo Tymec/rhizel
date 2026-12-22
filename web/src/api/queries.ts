@@ -183,7 +183,7 @@ function useSystemMutation<A>(fn: (arg: A) => Promise<SystemView>, { uses = fals
     onSuccess: (view) => {
       qc.setQueryData(keys.system(view.id), view);
       void qc.invalidateQueries({ queryKey: ["systems", "list"] });
-      for (const k of ["areas", "equipment", "affects"]) void qc.invalidateQueries({ queryKey: [k] });
+      for (const k of ["areas", "equipment", "affects", "plants"]) void qc.invalidateQueries({ queryKey: [k] });
       void qc.invalidateQueries({ queryKey: ["gallery"] }); // a rename shows under its photos
       if (uses) invalidateUses(qc);
     },

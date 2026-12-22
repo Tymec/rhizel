@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { aliasesField } from "./aliases.js";
-import { type HeatedBy, UsesSchema } from "./gear.js";
+import { type GearBadge, type HeatedBy, UsesSchema } from "./gear.js";
 import { type Container, ContainerSchema, type Layout, LayoutSchema } from "./layout.js";
 import { SYSTEM_TYPES, type SystemStatus, type SystemType, WATER_RISK_LEVELS, type WaterRisk } from "./systems.js";
 
@@ -117,6 +117,8 @@ export type SystemView = {
   aliases: string[];
   /** The heater that warms it, when one does. */
   heated: HeatedBy | null;
+  /** The equipment reaching it now, for the gear icons. Optional: data cached from an older server lacks it. */
+  gear?: GearBadge[];
   retired_at: string | null;
   created_at: string;
   /** Takes simulated nodes (developer mode). */

@@ -374,7 +374,23 @@ export type EquipmentView = {
   /** The newest photo's thumbnail. */
   photo_thumb: string | null;
 };
-/** The heater that warms something now (for the Heated badge): its set point and the newest probe value (hand or device). */
+/** The kinds shown as gear icons, in the order they are drawn. Tools and "other" show none. */
+export const BADGE_KINDS = ["light", "heater", "air_pump", "pump", "fan"] as const;
+export type BadgeKind = (typeof BADGE_KINDS)[number];
+/**
+ * One active device that reaches something now, for its gear icons. `whole_room`: it is set for the whole room
+ * (shown on the thing's own page, not on cards and rows). `off`: its plug says it is off. `setpoint_c`: heaters.
+ * A list is in drawing order by kind; within a kind the nearest pick comes first (plant, pot or system, area, room).
+ */
+export type GearBadge = {
+  equipment_id: string;
+  kind: BadgeKind;
+  name: string;
+  whole_room: boolean;
+  off: boolean;
+  setpoint_c: number | null;
+};
+/** The heater that warms something now (never a whole-room one): set point and newest probe (hand or device). */
 export type HeatedBy = {
   equipment_id: string;
   name: string;

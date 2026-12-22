@@ -132,8 +132,10 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
           affectsOf(db, { type: "plant", id }),
           lightOf(db, { type: "plant", id }),
         ]);
+        // affected_by already lists the equipment, so the icon list isn't repeated.
+        const { gear: _gear, ...shown } = view;
         return {
-          plant: { ...view, heated },
+          plant: { ...shown, heated },
           affected_by: affected,
           light: "light" in light ? light.light : null,
           care,
@@ -169,7 +171,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
           affectsOf(db, { type: "system", id }),
         ]);
         return {
-          system: { ...view, sites: view.sites.filter((s) => s.status === "active") },
+          system: { ...view, gear: undefined, sites: view.sites.filter((s) => s.status === "active") },
           lux: (await latestEnvManyAny(db, "system", [id], "lux")).get(id) ?? null,
           plants: occupants,
           affected_by: affected,

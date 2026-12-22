@@ -12,7 +12,7 @@ import { AreaKindIcon } from "../components/areas/AreaKindIcon";
 import { BatchSheet } from "../components/BatchParts";
 import { PhoneSafetyLink } from "../components/BottomNav";
 import { kindLabel, useDaysSince, useToday } from "../components/care/careWords";
-import { HeatedBadge } from "../components/HeatedBadge";
+import { GearRow } from "../components/gear/GearRow";
 import { Icon, type IconName } from "../components/icons";
 import { Badge, EmptyBox, Panel, Row, Segmented } from "../components/kit";
 import { MoreButton } from "../components/MoreButton";
@@ -219,7 +219,7 @@ export function Propagation() {
                                 vb.length,
                               )}
                             </small>
-                            <HeatedBadge heated={v.heated} />
+                            <GearRow thing={v} scope="card" />
                             <CarePill sum={summary.data?.[`vessel:${v.id}`]} />
                           </span>
                         </Link>

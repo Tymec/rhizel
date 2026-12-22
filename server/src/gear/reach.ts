@@ -1,9 +1,12 @@
 import {
   type AffectsEntry,
   type AffectsQuery,
+  BADGE_KINDS,
+  type BadgeKind,
   EQUIPMENT_KINDS,
   type EquipmentKind,
   type EquipmentReach,
+  type GearBadge,
   type HeatedBy,
   type ReachItem,
   type ScopeTarget,
@@ -28,7 +31,7 @@ import {
 } from "../db/schema.js";
 import { NotFoundError } from "../errors.js";
 import { usedWatts } from "./energy.js";
-import { probesOf } from "./plugHooks.js";
+import { plugsOf, probesOf } from "./plugHooks.js";
 
 /**
  * What a device reaches, worked out from its stored scope (MZ areas design): `whole_room`, or picks that may name an
@@ -692,21 +695,23 @@ export async function affectsOf(tx: Executor, q: AffectsQuery): Promise<AffectsE
   );
 }
 
-// ------------------------------------------------------------------------------------------ heated
+// ------------------------------------------------------------------------------------------ gear icons, heated
 
-type HeatedTarget = { type: "vessel" | "system" | "plant" | "batch"; id: string };
+type GearTarget = { type: "vessel" | "system" | "plant" | "batch"; id: string };
+export type Gear = { gear: GearBadge[]; heated: HeatedBy | null };
 
 /**
- * The heater that warms each target now, for the Heated badge, in a fixed number of queries. Only active heaters
- * count, and not whole-room ones. A vessel or system is warmed by a pick on it or on its area; a batch by its vessel;
- * a plant by a pick on it, or on its vessel or system, or on their area. The heater must stand in the thing's room.
- * Beside tags are for lights and never count. With several heaters the nearest pick wins (plant, then vessel or
- * system, then area), then the name A to Z. Keyed "type:id"; a target nothing warms has no entry.
+ * What reaches each target now, for its gear icons and its `heated` answer, in a fixed number of queries. Only active
+ * equipment of the badge kinds standing in the thing's room counts. A vessel or system is reached by a pick on it or on
+ * its area; a batch by its vessel; a plant by a pick on it, on its vessel or system, or on their area; anything placed
+ * also by the room's whole-room equipment (flagged). Beside tags are for lights and never count. Within a kind the
+ * nearest comes first (plant, then vessel or system, then area, then room), then the name A to Z. `heated` is the
+ * first heater that isn't whole-room. Keyed "type:id".
  */
-export async function heatedBy(tx: Executor, targets: HeatedTarget[]): Promise<Map<string, HeatedBy>> {
-  const out = new Map<string, HeatedBy>();
+export async function gearOf(tx: Executor, targets: GearTarget[]): Promise<Map<string, Gear>> {
+  const out = new Map<string, Gear>();
   if (targets.length === 0) return out;
-  const ids = (type: HeatedTarget["type"]) => [...new Set(targets.filter((x) => x.type === type).map((x) => x.id))];
+  const ids = (type: GearTarget["type"]) => [...new Set(targets.filter((x) => x.type === type).map((x) => x.id))];
   // What each target stands on: its home thing, plus its own plant pick key.
   const batchIds = ids("batch");
   const batches = batchIds.length
@@ -738,7 +743,7 @@ export async function heatedBy(tx: Executor, targets: HeatedTarget[]): Promise<M
   const systemIds = new Set(ids("system"));
   const vesselIds = new Set([...ids("vessel"), ...batchVessel.values()]);
   for (const h of plantHome.values()) if (h) (h.type === "system" ? systemIds : vesselIds).add(h.id);
-  const [systems, vessels, heaters] = await Promise.all([
+  const [systems, vessels, devices] = await Promise.all([
     systemIds.size
       ? tx
           .select({ id: system.id, room: system.locationId, area: system.areaId, status: system.status })
@@ -754,18 +759,13 @@ export async function heatedBy(tx: Executor, targets: HeatedTarget[]): Promise<M
     tx
       .select()
       .from(equipment)
-      .where(and(eq(equipment.kind, "heater"), eq(equipment.status, "active"), eq(equipment.wholeRoom, false))),
+      .where(and(inArray(equipment.kind, [...BADGE_KINDS]), eq(equipment.status, "active"))),
   ]);
-  if (heaters.length === 0) return out;
-  const picks = await tx
-    .select()
-    .from(equipmentServes)
-    .where(
-      inArray(
-        equipmentServes.equipmentId,
-        heaters.map((h) => h.id),
-      ),
-    );
+  if (devices.length === 0) return out;
+  const pickable = devices.filter((d) => !d.wholeRoom).map((d) => d.id);
+  const picks = pickable.length
+    ? await tx.select().from(equipmentServes).where(inArray(equipmentServes.equipmentId, pickable))
+    : [];
   const picked = new Map<string, Set<string>>();
   for (const p of picks) {
     const set = picked.get(`${p.targetType}:${p.targetId}`) ?? new Set<string>();
@@ -777,26 +777,12 @@ export async function heatedBy(tx: Executor, targets: HeatedTarget[]): Promise<M
     ...systems.filter((s) => s.status !== "retired").map((s) => [`system:${s.id}`, s] as const),
     ...vessels.filter((v) => v.status === "active").map((v) => [`vessel:${v.id}`, v] as const),
   ]);
-  const heaterById = new Map(heaters.map((h) => [h.id, h]));
-  // The nearest heater for a list of (rank, key) places: lowest rank, then name, then id.
-  const best = (places: { rank: number; key: string; room: string | null }[]) => {
-    let win: { rank: number; name: string; id: string } | null = null;
-    for (const pl of places) {
-      for (const hid of picked.get(pl.key) ?? []) {
-        const h = heaterById.get(hid);
-        if (!h || (pl.room && h.locationId !== pl.room)) continue;
-        const c = { rank: pl.rank, name: h.name, id: h.id };
-        if (
-          !win ||
-          c.rank < win.rank ||
-          (c.rank === win.rank && (c.name < win.name || (c.name === win.name && c.id < win.id)))
-        )
-          win = c;
-      }
-    }
-    return win?.id ?? null;
-  };
-  const found = new Map<string, string>();
+  const byId = new Map(devices.map((d) => [d.id, d]));
+  const roomWide = devices.filter((d) => d.wholeRoom);
+  const order = (kind: string) => BADGE_KINDS.indexOf(kind as BadgeKind);
+
+  type Found = { device: (typeof devices)[number]; rank: number; shown: boolean };
+  const found = new Map<string, Found[]>();
   for (const x of targets) {
     const k = `${x.type}:${x.id}`;
     const home =
@@ -807,23 +793,78 @@ export async function heatedBy(tx: Executor, targets: HeatedTarget[]): Promise<M
           : x;
     const spot = home && home.type !== "plant" ? spots.get(`${home.type}:${home.id}`) : undefined;
     const places = [
-      ...(x.type === "plant" && plantHome.has(x.id) ? [{ rank: 0, key: k, room: spot?.room ?? null }] : []),
-      ...(spot && home ? [{ rank: 1, key: `${home.type}:${home.id}`, room: spot.room }] : []),
-      ...(spot?.area ? [{ rank: 2, key: `area:${spot.area}`, room: spot.room }] : []),
+      ...(x.type === "plant" && plantHome.has(x.id) ? [{ rank: 0, key: k }] : []),
+      ...(spot && home ? [{ rank: 1, key: `${home.type}:${home.id}` }] : []),
+      ...(spot?.area ? [{ rank: 2, key: `area:${spot.area}` }] : []),
     ];
-    const hid = best(places);
-    if (hid) found.set(k, hid);
+    const mine = new Map<string, Found>();
+    for (const pl of places)
+      for (const id of picked.get(pl.key) ?? []) {
+        const device = byId.get(id);
+        // An unplaced plant keeps its own picks (they still warm it) but stands in no room, so it shows no icons.
+        if (!device || mine.has(id) || (spot && device.locationId !== spot.room)) continue;
+        mine.set(id, { device, rank: pl.rank, shown: !!spot });
+      }
+    if (spot)
+      for (const device of roomWide)
+        if (device.locationId === spot.room) mine.set(device.id, { device, rank: 3, shown: true });
+    if (mine.size === 0) continue;
+    found.set(
+      k,
+      [...mine.values()].sort(
+        (a, b) =>
+          order(a.device.kind) - order(b.device.kind) ||
+          a.rank - b.rank ||
+          (a.device.name < b.device.name ? -1 : a.device.name > b.device.name ? 1 : 0) ||
+          (a.device.id < b.device.id ? -1 : 1),
+      ),
+    );
   }
-  const probes = await probesOf(tx, [...new Set(found.values())], clockNow());
-  for (const [k, hid] of found) {
-    const h = heaterById.get(hid)!;
+
+  const warming = new Map<string, string>();
+  for (const [k, list] of found) {
+    const heater = list.find((f) => f.device.kind === "heater" && !f.device.wholeRoom);
+    if (heater) warming.set(k, heater.device.id);
+  }
+  const now = clockNow();
+  const [plugs, probes] = await Promise.all([
+    plugsOf(tx, [...new Set([...found.values()].flat().map((f) => f.device.id))], now),
+    probesOf(tx, [...new Set(warming.values())], now),
+  ]);
+  for (const [k, list] of found) {
+    const h = byId.get(warming.get(k) ?? "");
     out.set(k, {
-      equipment_id: h.id,
-      name: h.name,
-      setpoint_c: h.setpointC,
-      probe_c: probes.get(h.id)?.value ?? null,
-      probe_time: probes.get(h.id)?.time ?? null,
+      gear: list
+        .filter((f) => f.shown)
+        .map(({ device: d }) => {
+          const plug = plugs.get(d.id);
+          return {
+            equipment_id: d.id,
+            kind: d.kind as BadgeKind,
+            name: d.name,
+            whole_room: d.wholeRoom,
+            // A plug that has gone quiet says nothing: only a fresh "off" counts.
+            off: plug?.on === false && !plug.stale,
+            setpoint_c: d.kind === "heater" ? d.setpointC : null,
+          };
+        }),
+      heated: h
+        ? {
+            equipment_id: h.id,
+            name: h.name,
+            setpoint_c: h.setpointC,
+            probe_c: probes.get(h.id)?.value ?? null,
+            probe_time: probes.get(h.id)?.time ?? null,
+          }
+        : null,
     });
   }
+  return out;
+}
+
+/** The heater that warms each target now (never a whole-room one); a target nothing warms has no entry. */
+export async function heatedBy(tx: Executor, targets: GearTarget[]): Promise<Map<string, HeatedBy>> {
+  const out = new Map<string, HeatedBy>();
+  for (const [k, v] of await gearOf(tx, targets)) if (v.heated) out.set(k, v.heated);
   return out;
 }

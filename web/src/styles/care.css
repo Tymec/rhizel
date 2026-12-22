@@ -413,7 +413,7 @@
   flex: 1;
 }
 .vessel-head-text .badge,
-.vessel-head-text .heated-badge {
+.vessel-head-text .gear-row {
   justify-self: start;
   margin-top: 4px;
 }
