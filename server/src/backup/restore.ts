@@ -5,6 +5,7 @@ import { basename, dirname, join, posix } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { createGunzip } from "node:zlib";
 import {
+  BACKUP_SETTING_KEYS,
   type BackupManifest,
   BackupManifestSchema,
   type RestoreReport,
@@ -370,6 +371,8 @@ async function insertAll(tx: Executor, data: BackupData): Promise<Record<string,
   for (const [name, src] of Object.entries(BACKUP_TABLES)) {
     let rows = data[name] ?? [];
     if (name === "plants") rows = parentsFirst(rows);
+    // Only what a backup carries: a hand-edited file can't bring its own login password or other instance-only rows.
+    if (name === "settings") rows = rows.filter((r) => BACKUP_SETTING_KEYS.includes(String(r.key)));
     const pk = PK[name];
     // This Rhizel's add-only log, and its feedback (which doesn't count as data), may already hold some of the
     // backup's entries (same Rhizel, data deleted since): the one here is kept.

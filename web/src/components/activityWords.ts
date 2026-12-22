@@ -152,6 +152,8 @@ const WHAT: Record<ActivityAction, (d: D, time: string) => string> = {
   "push_device.delete": () => "Removed device",
   "key.create": () => "Made assistant key",
   "key.revoke": () => "Revoked assistant key",
+  "password.change": () => "Changed the password",
+  "password.recover": () => "Set a new password with a recovery code",
   "backup.create": () => "Made a backup",
   "backup.restore": () => "Restored a backup",
   "node.add": () => "Added node",

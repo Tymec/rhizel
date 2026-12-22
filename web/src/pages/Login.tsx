@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useLogin } from "../api/queries";
 import { SaveForm } from "../components/SaveForm";
 import { strings } from "../strings";
@@ -35,6 +35,9 @@ export function Login() {
             </label>
           )}
         />
+        <Link to="/recover" className="link-button login-forgot">
+          {strings.password.recover.link}
+        </Link>
       </div>
     </main>
   );

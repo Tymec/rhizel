@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eventsTiming } from "../src/events/routes.js";
-import { makeTestApp, type TestApp } from "./helpers.js";
+import { makeTestApp, TEST_PASSWORD, type TestApp } from "./helpers.js";
 import { makeKey } from "./mcpClient.js";
 
 let t: TestApp;
@@ -138,5 +138,40 @@ describe("live events", () => {
     await s.close();
     for (let i = 0; i < 50 && t.app.bus.size() > before; i++) await new Promise((r) => setTimeout(r, 20));
     expect(t.app.bus.size()).toBe(before);
+  });
+
+  it("a new password ends the streams of the sessions it logs out, at once", async () => {
+    const beatMs = eventsTiming.heartbeatMs;
+    eventsTiming.heartbeatMs = 60_000; // not left to the heartbeat's own check
+    try {
+      const login = await t.app.inject({
+        method: "POST",
+        url: "/api/auth/login",
+        payload: { password: TEST_PASSWORD },
+      });
+      const other = String(login.headers["set-cookie"]).split(";")[0]!;
+      const res = await fetch(`${base}/api/events`, { headers: { cookie: other } });
+      expect(res.status).toBe(200);
+      const reader = res.body!.getReader();
+      await reader.read(); // the retry hint
+      const ended = (async () => {
+        for (;;) if ((await reader.read()).done) return true;
+      })();
+      const change = await t.app.inject({
+        method: "POST",
+        url: "/api/auth/password",
+        headers: { cookie: t.cookie },
+        payload: { current: TEST_PASSWORD, password: "a new password" },
+      });
+      expect(change.statusCode).toBe(204);
+      expect(await Promise.race([ended, new Promise((r) => setTimeout(() => r(false), 2000))])).toBe(true);
+      expect((await open(other)).res.status).toBe(401);
+      // The session that changed it opens its stream again with its new cookie.
+      const mine = await open(String(change.headers["set-cookie"]).split(";")[0]!);
+      expect(mine.res.status).toBe(200);
+      await mine.close();
+    } finally {
+      eventsTiming.heartbeatMs = beatMs;
+    }
   });
 });

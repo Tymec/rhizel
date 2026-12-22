@@ -13,21 +13,23 @@ declare module "fastify" {
 declare module "@fastify/secure-session" {
   interface SessionData {
     authenticated: boolean;
+    /** The password's session counter at login (auth/state.ts). Missing in a cookie from before it existed: 0. */
+    sessions: number;
   }
 }
 
 /** Routes reachable without a session. Everything else under /api/ needs one. */
-const PUBLIC_ROUTES = new Set(["/api/health", "/api/version", "/api/auth/login"]);
+const PUBLIC_ROUTES = new Set(["/api/health", "/api/version", "/api/auth/login", "/api/auth/recover"]);
 
-async function requireSession(req: FastifyRequest, _reply: FastifyReply): Promise<void> {
-  // Identity comes only from our own signed session cookie, never from proxy headers.
-  if (req.session.get("authenticated") !== true) {
-    throw new HttpError(401, "unauthorized", "Log in first");
-  }
+/** Identity comes only from our own signed session cookie, never from proxy headers. */
+function sessionOnly(app: FastifyInstance) {
+  return async (req: FastifyRequest, _reply: FastifyReply): Promise<void> => {
+    if (!(await app.auth.check(req.session))) throw new HttpError(401, "unauthorized", "Log in first");
+  };
 }
 
 /**
- * Adds requireSession as a route-level preHandler to every /api/ route registered after this call.
+ * Adds a session check as a route-level preHandler to every /api/ route registered after this call.
  * Route-level (not a global hook) so an unknown route is still a 404, not a 401.
  */
 export function guardApiRoutes(app: FastifyInstance): void {
@@ -38,7 +40,7 @@ export function guardApiRoutes(app: FastifyInstance): void {
       ? sessionOrDevKey(app)
       : route.url === "/api/events"
         ? sessionOrApiKey(app)
-        : requireSession;
+        : sessionOnly(app);
     route.preHandler = [guard, ...existing];
   });
 }
@@ -49,7 +51,7 @@ export function guardApiRoutes(app: FastifyInstance): void {
  */
 function sessionOrDevKey(app: FastifyInstance) {
   return async (req: FastifyRequest, _reply: FastifyReply): Promise<void> => {
-    if (req.session.get("authenticated") === true) return;
+    if (await app.auth.check(req.session)) return;
     const m = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization ?? "");
     const key = m ? await authenticateKey(app.db, m[1]!, "dev") : null;
     if (!key) throw new HttpError(401, "unauthorized", "Log in or use an assistant key with the dev scope");
@@ -60,7 +62,7 @@ function sessionOrDevKey(app: FastifyInstance) {
 /** The live events stream (M5a) also takes a key with the `api` scope, for apps that aren't the browser (MD). */
 function sessionOrApiKey(app: FastifyInstance) {
   return async (req: FastifyRequest, _reply: FastifyReply): Promise<void> => {
-    if (req.session.get("authenticated") === true) return;
+    if (await app.auth.check(req.session)) return;
     const m = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization ?? "");
     const key = m ? await authenticateKey(app.db, m[1]!, "api") : null;
     if (!key) throw new HttpError(401, "unauthorized", "Log in first");

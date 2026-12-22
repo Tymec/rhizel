@@ -25,6 +25,7 @@ import { General } from "./settings/General";
 import { Money } from "./settings/Money";
 import { Nodes } from "./settings/Nodes";
 import { Notifications } from "./settings/Notifications";
+import { Password } from "./settings/Password";
 
 export type SettingsSection =
   | "general"
@@ -34,6 +35,7 @@ export type SettingsSection =
   | "nodes"
   | "devices"
   | "data"
+  | "password"
   | "developer"
   | "money"
   | "extras"
@@ -45,6 +47,7 @@ const SECTIONS: { key: SettingsSection; icon: IconName }[] = [
   { key: "notifications", icon: "bell" },
   { key: "species", icon: "plants" },
   { key: "data", icon: "download" },
+  { key: "password", icon: "lock" },
   { key: "extras", icon: "more" },
   { key: "about", icon: "info" },
   // Only while developer mode is on (Look and time). Stays last.
@@ -237,6 +240,8 @@ function Section({ name }: { name: SettingsSection }) {
       <Money />
     ) : name === "extras" ? (
       <Extras />
+    ) : name === "password" ? (
+      <Password />
     ) : name === "about" ? (
       <AboutGroup />
     ) : (
@@ -364,7 +369,7 @@ function SectionList({ current }: { current?: SettingsSection }) {
       <Icon name="forward" size={18} />
     </Link>
   );
-  const before = visible.filter((x) => ["general", "notifications", "species", "data"].includes(x.key));
+  const before = visible.filter((x) => ["general", "notifications", "species", "data", "password"].includes(x.key));
   const after = visible.filter((x) => ["about", "developer"].includes(x.key));
   return (
     <div className="stack">

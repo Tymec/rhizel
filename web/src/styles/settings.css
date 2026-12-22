@@ -1557,3 +1557,101 @@ button.offline-line {
 .notify-steps li + li {
   border-top: 1px solid var(--border);
 }
+
+/* Settings › Password, and Forgot password? in the login page's place. */
+.password-card {
+  padding: 16px;
+}
+.password-pair {
+  display: grid;
+  gap: 1rem;
+}
+.password-hint {
+  margin: 0;
+}
+.password-card .form-actions .button-main,
+.recover .form-actions .button-main {
+  flex: 1;
+}
+.login-forgot {
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  margin: -8px 0;
+}
+.recover {
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 12px var(--gutter) 24px;
+}
+.recover-sub {
+  margin: 4px 0 0;
+}
+.recover-card {
+  display: grid;
+  gap: 14px;
+}
+.recover-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+}
+.recover-num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--soft);
+  color: var(--accent);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+}
+.recover-code {
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+.recover-code::placeholder {
+  text-transform: none;
+}
+@media (max-width: 899px) {
+  /* The phone page is the card. */
+  .recover-card {
+    overflow: visible;
+    border: 0;
+    background: none;
+  }
+  .recover-card input {
+    border-color: var(--edge);
+    background-color: var(--surface);
+  }
+}
+@media (min-width: 900px) {
+  .password-card {
+    max-width: 520px;
+  }
+  .password-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .password-card .form-actions,
+  .recover .form-actions {
+    justify-content: flex-end;
+  }
+  .password-card .form-actions .button-main,
+  .recover .form-actions .button-main {
+    flex: none;
+    width: auto;
+    min-height: 46px;
+    padding: 0 22px;
+  }
+  .recover {
+    padding-top: 32px;
+  }
+  .recover-card {
+    padding: 16px;
+  }
+}

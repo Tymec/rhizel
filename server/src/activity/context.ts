@@ -38,17 +38,14 @@ export function inGroupWhen<T>(when: boolean, fn: () => Promise<T>): Promise<T> 
   return when && !currentActor()?.groupId ? inGroup(randomUUID(), fn) : fn();
 }
 
-/** The actor a request starts with: the user for an /api/ request with a valid session, else none. */
-const actorForRequest = (req: FastifyRequest): Actor | undefined =>
-  req.url.startsWith("/api/") && req.session.get("authenticated") === true ? USER : undefined;
-
 /**
  * Sets the actor at the start of **every** request, also to "none": `enterWith` sticks to the async context,
  * so without the reset a request on a reused keep-alive connection would inherit the previous one's actor.
+ * An /api/ request with a valid session starts as the user, any other as nobody.
  */
-export function registerActorHook(app: FastifyInstance): void {
+export function registerActorHook(app: FastifyInstance, loggedIn: (req: FastifyRequest) => boolean): void {
   app.addHook("onRequest", (req, _reply, done) => {
-    store.enterWith(actorForRequest(req));
+    store.enterWith(req.url.startsWith("/api/") && loggedIn(req) ? USER : undefined);
     done();
   });
 }
