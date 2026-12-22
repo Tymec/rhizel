@@ -33,9 +33,9 @@ const repeatMsFor = (a: Pick<AlertRow, "kind" | "severity">) =>
   isLeakClassAlert(typed(a)) ? LEAK_REPEAT_MS : URGENT_REPEAT_MS;
 /** A sensor task held by quiet hours is still worth sending the next morning only if it's this fresh. */
 const TASK_FRESH_MS = 24 * 3600_000;
-/** A send that reached no destination is tried again this often; Warnings and Node health give up after an hour. */
+/** A send that reached no destination is tried again this often; Warnings and Node health give up after an hour of it. */
 const RETRY_MS = 5 * 60_000;
-const GIVE_UP_MS = 3600_000;
+const HELD_TRIES = 12;
 /** Water above the critical mark is usually being refilled: this long to pass the low mark too before that one speaks. */
 const REFILL_MS = 5 * 60_000;
 
@@ -156,6 +156,20 @@ async function taskMessage(db: Executor, config: Config, t: typeof task.$inferSe
   };
 }
 
+/** Counts one more failed try of a held alert; false once it had its hour. Time held by the night or away isn't counted. */
+async function mayRetryHeld(db: Executor, alertId: string, now: Date): Promise<boolean> {
+  const [log] = await db
+    .insert(notifyLog)
+    .values({ key: heldKey(alertId), state: "failed", attempts: 1, updatedAt: now })
+    .onConflictDoUpdate({
+      target: notifyLog.key,
+      set: { attempts: sql`${notifyLog.attempts} + 1`, updatedAt: now },
+    })
+    .returning({ attempts: notifyLog.attempts });
+  return log!.attempts < HELD_TRIES;
+}
+
+const heldKey = (id: string) => `held-alert:${id}`;
 const taskKey = (id: string) => `sensor-task:${id}`;
 
 /**
@@ -251,7 +265,8 @@ export async function sweepNotifications(db: Executor, config: Config, now: Date
   for (const a of held) {
     if (heldByAway(s, a, now)) continue;
     const ok = !mayNotify(s, a.test) || (await send(db, config, a));
-    const retry = !ok && now.getTime() - a.openedAt.getTime() < GIVE_UP_MS;
+    const retry = !ok && (await mayRetryHeld(db, a.id, now));
+    if (!retry) await db.delete(notifyLog).where(eq(notifyLog.key, heldKey(a.id)));
     await db
       .update(alert)
       .set(retry ? { heldAt: now } : { notifiedAt: now, heldAt: null })

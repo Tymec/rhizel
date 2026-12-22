@@ -1,8 +1,10 @@
 import { inQuietHours, isAway, type LastBackup, localClock, type Message, type Settings } from "@rhizel/shared";
+import { and, eq } from "drizzle-orm";
 import type { Actor } from "../activity/context.js";
 import { withActor } from "../activity/context.js";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
+import { notifyLog } from "../db/schema.js";
 import { dispatch } from "../notify/dispatch.js";
 import { getSettings } from "../settings/service.js";
 import { backupToFolder, readLastBackup } from "./folder.js";
@@ -31,6 +33,9 @@ export type DailyDeps = {
   notify?: (m: Message) => Promise<unknown>;
 };
 
+/** The notice waiting to be sent, kept in the database: a restart in the night must not lose it. */
+const NOTICE = "backup-failed";
+
 /**
  * The scheduler's daily backup, called every tick. A failure sends one "Backup failed" notice (Warnings),
  * held back during quiet hours and while the grower is away, and sent on the first tick after them unless a newer
@@ -38,16 +43,20 @@ export type DailyDeps = {
  */
 export function createDailyBackup(deps: DailyDeps): (now: Date) => Promise<"skipped" | "ok" | "failed"> {
   const notify = deps.notify ?? ((m: Message) => dispatch(deps.db, deps.config, m));
-  let pending: Message | null = null;
 
   const flush = async (s: Settings, now: Date) => {
-    if (!pending) return;
+    const waiting = and(eq(notifyLog.key, NOTICE), eq(notifyLog.state, "held"));
+    const [log] = await deps.db.select().from(notifyLog).where(waiting);
+    if (!log) return;
     const { date, time } = localClock(now, s.timezone);
     if (inQuietHours(time, s.quiet_hours) || isAway(s.away, date)) return;
-    const m = pending;
-    pending = null;
-    if ((await readLastBackup(deps.db))?.ok) return;
-    await notify(m);
+    // Settled before the send, so a send that throws isn't repeated every minute.
+    const mended = !!(await readLastBackup(deps.db))?.ok;
+    await deps.db
+      .update(notifyLog)
+      .set({ state: mended ? "empty" : "sent", updatedAt: now })
+      .where(waiting);
+    if (!mended) await notify(log.detail as Message);
   };
 
   return async (now) => {
@@ -56,7 +65,7 @@ export function createDailyBackup(deps: DailyDeps): (now: Date) => Promise<"skip
     if (deps.lock.busy() || !dailyBackupDue(s, await readLastBackup(deps.db), now)) return "skipped";
     const r = await withActor(DAILY_BACKUP, () => backupToFolder(deps.db, deps.config, deps.lock, "daily", now));
     if (r.ok) return "ok";
-    pending = {
+    const notice: Message = {
       title: "Backup failed",
       body: r.error ?? "The backup couldn't be made.",
       url: "/settings/data",
@@ -64,6 +73,10 @@ export function createDailyBackup(deps: DailyDeps): (now: Date) => Promise<"skip
       tag: "backup",
       topic: "warnings",
     };
+    await deps.db
+      .insert(notifyLog)
+      .values({ key: NOTICE, state: "held", updatedAt: now, detail: notice })
+      .onConflictDoUpdate({ target: notifyLog.key, set: { state: "held", updatedAt: now, detail: notice } });
     await flush(s, now);
     return "failed";
   };
