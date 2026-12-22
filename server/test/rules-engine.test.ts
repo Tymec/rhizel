@@ -1,6 +1,6 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { activity, alert, node, reservoir, site } from "../src/db/schema.js";
+import { activity, alert, node, reservoir, site, system } from "../src/db/schema.js";
 import { EventBus } from "../src/events/bus.js";
 import type { AlertChange, AlertRow } from "../src/rules/alerts.js";
 import { alertView } from "../src/rules/alerts.js";
@@ -72,6 +72,8 @@ const openAlerts = (scopeId: string) =>
     .select()
     .from(alert)
     .where(and(eq(alert.scopeId, scopeId), isNull(alert.closedAt)));
+/** What was sent about one reservoir: the sweep checks every system the tests before left behind too. */
+const changesOf = (scopeId: string) => sent.filter((s) => s.alert.scopeId === scopeId).map((s) => s.change);
 const reservoirOf = async (systemId: string) =>
   (await t.db.select().from(reservoir).where(eq(reservoir.systemId, systemId)))[0]!.id;
 
@@ -178,7 +180,7 @@ describe("levels", () => {
     expect(await openAlerts(res)).toHaveLength(1);
     await sweep(15.1);
     expect(await openAlerts(res)).toHaveLength(0);
-    expect(sent.map((s) => s.change)).toEqual(["opened", "closed"]);
+    expect(changesOf(res)).toEqual(["opened", "closed"]);
   });
 
   it("a low level that isn't ok quality says nothing about the water", async () => {
@@ -216,7 +218,23 @@ describe("levels", () => {
     await h.ok("POST", `/api/nodes/${nid}/attach`, { system_id: other.id });
     await sweep(11);
     expect(await openAlerts(res)).toHaveLength(0);
-    expect(sent.map((s) => s.change)).toEqual(["opened", "opened"]);
+    expect(changesOf(res)).toEqual(["opened", "opened"]);
+  });
+
+  it("a retired system's level says nothing and closes what was open, unless another system uses the water", async () => {
+    const { nid, sys } = await attach("unit");
+    const res = await reservoirOf(sys.id);
+    const other = await h.tote(await h.room());
+    await t.db.update(site).set({ reservoirId: res }).where(eq(site.systemId, other.id));
+    await feed(nid, "level_critical", 0, 0);
+    await t.db.update(system).set({ status: "retired" }).where(eq(system.id, sys.id));
+    await sweep(1);
+    expect(await openAlerts(res)).toHaveLength(1);
+    await t.db.update(system).set({ status: "retired" }).where(eq(system.id, other.id));
+    await sweep(2);
+    await feed(nid, "level_critical", 0, 3);
+    expect(await openAlerts(res)).toHaveLength(0);
+    expect(changesOf(res)).toEqual(["opened"]);
   });
 });
 

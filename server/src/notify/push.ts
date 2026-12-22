@@ -4,6 +4,7 @@ import {
   type Message,
   type PushDeviceInput,
   type PushResubscribe,
+  type Topic,
   type Topics,
 } from "@rhizel/shared";
 import { eq, sql } from "drizzle-orm";
@@ -100,6 +101,10 @@ export async function listDevices(db: Executor): Promise<DeviceView[]> {
   }));
 }
 
+/** Whether a destination with these topics gets the message; not when it gets the `unless` topic too. */
+export const wants = (topics: readonly string[], m: Message, unless?: Topic): boolean =>
+  covers(topics, m.topic) && !(unless && covers(topics, unless));
+
 /**
  * Sends to every device (or one). A device whose push service says it's gone (404/410) is removed.
  * "ok" when any device got it, else the first error; null when there are no devices.
@@ -108,13 +113,13 @@ export async function sendPush(
   db: Executor,
   config: Config,
   m: Message,
-  deviceId?: string,
+  { deviceId, unless }: { deviceId?: string; unless?: Topic } = {},
 ): Promise<"ok" | string | null> {
   // A test goes to the devices asked for whatever their topics; anything else only where the topics cover it.
   const all = deviceId
     ? await db.select().from(pushDevice).where(eq(pushDevice.id, deviceId))
     : await db.select().from(pushDevice);
-  const devices = m.topic === "test" ? all : all.filter((d) => covers(d.topics as string[], m.topic));
+  const devices = m.topic === "test" ? all : all.filter((d) => wants(d.topics as string[], m, unless));
   if (!devices.length) return null;
   const vapid = await vapidKeys(db);
   const payload = JSON.stringify({ title: m.title, body: m.body, url: m.url, tag: m.tag, actions: m.actions });

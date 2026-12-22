@@ -140,9 +140,12 @@ describe("low water", () => {
     // Above the critical mark, still under the low one: not "back to normal" yet.
     await close(crit, local("12:45"));
     expect(calls()).toHaveLength(3);
-    await sweepNotifications(t.db, t.app.config, local("12:46"));
+    // It gets a few minutes: someone is probably pouring water in.
+    await sweepNotifications(t.db, t.app.config, local("12:49"));
+    expect(calls()).toHaveLength(3);
+    await sweepNotifications(t.db, t.app.config, local("12:50"));
     expect(bodies()[3]).toContain("water level is low");
-    await close(low, local("12:50"));
+    await close(low, local("12:55"));
     expect(bodies()[4]).toContain("water level back to normal");
     expect(calls()).toHaveLength(5);
   });
@@ -172,6 +175,20 @@ describe("low water", () => {
 });
 
 describe("a send that failed", () => {
+  it("an Urgent one whose first send never finished goes out in 5 minutes, then repeats as usual", async () => {
+    await target("phone", ["urgent"]);
+    const a = await mkAlert({ openedAt: local("23:00") });
+    await sweepNotifications(t.db, t.app.config, local("23:04"));
+    expect(calls()).toHaveLength(0);
+    await sweepNotifications(t.db, t.app.config, local("23:05"));
+    expect(calls()).toHaveLength(1);
+    expect((await reload(a.id)).urgentSent).toBe(true);
+    await sweepNotifications(t.db, t.app.config, local("23:34"));
+    expect(calls()).toHaveLength(1);
+    await sweepNotifications(t.db, t.app.config, local("23:35"));
+    expect(calls()).toHaveLength(2);
+  });
+
   it("is tried again in 5 minutes, Urgent ones through their repeat", async () => {
     await target("phone", ["urgent", "warnings"]);
     fake.reply(500);
@@ -312,6 +329,29 @@ describe("who gets what", () => {
     await t.db.insert(notifyLog).values({ key: `sensor-task:${row!.id}`, state: "held", updatedAt: local("06:00") });
     await sweepNotifications(t.db, t.app.config, local("12:01"));
     expect(calls()).toHaveLength(0);
+  });
+
+  it("that top-up still goes to a service with sensor tasks but not Urgent, at night in the morning", async () => {
+    await target("both", ["urgent", "sensor_tasks"]);
+    await target("tasks-only", ["sensor_tasks"]);
+    const values = {
+      scopeType: "system",
+      scopeId: sysId,
+      kind: "top_up",
+      due: "2026-11-28",
+      source: "reading",
+      metric: "level",
+      text: "Level is low · about 2 L",
+    } as const;
+    const [day] = await t.db.insert(task).values(values).returning();
+    await notifySensorTask(t.db, t.app.config, day!.id, local("12:00"));
+    expect(calls().map((c) => c.urls)).toEqual(["ntfy://tasks-only"]);
+    await t.db.update(task).set({ state: "done" }).where(eq(task.id, day!.id));
+    const [night] = await t.db.insert(task).values(values).returning();
+    await notifySensorTask(t.db, t.app.config, night!.id, local("23:00"));
+    expect(calls()).toHaveLength(1);
+    await sweepNotifications(t.db, t.app.config, local("07:00", "2026-11-29"));
+    expect(calls().map((c) => c.urls)).toEqual(["ntfy://tasks-only", "ntfy://tasks-only"]);
   });
 
   it("a sensor task due in a few days says nothing until its day, then goes once", async () => {

@@ -36,6 +36,8 @@ const TASK_FRESH_MS = 24 * 3600_000;
 /** A send that reached no destination is tried again this often; Warnings and Node health give up after an hour. */
 const RETRY_MS = 5 * 60_000;
 const GIVE_UP_MS = 3600_000;
+/** Water above the critical mark is usually being refilled: this long to pass the low mark too before that one speaks. */
+const REFILL_MS = 5 * 60_000;
 
 const quietNow = (s: Settings, now: Date) => inQuietHours(localClock(now, s.timezone).time, s.quiet_hours);
 const mayNotify = (s: Settings, test: boolean) => !test || s.notify_test_systems;
@@ -99,7 +101,16 @@ export async function notifyAlert(
         ? await openLevelAlert(db, a, a.kind === "level_low" ? "level_critical" : "level_low")
         : null;
     // The water is still low by the other mark: that alert says when it's back to normal.
-    if (other) await db.update(alert).set({ urgentSent: true }).where(eq(alert.id, other.id));
+    if (other)
+      await db
+        .update(alert)
+        .set({
+          urgentSent: true,
+          ...(other.kind === "level_low" && {
+            notifiedAt: new Date(now.getTime() - URGENT_REPEAT_MS + REFILL_MS),
+          }),
+        })
+        .where(eq(alert.id, other.id));
     else await send(db, config, a, true);
     return;
   }
@@ -147,9 +158,12 @@ async function taskMessage(db: Executor, config: Config, t: typeof task.$inferSe
 
 const taskKey = (id: string) => `sensor-task:${id}`;
 
-/** The top-up a node's low mark opened (care/sensorTasks.ts, `onLevel`): its Urgent alert is the one message. */
-const saidByAlert = (t: typeof task.$inferSelect) =>
-  t.kind === "top_up" && t.source === "reading" && t.metric === "level";
+/**
+ * The top-up a node's low mark opened (care/sensorTasks.ts, `onLevel`) comes with an Urgent alert: a destination that
+ * gets Urgent hears that one message, and only one without it gets the task.
+ */
+const saidBy = (t: typeof task.$inferSelect): "urgent" | undefined =>
+  t.kind === "top_up" && t.source === "reading" && t.metric === "level" ? "urgent" : undefined;
 
 /**
  * Away mode holds back care reminders, never a safety check (spec 06) or a top-up a sensor asked for. A reminder that
@@ -166,7 +180,7 @@ function pausedByAway(s: Settings, t: typeof task.$inferSelect, now: Date): bool
  */
 export async function notifySensorTask(db: Executor, config: Config, taskId: string, now: Date): Promise<void> {
   const [t] = await db.select().from(task).where(eq(task.id, taskId));
-  if (t?.scopeType !== "system" || saidByAlert(t)) return;
+  if (t?.scopeType !== "system") return;
   const s = await getSettings(db, config);
   if (t.due > todayIn(s.timezone, now) || pausedByAway(s, t, now)) return;
   const [sys] = await db.select({ isTest: system.isTest }).from(system).where(eq(system.id, t.scopeId));
@@ -180,7 +194,7 @@ export async function notifySensorTask(db: Executor, config: Config, taskId: str
   }
   const m = await taskMessage(db, config, t);
   if (!m) return;
-  const r = await dispatch(db, config, m);
+  const r = await dispatch(db, config, m, saidBy(t));
   await db
     .insert(notifyLog)
     .values({ key, state: sentOk(r) ? "sent" : "failed", attempts: 1, updatedAt: now, detail: r })
@@ -201,14 +215,15 @@ export async function sweepNotifications(db: Executor, config: Config, now: Date
         isNull(alert.closedAt),
         isNull(alert.ackedAt),
         eq(alert.severity, "critical"),
-        isNotNull(alert.notifiedAt),
-        lte(alert.notifiedAt, new Date(now.getTime() - LEAK_REPEAT_MS)),
+        // Never sent at all: the server stopped during the first send. That one is tried again too.
+        lte(sql`coalesce(${alert.notifiedAt}, ${alert.openedAt})`, new Date(now.getTime() - RETRY_MS).toISOString()),
       ),
     );
   for (const a of due) {
     if (!mayNotify(s, a.test)) continue;
     const interval = repeatMsFor(a);
-    if (now.getTime() - a.notifiedAt!.getTime() < interval || (await quietedByCritical(db, a))) continue;
+    if ((a.notifiedAt && now.getTime() - a.notifiedAt.getTime() < interval) || (await quietedByCritical(db, a)))
+      continue;
     const ok = await send(db, config, a);
     await db
       .update(alert)
@@ -271,13 +286,9 @@ export async function sweepNotifications(db: Executor, config: Config, now: Date
     const id = log.key.slice("sensor-task:".length);
     const [t] = await db.select().from(task).where(eq(task.id, id));
     const fresh =
-      t &&
-      t.state === "open" &&
-      now.getTime() - t.createdAt.getTime() < TASK_FRESH_MS &&
-      !saidByAlert(t) &&
-      !pausedByAway(s, t, now);
+      t && t.state === "open" && now.getTime() - t.createdAt.getTime() < TASK_FRESH_MS && !pausedByAway(s, t, now);
     const m = fresh ? await taskMessage(db, config, t) : null;
-    const r = m ? await dispatch(db, config, m) : null;
+    const r = m ? await dispatch(db, config, m, saidBy(t!)) : null;
     await db
       .update(notifyLog)
       .set({ state: r ? (sentOk(r) ? "sent" : "failed") : "empty", attempts: 1, updatedAt: now, detail: r ?? {} })

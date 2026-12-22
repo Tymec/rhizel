@@ -9,12 +9,12 @@ import {
   ROLE_METRIC,
   type TargetMetric,
 } from "@rhizel/shared";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { SENSOR_CHECK, withActor } from "../activity/context.js";
 import { clockNow } from "../clock.js";
 import type { Config } from "../config.js";
 import type { Db, Executor } from "../db/client.js";
-import { alert, entity, node, reservoir, task } from "../db/schema.js";
+import { alert, entity, node, reservoir, site, system, task } from "../db/schema.js";
 import type { EventBus } from "../events/bus.js";
 import type { SampleRow } from "../ingest/writer.js";
 import {
@@ -285,6 +285,7 @@ export class RulesEngine {
       if (!r) return;
       systemId = r.systemId;
     }
+    if (!(await inUse(this.deps.db, b.targetType, b.targetId))) return;
     const scopeType: AlertScope = b.targetType;
     const key = `${scopeType}:${b.targetId}:${metric}`;
     const at = new Date(row.time as Date);
@@ -511,6 +512,21 @@ function rolesOf(metric: string | null): string[] {
     .map(([r]) => r);
 }
 
+/** A retired system's water is nobody's concern, unless another system still stands on the same reservoir. */
+async function inUse(db: Executor, type: "system" | "reservoir", id: string): Promise<boolean> {
+  const live = and(eq(system.id, type === "system" ? id : reservoir.systemId), ne(system.status, "retired"));
+  if (type === "system") return (await db.select({ id: system.id }).from(system).where(live).limit(1)).length > 0;
+  const own = db.select({ id: system.id }).from(reservoir).innerJoin(system, live).where(eq(reservoir.id, id));
+  if ((await own.limit(1)).length) return true;
+  const shared = db
+    .select({ id: system.id })
+    .from(site)
+    .innerJoin(system, and(eq(system.id, site.systemId), ne(system.status, "retired")))
+    .where(and(eq(site.reservoirId, id), eq(site.status, "active")));
+  return (await shared.limit(1)).length > 0;
+}
+
+/** Something still measures this here, for a system in use. */
 async function boundHere(db: Executor, type: "system" | "reservoir", id: string, roles: string[]): Promise<boolean> {
   if (!roles.length) return false;
   const rows = (await db.execute(sql`
@@ -519,7 +535,7 @@ async function boundHere(db: Executor, type: "system" | "reservoir", id: string,
         roles.map((r) => sql`${r}`),
         sql`, `,
       )}) LIMIT 1`)) as unknown as unknown[];
-  return rows.length > 0;
+  return rows.length > 0 && (await inUse(db, type, id));
 }
 
 /** The limit a value is past at this level (the nearer side). */
