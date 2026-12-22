@@ -1,3 +1,4 @@
+import type { GearBadge } from "@rhizel/shared";
 import { screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Batch } from "../src/pages/Batch";
@@ -28,7 +29,9 @@ import { mockApi, renderAt } from "./render";
 
 afterEach(() => setWide(false));
 
-const BADGE = "Heated · 27 °C";
+const BADGE = "Heater 27 °C";
+/** The icon row, a button on the pages that have "What affects it". */
+const row = (where: HTMLElement, as: "img" | "button" = "img") => within(where).getByRole(as, { name: BADGE });
 const roomApi = (extra: Record<string, unknown> = {}) =>
   mockApi({
     [`GET /api/locations/${ROOM.id}`]: ROOM,
@@ -41,7 +44,7 @@ const roomApi = (extra: Record<string, unknown> = {}) =>
   });
 const openRoom = () => renderAt(<Room />, { path: "/places/:locationId", url: `/places/${ROOM.id}` });
 
-describe("Heated badge, surface by surface", () => {
+describe("Gear icons, surface by surface", () => {
   it("the room page marks a heated vessel and not an unheated one", async () => {
     roomApi({
       "GET /api/vessels": [
@@ -51,15 +54,15 @@ describe("Heated badge, surface by surface", () => {
     });
     openRoom();
     const warm = await screen.findByRole("link", { name: /Warm tray/ });
-    expect(within(warm).getByText(BADGE)).toBeInTheDocument();
-    expect(within(screen.getByRole("link", { name: /Jar/ })).queryByText(/Heated/)).toBeNull();
+    expect(row(warm)).toBeInTheDocument();
+    expect(within(screen.getByRole("link", { name: /Jar/ })).queryByRole("img", { name: /Heater/ })).toBeNull();
   });
 
   it("a vessel with a whole-room heater only shows no badge", async () => {
     roomApi({ "GET /api/vessels": [vessel({ heated: null })], "GET /api/systems": [system({ heated: null })] });
     openRoom();
     await screen.findByRole("link", { name: /Cube tray/ });
-    expect(screen.queryByText(/Heated/)).toBeNull();
+    expect(screen.queryByRole("img", { name: /Heater/ })).toBeNull();
   });
 
   it("the area groups mark heated systems and vessels", async () => {
@@ -70,9 +73,9 @@ describe("Heated badge, surface by surface", () => {
     });
     openRoom();
     const shelf = await screen.findByRole("region", { name: "Grow shelf" });
-    expect(within(within(shelf).getByRole("link", { name: /DWC tote A/ })).getByText(BADGE)).toBeInTheDocument();
+    expect(row(within(shelf).getByRole("link", { name: /DWC tote A/ }))).toBeInTheDocument();
     const none = screen.getByRole("region", { name: /Not in an area|^$/ });
-    expect(within(within(none).getByRole("link", { name: /Cube tray/ })).getByText(BADGE)).toBeInTheDocument();
+    expect(row(within(none).getByRole("link", { name: /Cube tray/ }))).toBeInTheDocument();
   });
 
   it("the places list marks a heated system and vessel", async () => {
@@ -86,8 +89,8 @@ describe("Heated badge, surface by surface", () => {
     });
     renderAt(<Places />, { path: "/places", url: "/places" });
     const sys = await screen.findByRole("link", { name: /DWC tote A/ });
-    expect(within(sys).getByText(BADGE)).toBeInTheDocument();
-    expect(within(screen.getByRole("link", { name: /Cube tray/ })).getByText(BADGE)).toBeInTheDocument();
+    expect(row(sys)).toBeInTheDocument();
+    expect(row(screen.getByRole("link", { name: /Cube tray/ }))).toBeInTheDocument();
   });
 
   it("Propagate's vessel panel shows Heated · 27 °C", async () => {
@@ -101,7 +104,7 @@ describe("Heated badge, surface by surface", () => {
     });
     renderAt(<Propagation />, { path: "/propagation", url: "/propagation" });
     const panel = await screen.findByRole("region", { name: "Cube tray" });
-    expect(within(panel).getByText(BADGE)).toBeInTheDocument();
+    expect(row(panel)).toBeInTheDocument();
   });
 
   it("the system page shows Heated in its header", async () => {
@@ -116,10 +119,10 @@ describe("Heated badge, surface by surface", () => {
     renderAt(<System />, { path: "/systems/:id", url: `/systems/${SYS_ID}` });
     const title = await screen.findByRole("heading", { level: 1, name: "DWC tote A" });
     const head = title.closest("header") as HTMLElement;
-    expect(within(head).getByText(BADGE)).toBeInTheDocument();
+    expect(row(head, "button")).toBeInTheDocument();
     // Under the subtitle on its own line, so a long title never loses room to it.
-    expect(within(head).getByText(BADGE).closest(".page-head-badges")).not.toBeNull();
-    expect(title.contains(within(head).getByText(BADGE))).toBe(false);
+    expect(row(head, "button").closest(".page-head-badges")).not.toBeNull();
+    expect(title.contains(row(head, "button"))).toBe(false);
   });
 
   it("the vessel page shows Heated · 27 °C", async () => {
@@ -134,7 +137,7 @@ describe("Heated badge, surface by surface", () => {
     });
     renderAt(<Vessel />, { path: "/vessels/:id", url: `/vessels/${VESSEL_ID}` });
     const title = await screen.findByRole("heading", { level: 1, name: "Cube tray" });
-    expect(within(title.closest("header") as HTMLElement).getByText(BADGE)).toBeInTheDocument();
+    expect(row(title.closest("header") as HTMLElement, "button")).toBeInTheDocument();
   });
 
   it("the batch page shows its tray's Heated badge", async () => {
@@ -146,27 +149,61 @@ describe("Heated badge, surface by surface", () => {
       "GET /api/photos": [],
     });
     renderAt(<Batch />, { path: "/batches/:id", url: `/batches/${BATCH_ID}` });
-    expect(await screen.findByText(BADGE)).toBeInTheDocument();
+    expect(await screen.findByRole("img", { name: BADGE })).toBeInTheDocument();
   });
 
-  it("a plant row and the plant page show no Heated badge", async () => {
-    const p = plant({ heated: HEATED });
+  const gear = (over: Partial<GearBadge> = {}): GearBadge => ({
+    equipment_id: HEATED.equipment_id,
+    kind: "heater",
+    name: "Heat mat",
+    whole_room: false,
+    off: false,
+    setpoint_c: 27,
+    ...over,
+  });
+  const roomLight = gear({
+    equipment_id: "99999999-9999-4999-8999-999999999999",
+    kind: "light",
+    name: "Ceiling",
+    whole_room: true,
+    setpoint_c: null,
+  });
+  const plantsApi = (plants: unknown[]) =>
     mockApi({
       "GET /api/species": species,
       "GET /api/locations": [ROOM],
       "GET /api/systems": [system()],
       "GET /api/vessels": [vessel()],
-      "GET /api/plants": [p],
+      "GET /api/plants": plants,
       "GET /api/safety": safetyFixture(),
       "GET /api/alerts": [],
     });
-    renderAt(<Plants />, { path: "/plants", url: "/plants" });
-    await screen.findByRole("link", { name: new RegExp(p.name) });
-    expect(screen.queryByText(/Heated/)).toBeNull();
+
+  it("cards leave out whole-room equipment", async () => {
+    roomApi({ "GET /api/vessels": [vessel({ gear: [roomLight, gear()] })] });
+    openRoom();
+    expect(row(await screen.findByRole("link", { name: /Cube tray/ }))).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /ight/ })).toBeNull();
   });
 
-  it("the plant page shows no Heated badge either", async () => {
-    const p = plant({ heated: HEATED });
+  it("the Plants list shows icons on a plant alone in its pot, without the room's", async () => {
+    const p = plant({ gear: [roomLight, gear()] });
+    plantsApi([p]);
+    renderAt(<Plants />, { path: "/plants", url: "/plants" });
+    expect(row(await screen.findByRole("link", { name: new RegExp(p.name) }))).toBeInTheDocument();
+  });
+
+  it("plants sharing a system show no icons in the Plants list", async () => {
+    const a = plant({ name: "First", gear: [gear()] });
+    const b = plant({ id: "55555555-5555-4555-8555-555555555557", name: "Second", gear: [gear()] });
+    plantsApi([a, b]);
+    renderAt(<Plants />, { path: "/plants", url: "/plants" });
+    await screen.findByRole("link", { name: /Second/ });
+    expect(screen.queryByRole("img", { name: /Heater/ })).toBeNull();
+  });
+
+  it("the plant page shows everything reaching the plant, whole-room equipment included", async () => {
+    const p = plant({ gear: [roomLight, gear()] });
     mockApi({
       [`GET /api/plants/${p.id}`]: p,
       "GET /api/species": species,
@@ -184,6 +221,6 @@ describe("Heated badge, surface by surface", () => {
     });
     renderAt(<Plant />, { path: "/plants/:id", url: `/plants/${p.id}` });
     await screen.findByRole("heading", { level: 1, name: p.name });
-    expect(screen.queryByText(/Heated/)).toBeNull();
+    expect((await screen.findAllByRole("button", { name: "Light, heater 27 °C" })).length).toBeGreaterThan(0);
   });
 });

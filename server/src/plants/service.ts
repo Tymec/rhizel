@@ -44,6 +44,7 @@ import {
 } from "../db/schema.js";
 import { ConflictError, invalid, NotFoundError } from "../errors.js";
 import { pruneServesOf } from "../gear/equipment.js";
+import { gearOf } from "../gear/reach.js";
 import { areaNames } from "../places/areas.js";
 import { assertPlaceable } from "../places/occupancy.js";
 import { findOrCreateRoom } from "../places/rooms.js";
@@ -221,6 +222,11 @@ export async function toPlantViews(
       if (opts.detail) soil.set(r.id, await soilMoistureView(tx, r.id, now));
     }
 
+  const gear = await gearOf(
+    tx,
+    rows.map((r) => ({ type: "plant" as const, id: r.id })),
+  );
+
   return rows.map((r) => {
     const sp = speciesById.get(r.speciesId);
     const st = stageById.get(r.id)!;
@@ -254,6 +260,7 @@ export async function toPlantViews(
       ),
       dry_level: dry.get(r.id) ?? null,
       soil_moisture: soil.get(r.id) ?? null,
+      gear: gear.get(`plant:${r.id}`)?.gear ?? [],
     };
   });
 }

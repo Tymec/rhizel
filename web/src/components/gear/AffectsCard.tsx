@@ -10,6 +10,7 @@ import { Card, Row } from "../kit";
 import { useLogLight } from "../light/useLogLight";
 import { loadErrorText } from "../SaveForm";
 import { EquipmentSheet } from "./EquipmentSheet";
+import { AFFECTS_ID } from "./GearRow";
 
 const S = strings.gear.affects;
 const E = strings.gear.equipment;
@@ -57,7 +58,7 @@ export function AffectsCard({
   if (list.data?.length === 0 && !canAdd && !lux && !plantLight) return null;
   const entries = list.data ?? [];
   return (
-    <section className="stack-tight" aria-label={S.title}>
+    <section id={AFFECTS_ID} className="stack-tight" aria-label={S.title}>
       <div className="section-h">
         <h2>{S.title}</h2>
         {canAdd && locationId && (

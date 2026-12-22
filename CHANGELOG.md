@@ -13,7 +13,7 @@
 - Browse topics, in a device's sheet, listens for a few seconds and lists what your devices publish, so you pick a topic instead of typing it.
 - Pot nodes: readings make watering and top-ups due, node templates, a button you set in the app, and a dry level that learns from when you water.
 - Equipment can be a Tool (a pH pen, a meter) with its own reminders (calibrate every 14 days, clean, check) and a log of what you did; they show on Today and the equipment page, and a log made offline waits and sends later like other care. Equipment, pots and trays can have photos. Assistants get all of it, including adding photos to pots and trays and seeing which pots, trays and systems a heater warms. Backups and exports carry all of it.
-- A tray, jar or system warmed by a heater shows a Heated badge, with the heater's set point.
+- Systems, trays, seed batches and plants show small icons for the lights, heaters, pumps and fans that reach them, with a heater's set point.
 - Rooms, areas, plants, systems, trays, equipment, nodes, products, seed packets, plant kinds and seed batches can have other names: add them under Other names when you edit; Search finds plants, rooms, areas, systems and trays by them, the search on the Plants and Spaces lists does too, and assistants find everything.
 - The calibrate reminder and its notifications are now just called Calibrate, for probes and tools alike.
 - A soil-pot plant's page has a Soil moisture card in place of Readings: the pot's newest reading, its dry level and, while the probe isn't calibrated, a link to calibrate it; the assistant's get_plant has it too. A top-up due after rest days that fell entirely in quiet hours is now sent when they end.

@@ -4,7 +4,7 @@ import { Link, useParams } from "react-router";
 import { useBatch, useBatchPhotos, useLogCount, useSetBatchStatus, useVessel } from "../api/propagationQueries";
 import { useSpeciesIcons, useSpeciesList } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
-import { HeatedBadge } from "../components/HeatedBadge";
+import { GearRow, shownGear } from "../components/gear/GearRow";
 import { Card, Row, TopBar } from "../components/kit";
 import { PlantIcon } from "../components/PlantIcon";
 import { PhotoStrip } from "../components/photos/PhotoStrip";
@@ -51,9 +51,9 @@ export function Batch() {
           <div className="hero-main">
             <h1 className="hero-title">{heading}</h1>
             <div className="muted">{subline}</div>
-            {b.heated && (
+            {shownGear(b, "page").length > 0 && (
               <div className="page-head-badges">
-                <HeatedBadge heated={b.heated} />
+                <GearRow thing={b} scope="page" />
               </div>
             )}
             {b.packet ? (

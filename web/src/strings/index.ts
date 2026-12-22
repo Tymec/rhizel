@@ -13,7 +13,7 @@ import { external } from "./external";
 import { feedback } from "./feedback";
 import { gallery } from "./gallery";
 import { gear } from "./gear";
-import { heated } from "./heated";
+import { gearBadges } from "./gearBadges";
 import { kinds } from "./kinds";
 import { light } from "./light";
 import { nodes } from "./nodes";
@@ -52,7 +52,7 @@ export const strings = {
   ...sensors,
   ...safety,
   ...gallery,
-  ...heated,
+  ...gearBadges,
   ...aliases,
   ...external,
   welcome,

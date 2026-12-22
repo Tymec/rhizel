@@ -9,6 +9,7 @@ import { MoneyCard } from "../components/costs/MoneyCard";
 import { ValueChips } from "../components/external/ValueChips";
 import { Fold } from "../components/Fold";
 import { AffectsCard } from "../components/gear/AffectsCard";
+import { GearRow, shownGear } from "../components/gear/GearRow";
 import { HarvestSheet } from "../components/HarvestSheet";
 import { Icon, type IconName, PlantGlyph } from "../components/icons";
 import { Badge, Card, Row, TopBar } from "../components/kit";
@@ -181,6 +182,12 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
   // The kind of plant leads the line unless the name already says it ("Basil", "Habanero 1").
   const kind = p.name.toLowerCase().includes(p.species.common.toLowerCase()) ? null : p.species.common;
   const heroSub = [kind, p.cultivar, room, S.day(daysSince(p.acquired_at))].filter(Boolean).join(" · ");
+  // Everything reaching it, whole-room equipment included; a tap goes to "What affects it".
+  const gearLine = alive && shownGear(p, "page").length > 0 && (
+    <div className="page-head-badges">
+      <GearRow thing={p} scope="page" opens />
+    </div>
+  );
   const harvestHere = canHarvest && (hasHarvests || HARVEST_STAGES.includes(stage));
   const menu = (
     <button type="button" className="icon-button" aria-label={S.menu} onClick={() => setSheet("menu")}>
@@ -283,6 +290,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
               <div>
                 <h1 className="plant-name">{p.name}</h1>
                 <div className="muted latin">{heroSub}</div>
+                {gearLine}
                 <Lineage p={p} />
               </div>
               {chips}
@@ -344,6 +352,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
             <div className="hero-main">
               <h1 className="hero-title">{p.name}</h1>
               <div className="muted latin">{heroSub}</div>
+              {gearLine}
               <Lineage p={p} />
             </div>
           </header>

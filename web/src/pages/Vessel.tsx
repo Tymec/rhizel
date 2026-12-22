@@ -15,7 +15,7 @@ import { MoneyCard } from "../components/costs/MoneyCard";
 import { ValueChips } from "../components/external/ValueChips";
 import { SelectField, TextField } from "../components/fields";
 import { AffectsCard } from "../components/gear/AffectsCard";
-import { HeatedBadge } from "../components/HeatedBadge";
+import { GearRow, shownGear } from "../components/gear/GearRow";
 import { Icon } from "../components/icons";
 import { Card, Row, TopBar } from "../components/kit";
 import { useLogLight } from "../components/light/useLogLight";
@@ -190,9 +190,9 @@ export function Vessel() {
               </>
             )}
           </p>
-          {v.heated && (
+          {shownGear(v, "page").length > 0 && (
             <p className="page-head-badges">
-              <HeatedBadge heated={v.heated} />
+              <GearRow thing={v} scope="page" opens />
             </p>
           )}
           <p className="page-head-badges">

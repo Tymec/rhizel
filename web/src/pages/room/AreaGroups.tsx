@@ -1,7 +1,7 @@
 import type { AreaView, Rack } from "@rhizel/shared";
 import { AreaKindIcon } from "../../components/areas/AreaKindIcon";
 import { ValueChips } from "../../components/external/ValueChips";
-import { HeatedBadge } from "../../components/HeatedBadge";
+import { GearRow } from "../../components/gear/GearRow";
 import { Card, EmptyBox, Row } from "../../components/kit";
 import { useLogLight } from "../../components/light/useLogLight";
 import { strings } from "../../strings";
@@ -77,7 +77,7 @@ function Rows({ items, racks, selection }: { items: Items; racks: Rack[]; select
               </>
             }
             sub={systemSub(s)}
-            badges={<HeatedBadge heated={s.heated} />}
+            badges={<GearRow thing={s} scope="card" />}
             chevron
           />
         ),
@@ -97,7 +97,7 @@ function Rows({ items, racks, selection }: { items: Items; racks: Rack[]; select
             to={`/vessels/${v.id}`}
             title={v.name}
             sub={vesselSub(v)}
-            badges={<HeatedBadge heated={v.heated} />}
+            badges={<GearRow thing={v} scope="card" />}
             chevron
           />
         ),

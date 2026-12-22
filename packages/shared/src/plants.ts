@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { aliasesField } from "./aliases.js";
-import type { HeatedBy } from "./gear.js";
+import type { GearBadge, HeatedBy } from "./gear.js";
 import { UsesSchema } from "./gear.js";
 import type { DryLevelView, SoilMoistureView } from "./potNode.js";
 import { type Profile, ProfileSchema, SPECIES_STAGES, type Species, type SpeciesStage } from "./species.js";
@@ -414,6 +414,8 @@ export type PlantView = {
   aliases: string[];
   /** The heater that warms it (its own pick, its pot or its system), when one does. */
   heated?: HeatedBy | null;
+  /** The equipment reaching it now, for the gear icons (absent in data cached from an older server). */
+  gear?: GearBadge[];
   /** Unresolved health issues (plant rows show a badge). */
   open_issues: number;
   /** The plant it came from (a division or cutting), even when that plant has ended. */

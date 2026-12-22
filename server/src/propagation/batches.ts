@@ -47,7 +47,7 @@ import {
 } from "../db/schema.js";
 import { deleteEnvReadingsFor } from "../env/readings.js";
 import { ConflictError, invalid, NotFoundError } from "../errors.js";
-import { heatedBy } from "../gear/reach.js";
+import { gearOf } from "../gear/reach.js";
 import { retimeUses, usesData, writeUses } from "../gear/uses.js";
 import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
 import { assertPlaceable } from "../places/occupancy.js";
@@ -85,7 +85,7 @@ export async function toBatchViews(tx: Executor, rows: BatchRow[], tz = "UTC"): 
     packets.map((p) => [p.id, p.cultivar ?? (p.data as { names: { common: string } }).names.common]),
   );
 
-  const heated = await heatedBy(
+  const gear = await gearOf(
     tx,
     rows.map((r) => ({ type: "batch" as const, id: r.id })),
   );
@@ -106,7 +106,8 @@ export async function toBatchViews(tx: Executor, rows: BatchRow[], tz = "UTC"): 
     return {
       id: r.id,
       aliases: r.aliases,
-      heated: heated.get(`batch:${r.id}`) ?? null,
+      heated: gear.get(`batch:${r.id}`)?.heated ?? null,
+      gear: gear.get(`batch:${r.id}`)?.gear ?? [],
       vessel_id: r.vesselId,
       species_id: r.speciesId,
       cultivar: r.cultivar,

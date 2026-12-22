@@ -7,7 +7,7 @@ import type { Db, Executor } from "../db/client.js";
 import { location, placement, plant, seedBatch, vessel } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { pruneServesOf } from "../gear/equipment.js";
-import { heatedBy, reachChanged } from "../gear/reach.js";
+import { gearOf, reachChanged } from "../gear/reach.js";
 import { areaNames, areaWords, assertAreaIn, lockTargetArea } from "../places/areas.js";
 
 type VesselRow = typeof vessel.$inferSelect;
@@ -58,13 +58,14 @@ async function toVesselViews(tx: Executor, rows: VesselRow[]): Promise<VesselVie
       .groupBy(seedBatch.vesselId);
     for (const r of b) batches.set(r.id, r.n);
   }
-  const heated = await heatedBy(
+  const gear = await gearOf(
     tx,
     rows.map((r) => ({ type: "vessel" as const, id: r.id })),
   );
   return rows.map((r) => ({
     id: r.id,
-    heated: heated.get(`vessel:${r.id}`) ?? null,
+    heated: gear.get(`vessel:${r.id}`)?.heated ?? null,
+    gear: gear.get(`vessel:${r.id}`)?.gear ?? [],
     location_id: r.locationId,
     area_id: r.areaId,
     area_name: r.areaId ? (names.get(r.areaId) ?? null) : null,
