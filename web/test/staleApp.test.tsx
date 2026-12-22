@@ -69,6 +69,7 @@ const deps = (over: Partial<Parameters<typeof reloadIntoNewApp>[1]> = {}) => ({
   reload: vi.fn(),
   busy: () => false,
   waitMs: 10_000,
+  retryMs: 5,
   ...over,
 });
 
@@ -108,16 +109,26 @@ describe("reloadIntoNewApp", () => {
     expect(slow.reload).not.toHaveBeenCalled();
   });
 
-  it("reloads without a service worker; never while busy or without storage for its loop guard", async () => {
+  it("reloads without a service worker; never without storage for its loop guard", async () => {
     const plain = deps();
     await reloadIntoNewApp("0.3.0", plain);
     expect(plain.reload).toHaveBeenCalledTimes(1);
-    const busy = deps({ busy: () => true });
-    await reloadIntoNewApp("0.3.0", busy);
-    expect(busy.reload).not.toHaveBeenCalled();
     const noStorage = deps({ storage: undefined });
     await reloadIntoNewApp("0.3.0", noStorage);
     expect(noStorage.reload).not.toHaveBeenCalled();
+  });
+
+  it("waits while busy and reloads once, when it is quiet", async () => {
+    let busy = true;
+    const d = deps({ busy: () => busy });
+    const done = reloadIntoNewApp("0.3.0", d);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(d.reload).not.toHaveBeenCalled();
+    busy = false;
+    await done;
+    expect(d.reload).toHaveBeenCalledTimes(1);
+    await reloadIntoNewApp("0.3.0", d); // the once-per-version guard still holds
+    expect(d.reload).toHaveBeenCalledTimes(1);
   });
 
   it("tries once per version in a tab, so a failed update can't loop", async () => {
@@ -150,6 +161,26 @@ describe("useReloadWhenStale", () => {
     rerender({ v: "0.3.0" }); // a later refetch (window focus) after a deploy
     await new Promise((r) => setTimeout(r, 20));
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("holds the reload while a sheet is open, then reloads when it closes", async () => {
+    const reload = vi.spyOn(page, "reload").mockImplementation(() => {});
+    vi.useFakeTimers();
+    try {
+      const sheet = document.createElement("div");
+      sheet.setAttribute("role", "dialog");
+      document.body.append(sheet);
+      renderHook(() => useReloadWhenStale(log, "0.3.0"), { wrapper });
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(reload).not.toHaveBeenCalled();
+      sheet.remove();
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(reload).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(reload).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("reloads when the first fresh answer is a newer release", async () => {

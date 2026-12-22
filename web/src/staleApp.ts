@@ -14,9 +14,11 @@ type Deps = {
   sw: ServiceWorkerContainer | undefined;
   storage: Pick<Storage, "getItem" | "setItem"> | undefined;
   reload: () => void;
-  /** A save in flight or a field being typed in: don't throw that away. */
+  /** A save in flight, a field being typed in or a sheet open: don't throw that away. */
   busy: () => boolean;
   waitMs: number;
+  /** How often to look again while busy (the reload goes out the moment it is quiet). */
+  retryMs: number;
 };
 
 /** The new worker took over (true), or it failed to install or didn't in time (false). */
@@ -33,8 +35,8 @@ function takeover(sw: ServiceWorkerContainer, worker: ServiceWorker | null, wait
 /**
  * After a deploy the first load runs the cached app while the service worker updates in the background, so the new
  * version's "What's new" (and its fixes) would only show on the load after. Fetch the new worker, and once it has
- * taken over, reload. At most once per version in a tab, so a failed update can't loop; never while the grower is
- * saving or typing (the next launch is new anyway).
+ * taken over, reload. At most once per version in a tab, so a failed update can't loop; while the grower is saving,
+ * typing or has a sheet open it waits for a quiet moment (the reload is still just one).
  */
 export async function reloadIntoNewApp(running: string, deps: Deps = defaultDeps()): Promise<void> {
   if (!deps.storage || deps.storage.getItem(TRIED_KEY) === running) return; // no storage, no loop guard: skip
@@ -44,13 +46,18 @@ export async function reloadIntoNewApp(running: string, deps: Deps = defaultDeps
   const pending = reg?.installing ?? reg?.waiting ?? null;
   // No new worker pending: it's already in place (or there's no service worker), so a reload gets the new app.
   if (deps.sw && pending && !(await takeover(deps.sw, pending, deps.waitMs))) return;
-  if (!deps.busy()) deps.reload();
+  while (deps.busy()) await new Promise((r) => setTimeout(r, deps.retryMs));
+  deps.reload();
 }
 
 /** The page reload, as an object so tests can stub it. */
 export const page = { reload: () => window.location.reload() };
 
+/** Every sheet and dialog (Sheet, the feedback sheet) is a `role="dialog"`: open means someone may be mid-form in it. */
+const OPEN_DIALOG = '[role="dialog"], [role="alertdialog"], dialog[open]';
+
 const editing = () => {
+  if (document.querySelector(OPEN_DIALOG)) return true;
   const el = document.activeElement;
   return el instanceof HTMLElement && (el.matches("input, textarea, select") || el.isContentEditable);
 };
@@ -69,6 +76,7 @@ const defaultDeps = (): Deps => ({
   reload: () => page.reload(),
   busy: editing,
   waitMs: 10_000,
+  retryMs: 1000,
 });
 
 /**
