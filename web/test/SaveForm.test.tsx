@@ -55,10 +55,13 @@ describe("SaveForm", () => {
         .mockResolvedValueOnce(undefined);
       render(<SaveForm initial={{ name: "pw" }} onSave={onSave} render={nameField} />);
       await user.click(screen.getByRole("button", { name: strings.actions.save }));
-      expect(await screen.findByText(strings.login.wait(3))).toBeVisible();
+      const [announced, shown] = await screen.findAllByText(strings.login.wait(3));
+      expect(announced).not.toHaveAttribute("aria-hidden", "true");
+      expect(shown).toHaveAttribute("aria-hidden", "true");
       expect(screen.getByRole("button", { name: strings.actions.tryAgain })).toBeDisabled();
       await vi.advanceTimersByTimeAsync(1000);
-      expect(screen.getByText(strings.login.wait(2))).toBeVisible();
+      expect(shown).toHaveTextContent(strings.login.wait(2));
+      expect(announced).toHaveTextContent(strings.login.wait(3)); // said once, not every second
       await vi.advanceTimersByTimeAsync(2100);
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: strings.actions.save })).toBeEnabled();

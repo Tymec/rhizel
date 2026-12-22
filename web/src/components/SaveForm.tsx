@@ -81,6 +81,7 @@ export function SaveForm<T>({
       setSaving(false);
       setError(errorText(err));
       if (err instanceof ApiRequestError && err.retryAfterSec) {
+        setError(strings.login.wait(err.retryAfterSec));
         setWait(err.retryAfterSec);
         setLockedUntil(Date.now() + err.retryAfterSec * 1000);
       }

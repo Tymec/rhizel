@@ -52,6 +52,22 @@ describe("PhotoInput", () => {
     expect(calls.some((c) => c.path === "/api/photos")).toBe(false);
   });
 
+  it("a refused pick doesn't hide why the photo that was sent failed", async () => {
+    const user = userEvent.setup();
+    mockApi({ "POST /api/photos": () => httpError(400, UNREADABLE, "invalid_input") });
+    open();
+    const choose = screen.getByLabelText(strings.photo.choose);
+    await user.upload(choose, new File(["x"], "ok.jpg", { type: "image/jpeg" }));
+    const big = new File(["x"], "huge.jpg", { type: "image/jpeg" });
+    Object.defineProperty(big, "size", { value: 26 * 1024 * 1024 });
+    await user.upload(choose, big);
+    expect(screen.getByRole("alert")).toHaveTextContent(TOO_BIG);
+    await user.click(screen.getByRole("button", { name: strings.photo.upload }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(UNREADABLE));
+    await user.upload(choose, new File(["x"], "other.jpg", { type: "image/jpeg" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
   it("shows the server's words for a file it can't read, and for one a proxy refuses as too big", async () => {
     const user = userEvent.setup();
     let answer: unknown = httpError(400, UNREADABLE, "invalid_input");

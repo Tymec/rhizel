@@ -39,6 +39,7 @@ export function PhotoInput({
     const f = e.target.files?.[0];
     const problem = f ? photoSizeProblem(f) : null;
     setPickError(problem);
+    upload.reset();
     if (f && !problem) setFile(f);
     e.target.value = ""; // the same photo can be picked again
   };
@@ -60,6 +61,7 @@ export function PhotoInput({
       className="form"
       onSubmit={(e) => {
         e.preventDefault();
+        setPickError(null); // about a file that was turned down, not the one going out
         if (file) upload.mutate({ ownerType, ownerId, file, caption }, { onSuccess: () => onDone?.() });
       }}
     >

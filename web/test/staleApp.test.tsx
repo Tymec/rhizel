@@ -174,29 +174,33 @@ describe("useReloadWhenStale", () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it.each(["sheet", "form"])("holds the reload while a %s is open, then reloads on the next page", async (kind) => {
-    const reload = vi.spyOn(page, "reload").mockImplementation(() => {});
-    vi.useFakeTimers();
-    try {
-      const sheet = document.createElement(kind === "form" ? "form" : "div");
-      if (kind === "sheet") sheet.setAttribute("role", "dialog");
-      document.body.append(sheet);
-      renderHook(() => useReloadWhenStale(log, "0.3.0"), { wrapper });
-      await vi.advanceTimersByTimeAsync(5000);
-      expect(reload).not.toHaveBeenCalled();
-      sheet.remove();
-      await vi.advanceTimersByTimeAsync(1500);
-      expect(reload).not.toHaveBeenCalled();
-      window.history.pushState(null, "", "/elsewhere");
-      await vi.advanceTimersByTimeAsync(1500);
-      expect(reload).toHaveBeenCalledTimes(1);
-      await vi.advanceTimersByTimeAsync(5000);
-      expect(reload).toHaveBeenCalledTimes(1);
-    } finally {
-      window.history.pushState(null, "", "/");
-      vi.useRealTimers();
-    }
-  });
+  it.each(["sheet", "form", "form-surface"])(
+    "holds the reload while a %s is open, then reloads on the next page",
+    async (kind) => {
+      const reload = vi.spyOn(page, "reload").mockImplementation(() => {});
+      vi.useFakeTimers();
+      try {
+        const sheet = document.createElement(kind === "form" ? "form" : "div");
+        if (kind === "sheet") sheet.setAttribute("role", "dialog");
+        if (kind === "form-surface") sheet.className = kind;
+        document.body.append(sheet);
+        renderHook(() => useReloadWhenStale(log, "0.3.0"), { wrapper });
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(reload).not.toHaveBeenCalled();
+        sheet.remove();
+        await vi.advanceTimersByTimeAsync(1500);
+        expect(reload).not.toHaveBeenCalled();
+        window.history.pushState(null, "", "/elsewhere");
+        await vi.advanceTimersByTimeAsync(1500);
+        expect(reload).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(reload).toHaveBeenCalledTimes(1);
+      } finally {
+        window.history.pushState(null, "", "/");
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it("reloads when the first fresh answer is a newer release", async () => {
     const reload = vi.spyOn(page, "reload").mockImplementation(() => {});
