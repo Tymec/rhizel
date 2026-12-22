@@ -203,6 +203,9 @@ export const TreatmentInputSchema = z.object({
 });
 export const ResolveSchema = z.object({ at: TimeSchema.optional() });
 export const HealthScoreInputSchema = z.object({ score: z.number().int().min(1).max(5), at: TimeSchema.optional() });
+export type HealthScoreInput = z.infer<typeof HealthScoreInputSchema>;
+export const HealthScorePatchSchema = HealthScoreInputSchema.partial();
+export type HealthScorePatch = z.infer<typeof HealthScorePatchSchema>;
 /** `id`: a note made offline picks its own, so a photo queued on it can name its owner before either syncs. */
 export const JournalInputSchema = z.object({
   id: z.uuid().optional(),

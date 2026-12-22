@@ -276,6 +276,13 @@
   font-size: var(--fs-lg);
 }
 
+/* What the ends and middle of a 1 to 5 choice mean. */
+.score-hint {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .segmented {
   display: grid;
   grid-auto-flow: column;

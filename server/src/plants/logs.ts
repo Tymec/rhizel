@@ -4,6 +4,7 @@ import {
   type HarvestPatch,
   type HealthIssuePatch,
   type HealthIssueView,
+  type HealthScorePatch,
   harvestStats,
   recordHarvestIds,
   todayIn,
@@ -414,6 +415,34 @@ export async function addHealthScore(
       data: { score: input.score },
     });
     return row!;
+  });
+}
+
+export async function patchHealthScore(
+  db: Db,
+  plantId: string,
+  scoreId: string,
+  input: HealthScorePatch,
+): Promise<{ id: string; time: string; score: number }> {
+  return db.transaction(async (tx) => {
+    const owned = and(eq(healthScore.id, scoreId), eq(healthScore.plantId, plantId));
+    const [old] = await tx.select().from(healthScore).where(owned).for("update");
+    if (!old) throw new NotFoundError("No such health score");
+    const set = { score: input.score, time: input.at === undefined ? undefined : when(input.at) };
+    const [row] =
+      set.score === undefined && set.time === undefined
+        ? [old]
+        : await tx.update(healthScore).set(set).where(owned).returning();
+    const view = (r: typeof old) => ({ time: r.time.toISOString(), score: r.score });
+    const diff = changes(view(old), view(row!), ["time", "score"]);
+    if (diff)
+      await record(tx, {
+        action: "health_score.update",
+        ...(await plantTarget(tx, plantId)),
+        entry: { type: "health_score", id: scoreId },
+        data: { score: row!.score, changes: diff },
+      });
+    return { id: scoreId, ...view(row!) };
   });
 }
 

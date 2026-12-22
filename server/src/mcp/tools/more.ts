@@ -16,7 +16,7 @@ import { scopeTimeline } from "../../care/timeline.js";
 import { createRack, patchRack } from "../../places/racks.js";
 import { patchLocation } from "../../places/rooms.js";
 import { changeLayout, patchSystem } from "../../places/service.js";
-import { addHealthScore, addTreatment } from "../../plants/logs.js";
+import { addHealthScore, addTreatment, patchHealthScore } from "../../plants/logs.js";
 import { plantTimeline } from "../../plants/timeline.js";
 import { timezoneFor } from "../../settings/service.js";
 import { getSpecies, updateSpecies } from "../../species/service.js";
@@ -162,6 +162,18 @@ export function registerMoreTools(server: McpServer, { db, config }: McpDeps): v
       annotations: WRITE,
     },
     ({ plant_id, score, at: t }) => run(async () => addHealthScore(db, plant_id, { score, at: await when(t) })),
+  );
+
+  server.registerTool(
+    "update_health_score",
+    {
+      title: "Update health score",
+      description: "Correct a logged health score: the score, the time, or both. The id comes from the history tool.",
+      inputSchema: { plant_id: z.uuid(), id: z.uuid(), score: z.number().int().min(1).max(5).optional(), at },
+      annotations: WRITE,
+    },
+    ({ plant_id, id, score, at: t }) =>
+      run(async () => patchHealthScore(db, plant_id, id, { score, at: await when(t) })),
   );
 
   // ------------------------------------------------------------------------------------------ places

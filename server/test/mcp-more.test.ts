@@ -75,6 +75,17 @@ describe("MCP: more write tools", () => {
     expect(tr.id).toBeTruthy();
     const score = await okCall("log_health_score", { plant_id: p.id, score: 4 });
     expect(score.id).toBeTruthy();
+    const fixed = await okCall("update_health_score", {
+      plant_id: p.id,
+      id: score.id,
+      score: 2,
+      at: "2026-11-20T18:00",
+    });
+    expect(fixed).toMatchObject({ id: score.id, score: 2 });
+    expect(await okCall("update_health_score", { plant_id: p.id, id: score.id, score: 3 })).toMatchObject({
+      score: 3,
+      time: fixed.time,
+    });
     const got = await okCall("get_plant", { id: p.id });
     expect(got.open_health_issues[0].treatments).toEqual([expect.objectContaining({ what: "Wiped off by hand" })]);
   });

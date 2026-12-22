@@ -1,4 +1,4 @@
-import type { EndStatus, PlantView, TimelineEvent } from "@rhizel/shared";
+import { type EndStatus, type PlantView, relTime, type TimelineEvent } from "@rhizel/shared";
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useHarvests, useHealthIssues, usePlant, useTimeline } from "../api/plantQueries";
@@ -53,6 +53,7 @@ import {
   TreatmentForm,
 } from "./plant/forms";
 import { HarvestCard, HeroStats } from "./plant/harvest";
+import { LooksForm, newestScore, scoreOf } from "./plant/looks";
 import { MoveSheet } from "./plant/MoveSheet";
 import { Lineage, ModifierChips, MoreModifiers, SettlingSheet } from "./plant/modifiers";
 
@@ -65,6 +66,7 @@ type SheetName =
   | "note"
   | "photo"
   | "health"
+  | "looks"
   | "stage"
   | "move"
   | "more"
@@ -111,6 +113,8 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
   const where = !pl ? strings.plants.notPlaced : pl.type === "vessel" ? pl.vessel_name : pl.system_name;
   const total = harvests.data?.stats.total_weight_g ?? 0;
   const events = timeline.data ?? [];
+  const looks = newestScore(events);
+  const looksShort = looks && strings.looks.short(scoreOf(looks));
   const latestPhoto = events.find((e) => e.kind === "photo") ?? null;
   const openPhoto = (img: React.ReactNode) =>
     latestPhoto ? (
@@ -233,6 +237,14 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
           sub={strings.plants.stage}
           side={<span className="plant-row-change">{S.change}</span>}
           onClick={() => setSheet("stage")}
+        />
+      )}
+      {timeline.data && (looks || alive) && (
+        <Row
+          title={looks ? `${looksShort} · ${strings.looks.ago(relTime(looks.time))}` : strings.looks.notYet}
+          sub={strings.looks.title}
+          side={alive && <span className="plant-row-change">{looks ? S.change : strings.looks.log}</span>}
+          onClick={alive ? () => setSheet("looks") : undefined}
         />
       )}
     </Card>
@@ -389,6 +401,9 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
       <Sheet open={sheet === "health"} title={strings.plant.healthTitle} sub={p.name} onClose={close}>
         <HealthForm plantId={p.id} onDone={close} />
       </Sheet>
+      <Sheet open={sheet === "looks"} title={strings.looks.title} sub={p.name} onClose={close}>
+        <LooksForm plantId={p.id} onDone={close} />
+      </Sheet>
       <Sheet open={sheet === "stage"} title={strings.plant.stageTitle} sub={p.name} onClose={close}>
         {species && <StageForm p={p} stages={species.stages} onDone={close} />}
       </Sheet>
@@ -452,6 +467,12 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
                   onClick={() => setSheet("stage")}
                 />
               )}
+              <Tile
+                icon="eye"
+                label={strings.looks.title}
+                sub={looks ? `${looksShort} · ${relTime(looks.time)}` : undefined}
+                onClick={() => setSheet("looks")}
+              />
             </div>
           </section>
           <Card>

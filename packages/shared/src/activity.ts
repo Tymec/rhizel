@@ -53,6 +53,7 @@ export const ACTIVITY_ACTIONS = [
   "treatment.add",
   "treatment.delete",
   "health_score.add",
+  "health_score.update",
   "health_score.delete",
   "journal.add",
   "journal.update",

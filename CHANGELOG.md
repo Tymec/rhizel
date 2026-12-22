@@ -2,6 +2,7 @@
 
 ## Coming next
 
+- Note how a plant looks, from 1 to 5: How it looks in More care or About this plant, and tap a score in History to correct it. Assistants can correct it too.
 - Ended a plant by mistake, or it recovered? Undo on the message puts it straight back, and Bring back on the ended plant's page returns it with its history, in its old place or not placed. Assistants can do it too.
 - External devices: read sensors and smart plugs from your MQTT broker. Add a device under Settings, pick which place or equipment each value belongs to, and the value shows as a chip on its page, in the light line and on a chart that says where it comes from. A plug that reports watts can count an equipment's energy instead of the estimate.
 - A soil moisture sensor on your broker can say when a soil pot needs water: watering is due at the plant's dry level, and the plant's Soil moisture card shows the reading and which device it is from.

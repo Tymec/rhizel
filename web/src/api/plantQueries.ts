@@ -9,6 +9,8 @@ import type {
   HarvestView,
   HealthIssuePatch,
   HealthIssueView,
+  HealthScoreInput,
+  HealthScorePatch,
   ImportPreview,
   MoveResult,
   PlacementTarget,
@@ -139,6 +141,16 @@ export const usePatchJournal = (id: string, entryId: string) =>
   useLog<{ text?: string }, unknown>(id, `/journal/${entryId}`, "PATCH");
 export const usePatchHarvest = (id: string, harvestId: string) =>
   useLog<HarvestPatch, Harvest>(id, `/harvests/${harvestId}`, "PATCH");
+
+export const useAddHealthScore = (id: string) =>
+  useLog<HealthScoreInput, { id: string }>(id, "/health-scores", "POST", (h) => ({
+    id: "pending:health_score",
+    time: h.at ?? now(),
+    kind: "health_score",
+    data: { score: h.score },
+  }));
+export const usePatchHealthScore = (id: string, scoreId: string) =>
+  useLog<HealthScorePatch, unknown>(id, `/health-scores/${scoreId}`, "PATCH");
 
 export function useAddTreatment(id: string) {
   const qc = useQueryClient();
