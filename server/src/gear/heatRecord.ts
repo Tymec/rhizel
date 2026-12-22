@@ -61,6 +61,7 @@ async function recordedRuns(
     .from(activity)
     .where(
       and(
+        eq(activity.targetType, "equipment"),
         eq(activity.action, "equipment.update"),
         inArray(activity.targetId, ids),
         isNotNull(sql`${activity.data}#>'{changes,setpoint_c}'`),
@@ -112,6 +113,7 @@ async function archivedSpells(tx: Executor, vesselIds: string[]): Promise<Map<st
     .from(activity)
     .where(
       and(
+        eq(activity.targetType, "vessel"),
         eq(activity.action, "vessel.update"),
         inArray(activity.targetId, vesselIds),
         isNotNull(sql`${activity.data}#>'{changes,status}'`),
@@ -141,7 +143,13 @@ async function heatOfTrays(tx: Executor, vesselIds: string[]) {
   const deleted = await tx
     .select({ name: activity.targetLabel, heat: sql<KeptRun[]>`${activity.data}->'heat'` })
     .from(activity)
-    .where(and(eq(activity.action, "equipment.delete"), isNotNull(sql`${activity.data}->'heat'`)));
+    .where(
+      and(
+        eq(activity.targetType, "equipment"),
+        eq(activity.action, "equipment.delete"),
+        isNotNull(sql`${activity.data}->'heat'`),
+      ),
+    );
   for (const d of deleted)
     for (const k of d.heat) {
       if (!trays.has(k.vessel_id)) continue;
@@ -303,7 +311,10 @@ async function recordOf(tx: Executor, speciesId: string, tz: string) {
   const views = new Map((await toBatchViews(tx, rows, tz)).map((v) => [v.id, v]));
   const heat = await heatOfBatches(tx, rows, views, tz);
   const all = rows.map((r) => ({ view: views.get(r.id)!, heat: heat.get(r.id)! }));
-  const counted = all.filter((b) => b.view.counts.length > 0);
+  // A batch still waiting for its first sprout says nothing yet; one that is done with none up does.
+  const counted = all.filter(
+    ({ view }) => view.counts.length > 0 && (view.status !== "active" || view.counts.some((c) => c.sprouted > 0)),
+  );
   const of = (c: HeatClass) => counted.filter((b) => b.heat.class === c);
   const sides = [groupOf(of("on_heat")), groupOf(of("no_heat"))] as const;
   const enough = sides.every((g) => g.batches >= HEAT_COMPARE_MIN.batches && g.sown >= HEAT_COMPARE_MIN.seeds);

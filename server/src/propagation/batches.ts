@@ -50,6 +50,7 @@ import {
 } from "../db/schema.js";
 import { deleteEnvReadingsFor } from "../env/readings.js";
 import { ConflictError, invalid, NotFoundError } from "../errors.js";
+import { lockTrayHeaters } from "../gear/heat.js";
 import { gearOf } from "../gear/reach.js";
 import { retimeUses, usesData, writeUses } from "../gear/uses.js";
 import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
@@ -358,6 +359,9 @@ export async function addCount(db: Db, id: string, input: BatchCount, tz = "UTC"
   // Grouped: the count can open a reminder on its tray.
   return inGroupWhen(true, () =>
     db.transaction(async (tx) => {
+      // Before the batch, in the order a move locks them: the reminder must not open for heat that is just leaving.
+      const [at] = await tx.select({ vesselId: seedBatch.vesselId }).from(seedBatch).where(eq(seedBatch.id, id));
+      if (at) await lockTrayHeaters(tx, at.vesselId);
       const [row] = await tx.select().from(seedBatch).where(eq(seedBatch.id, id)).for("update");
       if (!row) throw new NotFoundError("No such seed batch");
       if (input.sprouted > row.sownCount) throw invalid(`Sprouted can't be more than the ${row.sownCount} sown`);

@@ -108,7 +108,7 @@ export type HeatComparison = {
   no_heat: HeatGroup;
   /** Both sides have HEAT_COMPARE_MIN batches and seeds. */
   enough: boolean;
-  /** Batches on neither side: on heat part of the time, heat not known, no count saved yet. */
+  /** Batches on neither side: on heat part of the time, heat not known, not counted yet or nothing up yet. */
   left_out: { part: number; not_known: number; not_counted: number };
 };
 

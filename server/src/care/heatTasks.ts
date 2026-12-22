@@ -160,5 +160,20 @@ export async function undoTakenOff(tx: Executor, row: TaskRow, maintenanceId: st
   await putTrayBack(tx, row.scopeId, (done?.data as { off_heat?: HeatChange[] } | undefined)?.off_heat ?? []);
   // No longer the grower's answer for that batch.
   await tx.update(task).set({ closedBy: null, maintenanceId: null }).where(eq(task.id, row.id));
-  return !(await otherHeatTask(tx, row)) && (await readyBatch(tx, row.scopeId, row.batchId)) !== null;
+  if (await otherHeatTask(tx, row)) return false;
+  const ready = await readyBatch(tx, row.scopeId, row.batchId);
+  // Its own batch can have left the tray since: then it is about the one that is still ready.
+  if (ready && ready.id !== row.batchId) await tx.update(task).set({ batchId: ready.id }).where(eq(task.id, row.id));
+  return ready !== null;
+}
+
+/** After a count is undone: done or skip was an answer to a count that is gone, so a later count may ask again. */
+export async function heatAfterCountUndone(tx: Executor, batch: typeof seedBatch.$inferSelect): Promise<void> {
+  const [view] = await toBatchViews(tx, [batch]);
+  if ((view?.germination_rate ?? 0) <= 0.5)
+    await tx
+      .update(task)
+      .set({ closedBy: null })
+      .where(and(eq(task.source, "heat"), eq(task.batchId, batch.id), eq(task.closedBy, "grower")));
+  await settleHeatTasks(tx);
 }

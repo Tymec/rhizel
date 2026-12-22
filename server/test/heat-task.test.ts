@@ -232,6 +232,37 @@ describe("take off heat: answering it", () => {
     expect(await due()).toEqual([]);
   });
 
+  it("undo with its batch closed since asks about the batch that is still ready", async () => {
+    const { batch, task: x } = await ready();
+    const other = await sow(v);
+    await count(other.id, 12);
+    const done = await c.ok("POST", `/api/tasks/${x.id}/done`, {}, 201);
+    await c.ok("PATCH", `/api/seed-batches/${batch.id}`, { status: "done" });
+    await c.ok("DELETE", `/api/maintenance/${done.maintenance_id}`, undefined, 204);
+    expect(await due()).toMatchObject([{ id: x.id, hint: "12 of 12 tomato seeds are up" }]);
+  });
+
+  it("an answer to a count that is undone doesn't silence the batch", async () => {
+    const { batch, task: x } = await ready();
+    await c.ok("POST", `/api/tasks/${x.id}/done`, {}, 201);
+    const all = (await c.ok("GET", "/api/activity?limit=20")).entries as ActivityEntry[];
+    await c.ok("POST", `/api/activity/${all.find((a) => a.action === "batch.count")!.id}/undo`, {});
+    await warms(mat, [tray(v)]);
+    expect(await due()).toEqual([]);
+    await count(batch.id, 12);
+    expect(await due()).toHaveLength(1);
+  });
+
+  it("a count saved while the mat moves away leaves no task behind", async () => {
+    const next = (await c.vessel(room)).id;
+    for (let i = 0; i < 12; i++) {
+      await warms(mat, [tray(v)]);
+      const b = await sow(v);
+      await Promise.all([count(b.id, 12), warms(mat, [tray(next)])]);
+      expect(await due(), `round ${i}`).toEqual([]);
+    }
+  });
+
   it("skip silences it for that batch only", async () => {
     const { batch, task: x } = await ready();
     await c.ok("POST", `/api/tasks/${x.id}/skip`, {}, 204);

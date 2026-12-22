@@ -220,7 +220,18 @@ export async function takeTrayOff(tx: Executor, vesselId: string): Promise<HeatC
 /** Locks the heaters under a tray before anything else is: a move locks its heater first too, so they can't deadlock. */
 export async function lockTrayHeaters(tx: Executor, vesselId: string): Promise<void> {
   const { on } = await trayHeat(tx, vesselId);
-  for (const id of on.map((h) => h.equipment_id).sort()) await lockHeater(tx, id);
+  if (!on.length) return;
+  await tx
+    .select({ id: equipment.id })
+    .from(equipment)
+    .where(
+      inArray(
+        equipment.id,
+        on.map((h) => h.equipment_id),
+      ),
+    )
+    .orderBy(asc(equipment.id))
+    .for("update");
 }
 
 /**

@@ -219,7 +219,8 @@ describe("comparing a plant kind's batches", () => {
     expect(few.enough).toBe(false);
     for (const g of [few.on_heat, few.no_heat]) expect(g).toMatchObject({ rate: null, days_to_first_sprout: null });
 
-    await counted(s, true, 1, 0, 6);
+    const last = await counted(s, true, 1, 0, 6);
+    await ok("PATCH", `/api/seed-batches/${last.id}`, { status: "done" });
     const c = await compare(s);
     expect(c).toMatchObject({
       species_id: s,
@@ -251,12 +252,31 @@ describe("comparing a plant kind's batches", () => {
     await takeOff(v.id);
     go(10);
     for (const id of [part, old])
-      await t.db.insert(batchCount).values({ batchId: id, time: new Date(), sprouted: 0, alive: 0 });
+      await t.db
+        .insert(batchCount)
+        .values({ batchId: id, time: new Date(`${addDays(DAY0, 10)}T12:00:00Z`), sprouted: 1, alive: 1 });
     expect(await compare(s)).toMatchObject({
       on_heat: { batches: 0 },
       no_heat: { batches: 0 },
       left_out: { part: 1, not_known: 1, not_counted: 1 },
     });
+  });
+
+  it("a batch still waiting for its first sprout is left out; one done with none up counts", async () => {
+    const s = "citrullus-lanatus";
+    await counted(s, true, 10, 9, 5);
+    await counted(s, true, 10, 9, 5);
+    await counted(s, false, 10, 5, 9);
+    await counted(s, false, 10, 5, 9);
+    go(0);
+    const v = await vessel(await room());
+    await heater((await ok("GET", `/api/vessels/${v.id}`)).location_id, [tray(v.id)]);
+    const fresh = await sow(v.id, 0, 40, s);
+    go(2);
+    await ok("POST", `/api/seed-batches/${fresh}/counts`, { sprouted: 0, alive: 0 });
+    expect(await compare(s)).toMatchObject({ on_heat: { batches: 2, rate: 0.9 }, left_out: { not_counted: 1 } });
+    await ok("PATCH", `/api/seed-batches/${fresh}`, { status: "done" });
+    expect(await compare(s)).toMatchObject({ on_heat: { batches: 3, rate: 0.3 }, left_out: { not_counted: 0 } });
   });
 
   it("an unknown kind is a 404", async () => {
