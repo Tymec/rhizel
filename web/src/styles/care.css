@@ -167,15 +167,47 @@
   }
 }
 .task-main {
+  position: relative;
   display: grid;
   min-width: 0;
   padding: 8px 4px;
-  border: 0;
-  background: none;
   color: var(--text);
   font: inherit;
   text-align: left;
+}
+/* The tap target is the whole cell. The words let taps through; the names in them are links above it. */
+.task-tap {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
   cursor: pointer;
+}
+.task-tap:disabled {
+  cursor: default;
+}
+.task-main > :not(.task-tap) {
+  pointer-events: none;
+}
+.task-main a {
+  position: relative;
+  z-index: 1;
+  pointer-events: auto;
+  /* Inside the name: the line around it clips, and would cut an outer ring off. */
+  outline-offset: -2px;
+}
+/* Touch: a taller target around the name, growing away from the row's other line so a tap on that line still logs the
+   task. The negative margins keep the lines where they are. */
+@media (pointer: coarse) {
+  .task-main .kit-row-title a {
+    padding: 10px 0 2px;
+    margin: -10px 0 -2px;
+  }
+  .task-sub a {
+    padding: 2px 0 10px;
+    margin: -2px 0 -10px;
+  }
 }
 /* The task's second line: where, then when. It wraps as whole pieces, so a long system name is never cut off and
    two rows for two systems never read the same. Each piece carries its dot in its left padding; the row is pulled
@@ -184,7 +216,7 @@
   display: flex;
   flex-wrap: wrap;
   margin-left: -0.8em;
-  clip-path: inset(0 0 0 0.8em);
+  clip-path: inset(-14px 0 -14px 0.8em);
 }
 .task-sub > span {
   position: relative;
@@ -217,7 +249,6 @@
 }
 .task-done .task-main {
   opacity: 0.6;
-  cursor: default;
 }
 .task-leaving .task-check {
   background: var(--accent);

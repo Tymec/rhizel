@@ -1,5 +1,5 @@
 import { daysBetween, dueText, type TaskView, todayIn } from "@rhizel/shared";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useNotWatched, useSettings, useTaskAction, useTasks, useUndoCare } from "../api/careQueries";
 import { useUnseenAlerts } from "../api/sensorQueries";
@@ -35,14 +35,20 @@ const oneTap = (t: TaskView) =>
 
 /** A pot with one plant is named after the plant; the pot is the secondary text. */
 const subject = (t: TaskView) => t.plant ?? t.scope.name;
-const where = (t: TaskView) =>
-  [
-    t.plant && t.plant !== t.scope.name ? t.plant : null,
-    t.scope.name,
-    t.scope.type === "equipment" ? t.scope.room : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+/** The page of the thing a task is about (a plant task is the plant's own; a pot or jar task is the pot's). */
+const SCOPE_PATH = { system: "systems", vessel: "vessels", plant: "plants", equipment: "equipment" } as const;
+const scopeTo = (t: TaskView) => `/${SCOPE_PATH[t.scope.type]}/${t.scope.id}`;
+/** Where a task is: the plant (when it is not the pot's own name), the pot, tray or equipment as a link, and the room of equipment. */
+function Where({ t }: { t: TaskView }) {
+  const parts: ReactNode[] = [];
+  if (t.plant && t.plant !== t.scope.name) parts.push(t.plant);
+  parts.push(<ScopeLink key="scope" t={t} />);
+  if (t.scope.type === "equipment" && t.scope.room) parts.push(t.scope.room);
+  return parts.flatMap((p, i) => (i ? [" · ", p] : [p]));
+}
+const ScopeLink = ({ t }: { t: TaskView }) => <Link to={scopeTo(t)}>{t.scope.name}</Link>;
+/** The name a row leads with is the pot's own (no plant, or one named like the pot), so it can be the link. */
+const namedAfterScope = (t: TaskView) => !t.plant || t.plant === t.scope.name;
 const taskLabel = (t: TaskView) => trayWords(t) ?? kindLabel(t.kind, t.text);
 const what = (t: TaskView) => `${taskLabel(t)} · ${subject(t)}`;
 const when = (t: TaskView, today: string) =>
@@ -340,6 +346,7 @@ function TaskRow({
       reduced ? 0 : 200,
     );
   };
+  const whenId = useId();
   const later = (a: { action: "snooze"; days: number } | { action: "skip" }) => {
     setMenu(false);
     action.mutate({ task: t, ...a }, { onError: (err) => toast.show(errorText(err)) });
@@ -367,21 +374,32 @@ function TaskRow({
       >
         <Icon name="check" size={18} />
       </button>
-      <button type="button" className="task-main" disabled={doneToday} onClick={() => (oneTap(t) ? check() : onLog(t))}>
-        <span className="kit-row-title">{byTask ? subject(t) : taskLabel(t)}</span>
+      {/* The whole cell taps like a button; the names in it are links above the button, so they open their page instead. */}
+      <div className="task-main">
+        <button
+          type="button"
+          className="task-tap"
+          aria-label={label}
+          aria-describedby={whenId}
+          disabled={doneToday}
+          onClick={() => (oneTap(t) ? check() : onLog(t))}
+        />
+        <span className="kit-row-title">
+          {!byTask ? taskLabel(t) : namedAfterScope(t) ? <ScopeLink t={t} /> : subject(t)}
+        </span>
         {/* Two lines, nothing cut off: the task, then where and when (style guide §4.2). */}
         <span className="kit-row-sub task-sub">
-          {(!byTask || (t.plant && t.plant !== t.scope.name)) && (
-            <span className="task-where">{byTask ? t.scope.name : where(t)}</span>
+          {(!byTask || !namedAfterScope(t)) && (
+            <span className="task-where">{byTask ? <ScopeLink t={t} /> : <Where t={t} />}</span>
           )}
-          <span className={t.state === "overdue" ? "task-late" : undefined}>
+          <span id={whenId} className={t.state === "overdue" ? "task-late" : undefined}>
             {[doneToday ? strings.today.doneToday : null, when(t, today), t.hint].filter(Boolean).join(" · ")}
           </span>
         </span>
         {t.settling && t.kind === "water" && (
           <Badge tone="ok">{strings.settling.taskBadge(t.settling.plant, t.settling.day, t.settling.days)}</Badge>
         )}
-      </button>
+      </div>
       <Icon name={CARE_ICON[t.kind]} size={18} />
       <button type="button" className="icon-button" aria-label={strings.today.more} onClick={() => setMenu(true)}>
         <Icon name="more" size={18} />

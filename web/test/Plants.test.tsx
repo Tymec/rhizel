@@ -132,6 +132,27 @@ describe("Plants list", () => {
     renderAt(<Plants />, { path: "/plants", url: "/plants" });
     await userEvent.type(await screen.findByRole("searchbox"), "trailer");
     expect(screen.getByText("Ivy")).toBeInTheDocument();
+    expect(screen.getByText(strings.search.alsoCalled("Kitchen trailer"))).toBeInTheDocument();
     expect(screen.queryByText("Habanero 1")).toBeNull();
+  });
+
+  it("names the other name only when no name the row shows matched", async () => {
+    mockApi({
+      "GET /api/species": species,
+      "GET /api/locations": [ROOM],
+      "GET /api/systems": [single(JAR, "Blue vase", "water_culture")],
+      "GET /api/vessels": [],
+      "GET /api/plants": [
+        { ...inPot("33333333-3333-4333-8333-333333333302", "Ivy", JAR, "Blue vase"), aliases: ["Kitchen trailer"] },
+      ],
+      "GET /api/safety": safetyFixture(),
+      "GET /api/alerts": [],
+    });
+    renderAt(<Plants />, { path: "/plants", url: "/plants" });
+    const box = await screen.findByRole("searchbox");
+    expect(screen.queryByText(/Also called/)).toBeNull();
+    await userEvent.type(box, "ivy");
+    expect(screen.getByText("Ivy")).toBeInTheDocument();
+    expect(screen.queryByText(/Also called/)).toBeNull();
   });
 });
