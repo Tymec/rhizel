@@ -140,7 +140,7 @@ Tells the user **what to do and when** for every reservoir, plant and node. It a
 | Interval since the last matching care log (`every_days`, optionally learned) | Change every 14 d. Calibrate pH every 21 d. Water a soil pot every N days, learned from logged waterings. | built |
 | Manual reading | The user logs pH 6.7 while mixing → an immediate `ph_adjust` task | built |
 | Custom one-off / recurring | "Wipe the houseplant's leaves every 3 weeks" | built |
-| Sensor / alert | `level_low` → top up, beside its Urgent alert (§4) (the timed top-up steps aside while a node watches the level). pH 6.6 > 6.3 for 10 min → "pH 6.6 · target 5.8–6.3 · about 1.2 ml pH Down for 18 L". The same task a hand reading makes; a hand reading in range closes it; after the grower closes one it waits 30 min (mixing); "calibrate the probe" when the pen and the node disagree twice in a day. | built, M5a |
+| Sensor / alert | `level_low` → top up, beside its Urgent alert (§4) (the timed top-up steps aside while a node watches the level, and is back while that node is offline or its sensor has an open `level_fault`). pH 6.6 > 6.3 for 10 min → "pH 6.6 · target 5.8–6.3 · about 1.2 ml pH Down for 18 L". The same task a hand reading makes; a hand reading in range closes it; after the grower closes one it waits 30 min (mixing); "calibrate the probe" when the pen and the node disagree twice in a day. | built, M5a |
 | Estimate | Kratky: litres per day, learned from logged refills → "the Kratky bucket reaches MIN around Thursday" | later |
 | Stage / date | 10 d after transplant: "check the roots, lower to NORMAL once they reach the water" | later |
 

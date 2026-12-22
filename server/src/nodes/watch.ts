@@ -27,6 +27,8 @@ type Row = {
   pot_trigger: Trigger | null;
   verified_at: string | Date | null;
   quality: string | null;
+  /** Its level sensor has an open `level_fault` alert. */
+  faulty: boolean;
 };
 
 const date = (v: string | Date | null) => (v ? new Date(v) : null);
@@ -36,7 +38,9 @@ async function rows(db: Executor): Promise<Row[]> {
   return (await db.execute(sql`
     SELECT CASE WHEN b.target_type = 'system' THEN b.target_id ELSE r.system_id END AS system_id,
       s.type AS system_type, b.role, n.id AS node_id, n.name AS node_name, n.power, n.status, n.conn, n.conn_at,
-      n.next_wake_at, n.last_seen_at, n.report_s, n.pot_trigger, b.verified_at, q.quality
+      n.next_wake_at, n.last_seen_at, n.report_s, n.pot_trigger, b.verified_at, q.quality,
+      EXISTS (SELECT 1 FROM alert a WHERE b.role = 'level_low' AND a.kind = 'level_fault' AND a.scope_type = 'node'
+        AND a.scope_id = b.node_id AND a.metric = b.entity_id AND a.closed_at IS NULL) AS faulty
     FROM binding b JOIN node n ON n.id = b.node_id
     LEFT JOIN reservoir r ON b.target_type = 'reservoir' AND r.id = b.target_id
     LEFT JOIN system s ON b.target_type = 'system' AND s.id = b.target_id
@@ -85,8 +89,9 @@ function notWatchingReason(r: Row, now: Date): WatchView["reason"] {
 
 /**
  * The care kinds a node decides now, per system: their timed task steps aside (MG design, Behaviour). A unit's
- * `level_low` watches `top_up` while the node is live (as before); a pot node's calibrated moisture on a soil pot
- * watches `water`, its verified float on the other passive pots `top_up`, while live and its trigger is on.
+ * `level_low` watches `top_up` while the node is live and the sensor has no open fault alert; a pot node's
+ * calibrated moisture on a soil pot watches `water`, its verified float on the other passive pots `top_up`, while
+ * live and its trigger is on.
  */
 export async function watchedKinds(db: Executor, now: Date): Promise<Map<string, Set<CareKind>>> {
   const out = new Map<string, Set<CareKind>>();
@@ -98,7 +103,7 @@ export async function watchedKinds(db: Executor, now: Date): Promise<Map<string,
   for (const r of await rows(db)) {
     if (!r.system_id) continue;
     if (r.role === "level_low") {
-      if (live(r, now)) add(r.system_id, "top_up");
+      if (live(r, now) && !r.faulty) add(r.system_id, "top_up");
       continue;
     }
     const pot = potBinding(r);

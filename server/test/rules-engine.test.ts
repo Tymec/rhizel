@@ -2,6 +2,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { activity, alert, node, nodeEvent, reservoir, site, system } from "../src/db/schema.js";
 import { EventBus } from "../src/events/bus.js";
+import { watchedKinds } from "../src/nodes/watch.js";
 import type { AlertChange, AlertRow } from "../src/rules/alerts.js";
 import { alertView } from "../src/rules/alerts.js";
 import { RulesEngine } from "../src/rules/engine.js";
@@ -433,14 +434,18 @@ describe("a level sensor in fault", () => {
 
   it("opens one warning after 5 minutes, repeats nothing, and closes at the next good value", async () => {
     const { nid, sys } = await attach("unit");
+    // The timed top-up steps aside while the sensor watches the level, and is back while it is in fault.
+    const watches = async (min: number) => (await watchedKinds(t.db, at(min))).get(sys.id)?.has("top_up") ?? false;
     await feed(nid, "level_low", 1, 0);
     await feed(nid, "level_low", 0, 1, "fault");
     await sweep(5);
+    expect(await watches(5)).toBe(true);
     expect(await faults(nid)).toHaveLength(0);
     await sweep(6);
     const [a] = await faults(nid);
     expect(a).toMatchObject({ scopeType: "node", metric: "level_low", severity: "warning", value: null });
     expect((await alertView(t.db, a!)).scope.system_ids).toEqual([sys.id]);
+    expect(await watches(6)).toBe(false);
     await feed(nid, "level_low", 0, 7, "fault");
     await event(nid, "fault", 8);
     await sweep(20);
@@ -449,6 +454,7 @@ describe("a level sensor in fault", () => {
     expect(await openAlerts(await reservoirOf(sys.id))).toHaveLength(0);
     await feed(nid, "level_low", 1, 21);
     expect(await faults(nid)).toHaveLength(0);
+    expect(await watches(21)).toBe(true);
     expect(faultsSent(nid)).toEqual(["opened", "closed"]);
   });
 
