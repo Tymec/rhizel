@@ -111,7 +111,7 @@ export function registerSensorTools(server: McpServer, { db, bus }: McpDeps): vo
     {
       title: "List alerts",
       description:
-        "Sensor alerts: what's wrong now (water low or too warm, a node offline, battery low…) and what cleared in the last 30 days. Open ones first, urgent (critical) first. Filter by system (its own, its reservoir's and its nodes').",
+        "Sensor alerts: what's wrong now (water low or too warm, a node offline, a water level sensor in fault, battery low…) and what cleared in the last 30 days. Open ones first, urgent (critical) first. Filter by system (its own, its reservoir's and its nodes').",
       inputSchema: { system_id: z.uuid().optional(), open_only: z.boolean().optional() },
       annotations: READ,
     },

@@ -106,6 +106,41 @@ describe("urgent", () => {
   });
 });
 
+describe("a level sensor in fault", () => {
+  const fault = () =>
+    mkAlert({
+      kind: "level_fault",
+      scopeType: "node",
+      scopeId: "rz-unit-1",
+      metric: "level_low",
+      severity: "warning",
+      value: null,
+      limit: null,
+    });
+
+  it("is node health: held by quiet hours, then sent once if it is still open", async () => {
+    await target("phone", ["node_health"]);
+    await target("other", ["urgent", "warnings"]);
+    await notifyAlert(t.db, t.app.config, await fault(), "opened", local("23:00"));
+    await sweepNotifications(t.db, t.app.config, local("06:59", "2026-11-29"));
+    expect(calls()).toHaveLength(0);
+    await sweepNotifications(t.db, t.app.config, local("07:00", "2026-11-29"));
+    await sweepNotifications(t.db, t.app.config, local("08:30", "2026-11-29"));
+    expect(calls().map((c) => c.body)).toEqual([expect.stringContaining("water level sensor has a fault")]);
+  });
+
+  it("doesn't quiet an open low-water alert", async () => {
+    await target("phone", ["urgent", "node_health"]);
+    const low = await mkAlert({ kind: "level_low", metric: null, value: 0, limit: null });
+    await notifyAlert(t.db, t.app.config, low, "opened", local("12:00"));
+    await notifyAlert(t.db, t.app.config, await fault(), "opened", local("12:05"));
+    expect(calls()).toHaveLength(2);
+    await sweepNotifications(t.db, t.app.config, local("12:30"));
+    expect(calls()).toHaveLength(3);
+    expect(calls().at(-1)!.body).toContain("water level is low");
+  });
+});
+
 describe("low water", () => {
   const level = (kind: "level_low" | "level_critical", o: Partial<typeof alert.$inferInsert> = {}) =>
     mkAlert({ kind, metric: null, value: 0, limit: null, ...o });

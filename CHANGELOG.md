@@ -4,6 +4,7 @@
 
 - Low water in a system with a level sensor is now an Urgent alert: after 10 minutes it notifies you even in quiet hours and repeats every 30 minutes until you tap Got it. The top-up task still opens, without a message of its own.
 - A warning held back in the night is tried again if sending it fails in the morning, and a "Backup failed" notice is no longer lost when Rhizel restarts before it was sent.
+- When a water level sensor reports a fault, a Node health alert now tells you low water can be missed, also while you're away.
 - After a test notification Rhizel asks whether it showed up and helps if it didn't; on Samsung phones, install it from Chrome, and an app installed from Samsung Internet gets setup steps.
 - Change your password in Settings › Password, which signs out your other devices. Forgot it? A one-time code from the computer that runs Rhizel lets you set a new one from the login page.
 - Assistants can say why they changed something: the reason shows under the change in Activity and in History, and under Why when you open it.

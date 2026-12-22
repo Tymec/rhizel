@@ -132,7 +132,7 @@ Each device and service chooses what it **receives**, by category:
 - **Digest:** the daily list of what's due.
 - **Urgent:** critical sensor alerts, low water included. Ignores quiet hours and repeats every 30 min until you tap **Got it**.
 - **Warnings:** sensor values off target, and a failed backup. Held during quiet hours, sent once after if still open.
-- **Node health:** a node offline, a battery low, a sensor gone quiet, the broker unreachable for 5 min. Held like Warnings.
+- **Node health:** a node offline, a battery low, a sensor gone quiet, a water level sensor in fault, the broker unreachable for 5 min. Held like Warnings.
 - **Sensor tasks:** pH and EC tasks a node's values make, and watering or top-ups a pot node asks for. Off by default.
 - **Everything**, which includes categories added later.
 

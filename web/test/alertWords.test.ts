@@ -13,6 +13,15 @@ describe("alertLine", () => {
     expect(alertLine(alert("level_low", null))).toBe("Water level is low");
   });
 
+  it("says a level sensor's fault and what it means", () => {
+    expect(alertLine(alert("level_fault", "level_low"))).toBe(
+      "Water level sensor has a fault, so low water can be missed",
+    );
+    expect(alertLine(alert("level_fault", "level_critical"))).toBe(
+      "Critical water level sensor has a fault, so low water can be missed",
+    );
+  });
+
   it("keeps pH lower-case at the start", () => {
     expect(alertLine(alert("calibration_due", "ph"))).toBe("pH calibration is due");
     expect(alertLine(alert("calibration_due", null))).toBe("pH calibration is due");

@@ -58,7 +58,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "What's due",
       description:
-        "Care tasks that are late, due today, and due in the next days, grouped by room, with the grower's local time and timezone. While the grower is in away mode it says until when and what still reaches them: Urgent alerts, low water, the dry tray check, leak and safety warnings, and sensor nodes that stop reporting. Use task ids with complete_task / snooze_task.",
+        "Care tasks that are late, due today, and due in the next days, grouped by room, with the grower's local time and timezone. While the grower is in away mode it says until when and what still reaches them: Urgent alerts, low water, the dry tray check, leak and safety warnings, and sensor nodes that stop reporting or a water level sensor in fault. Use task ids with complete_task / snooze_task.",
       inputSchema: { days: z.number().int().min(0).max(30).default(2).describe("How many days ahead to include") },
       annotations: READ,
     },
@@ -74,7 +74,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
           ...(isAway(away, today) && {
             away: {
               until: away!.until,
-              note: "Notifications for care reminders, pH or EC off target and other warnings wait until then; everything still shows in the app. Still sent: Urgent alerts, low water, the dry tray check, leak and safety warnings, and sensor nodes that stop reporting.",
+              note: "Notifications for care reminders, pH or EC off target and other warnings wait until then; everything still shows in the app. Still sent: Urgent alerts, low water, the dry tray check, leak and safety warnings, and sensor nodes that stop reporting or a water level sensor in fault.",
             },
           }),
           overdue: byRoom(tasks.filter((t) => t.due < today)),
