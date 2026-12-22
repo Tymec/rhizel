@@ -194,12 +194,19 @@
   position: relative;
   z-index: 1;
   pointer-events: auto;
+  /* Inside the name: the line around it clips, and would cut an outer ring off. */
+  outline-offset: -2px;
 }
-/* Touch: a full 44 px target around the name; the negative margins keep the lines where they are. */
+/* Touch: a taller target around the name, growing away from the row's other line so a tap on that line still logs the
+   task. The negative margins keep the lines where they are. */
 @media (pointer: coarse) {
-  .task-main a {
-    padding: 12px 0;
-    margin: -12px 0;
+  .task-main .kit-row-title a {
+    padding: 10px 0 2px;
+    margin: -10px 0 -2px;
+  }
+  .task-sub a {
+    padding: 2px 0 10px;
+    margin: -2px 0 -10px;
   }
 }
 /* The task's second line: where, then when. It wraps as whole pieces, so a long system name is never cut off and

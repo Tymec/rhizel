@@ -209,7 +209,7 @@ export function Plants() {
                       hasBadges ? (
                         <>
                           {also !== undefined && (
-                            <span className="search-also muted small ellipsis">{strings.search.alsoCalled(also)}</span>
+                            <span className="search-also muted small">{strings.search.alsoCalled(also)}</span>
                           )}
                           <ModifierBadges p={p} />
                           {p.open_issues > 0 && <Badge tone="warn">{strings.plants.issues(p.open_issues)}</Badge>}

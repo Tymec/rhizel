@@ -1,5 +1,5 @@
 import { daysBetween, dueText, type TaskView, todayIn } from "@rhizel/shared";
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useNotWatched, useSettings, useTaskAction, useTasks, useUndoCare } from "../api/careQueries";
 import { useUnseenAlerts } from "../api/sensorQueries";
@@ -346,6 +346,7 @@ function TaskRow({
       reduced ? 0 : 200,
     );
   };
+  const whenId = useId();
   const later = (a: { action: "snooze"; days: number } | { action: "skip" }) => {
     setMenu(false);
     action.mutate({ task: t, ...a }, { onError: (err) => toast.show(errorText(err)) });
@@ -379,6 +380,7 @@ function TaskRow({
           type="button"
           className="task-tap"
           aria-label={label}
+          aria-describedby={whenId}
           disabled={doneToday}
           onClick={() => (oneTap(t) ? check() : onLog(t))}
         />
@@ -390,7 +392,7 @@ function TaskRow({
           {(!byTask || !namedAfterScope(t)) && (
             <span className="task-where">{byTask ? <ScopeLink t={t} /> : <Where t={t} />}</span>
           )}
-          <span className={t.state === "overdue" ? "task-late" : undefined}>
+          <span id={whenId} className={t.state === "overdue" ? "task-late" : undefined}>
             {[doneToday ? strings.today.doneToday : null, when(t, today), t.hint].filter(Boolean).join(" · ")}
           </span>
         </span>
