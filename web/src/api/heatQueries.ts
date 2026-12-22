@@ -35,6 +35,10 @@ export const useSpeciesHeat = (speciesId: string) =>
     queryFn: () => apiFetch<HeatComparison>(`/api/species/${speciesId}/heat`),
   });
 
+/** The tray's heat as it is now, outside React Query; null when it can't be read (offline). */
+export const readTrayHeat = (vesselId: string): Promise<TrayHeat | null> =>
+  apiFetch<TrayHeat>(`/api/vessels/${vesselId}/heat`).catch(() => null);
+
 /** Everything a moved mat shows in: heater, tray, batch, plant kind, tasks, activity and costs. */
 export function invalidateHeat(qc: QueryClient) {
   invalidatePlaces(qc);

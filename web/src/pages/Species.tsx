@@ -9,7 +9,7 @@ import { longDay, shortDay } from "../components/costs/rangeWords";
 import { NumberField, SelectField, TextField } from "../components/fields";
 import { HeatCompareCard, hasHeatComparison } from "../components/heat/HeatCompareCard";
 import { Icon } from "../components/icons";
-import { Badge, Card, PageTitle, Row, TopBar } from "../components/kit";
+import { Badge, Card, PageTitle, Row, Segmented, TopBar } from "../components/kit";
 import { OtherNames } from "../components/OtherNames";
 import { PlantIcon } from "../components/PlantIcon";
 import { loadErrorText, SaveForm } from "../components/SaveForm";
@@ -185,6 +185,7 @@ function SpeciesHeatCard({ speciesId, name }: { speciesId: string; name: string 
 }
 
 const K = strings.costs.market;
+const A = strings.heat.after;
 const box = (v: number | null | undefined) => (v == null ? "" : unitPriceInput(v));
 const parse = (t: string) => (t.trim() === "" ? null : (parseUnitPrice(t) ?? undefined));
 const bad = (v: number | null | undefined) => v === undefined || (v !== null && v > 100000);
@@ -400,6 +401,22 @@ function SpeciesForm({
                 value={d.seedLife}
                 onChange={(seedLife) => set({ ...d, seedLife })}
               />
+            </div>
+            <div className="field">
+              <span>{A.label}</span>
+              <Segmented
+                label={A.label}
+                describedBy="after-sprouting-help"
+                value={d.afterSprouting}
+                options={[
+                  { value: "off_heat", label: A.off },
+                  { value: "keep_warm", label: A.keep },
+                ]}
+                onChange={(afterSprouting) => set({ ...d, afterSprouting })}
+              />
+              <small id="after-sprouting-help" className="muted">
+                {d.afterSprouting === "" ? `${A.help} ${A.unset}` : A.help}
+              </small>
             </div>
             <label className="gear-check">
               <input type="checkbox" checked={d.harvest} onChange={(e) => set({ ...d, harvest: e.target.checked })} />

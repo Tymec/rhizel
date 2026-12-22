@@ -5,6 +5,7 @@ import { shortDay } from "../src/components/care/careWords";
 import { Batch } from "../src/pages/Batch";
 import { Equipment } from "../src/pages/Equipment";
 import { SpeciesDetail } from "../src/pages/Species";
+import { Today } from "../src/pages/Today";
 import { Vessel } from "../src/pages/Vessel";
 import { strings } from "../src/strings";
 import { batch, EQUIPMENT_ID, equipment, ROOM, settingsFixture, species, VESSEL_ID, vessel } from "./fixtures";
@@ -343,5 +344,111 @@ describe("Plant kind page", () => {
     );
     await screen.findByRole("heading", { name: "Habanero" });
     expect(screen.queryByRole("region", { name: S.compare.title("Habanero") })).toBeNull();
+  });
+});
+
+const heatTask = {
+  id: "dddddddd-dddd-4ddd-8ddd-ddddddddddd1",
+  scope: { type: "vessel", id: VESSEL_ID, name: "Tomato tray" },
+  kind: "custom",
+  text: "Take off heat",
+  due: "2026-12-22",
+  state: "due",
+  late_days: 0,
+  hint: "10 of 12 tomato seeds are up",
+  litres: null,
+  source: "heat",
+  settling: null,
+};
+const LOG_ID = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1";
+
+function todayPage(places: unknown[] = []) {
+  let done = false;
+  const on = { equipment_id: EQUIPMENT_ID, name: "Seed mat", setpoint_c: 26, since: SINCE };
+  return mockApi({
+    "GET /api/tasks": () => (done ? [] : [heatTask]),
+    [`GET /api/vessels/${VESSEL_ID}/heat`]: () => ({
+      vessel_id: VESSEL_ID,
+      on: done ? [] : [on],
+      heaters: [matWarms("Seed mat", EQUIPMENT_ID, done ? places : [place])],
+      whole_room: [],
+    }),
+    [`POST /api/tasks/${heatTask.id}/done`]: () => {
+      done = true;
+      return { maintenance_id: LOG_ID };
+    },
+    [`POST /api/tasks/${heatTask.id}/skip`]: {},
+    [`DELETE /api/maintenance/${LOG_ID}`]: undefined,
+    "GET /api/settings": settingsFixture(),
+    "GET /api/locations": [ROOM],
+  });
+}
+
+const showToday = () => renderAt(<Today />, { path: "/", url: "/" });
+
+describe("Today: Take off heat", () => {
+  it("shows the tray and the sprout count, and one tap says what the mat warms now, with Undo", async () => {
+    const user = userEvent.setup();
+    const calls = todayPage();
+    showToday();
+    expect(await screen.findByText(/10 of 12 tomato seeds are up/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Tomato tray" })).toHaveAttribute("href", `/vessels/${VESSEL_ID}`);
+    await user.click(screen.getByRole("button", { name: strings.today.done("Take off heat · Tomato tray") }));
+    const toast = await screen.findByText("Off heat. Seed mat warms nothing now.");
+    await user.click(within(toast.parentElement!).getByRole("button", { name: strings.actions.undo }));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
+  });
+
+  it("tapping the row does it too, and names what stays warm", async () => {
+    const user = userEvent.setup();
+    todayPage([{ ...place, id: PEPPER_ID, name: "Pepper tray" }]);
+    showToday();
+    await user.click(await screen.findByRole("button", { name: "Take off heat · Tomato tray" }));
+    expect(await screen.findByText("Off heat. Seed mat now warms Pepper tray.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("can be skipped like any task", async () => {
+    const user = userEvent.setup();
+    const calls = todayPage();
+    showToday();
+    await user.click(await screen.findByRole("button", { name: strings.today.more }));
+    await user.click(screen.getByRole("button", { name: strings.today.skip }));
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith("/skip"))).toBe(true));
+  });
+});
+
+describe("Plant kind: After sprouting", () => {
+  const edit = async (user: ReturnType<typeof userEvent.setup>, kind: Record<string, unknown>) => {
+    const calls = mockApi({
+      "GET /api/species/capsicum-chinense": kind,
+      "GET /api/species/capsicum-chinense/heat": comparison(),
+      "PUT /api/species/capsicum-chinense": kind,
+      "PATCH /api/species/capsicum-chinense": kind,
+      "GET /api/settings": settingsFixture(),
+      "GET /api/market-prices": [],
+    });
+    renderAt(<SpeciesDetail />, { path: "/settings/species/:id", url: "/settings/species/capsicum-chinense" });
+    await user.click(await screen.findByRole("button", { name: strings.actions.edit }));
+    const sheet = screen.getByRole("dialog");
+    return { calls, sheet, field: within(sheet).getByRole("group", { name: S.after.label }) };
+  };
+  const saved = (calls: { method: string; path: string; body: unknown }[]) =>
+    calls.find((c) => c.method !== "GET" && c.path.startsWith("/api/species/"))?.body;
+
+  it("starts with no answer and saves Keep warm", async () => {
+    const user = userEvent.setup();
+    const { calls, sheet, field } = await edit(user, species[0] as never);
+    for (const b of within(field).getAllByRole("button")) expect(b).toHaveAttribute("aria-pressed", "false");
+    expect(within(sheet).getByText(`${S.after.help} ${S.after.unset}`)).toBeInTheDocument();
+    await user.click(within(field).getByRole("button", { name: S.after.keep }));
+    await user.click(within(sheet).getByRole("button", { name: strings.actions.save }));
+    await waitFor(() => expect(saved(calls)).toMatchObject({ after_sprouting: "keep_warm" }));
+  });
+
+  it("shows the stored answer", async () => {
+    const user = userEvent.setup();
+    const { field } = await edit(user, { ...species[0], after_sprouting: "off_heat" });
+    expect(within(field).getByRole("button", { name: S.after.off })).toHaveAttribute("aria-pressed", "true");
   });
 });

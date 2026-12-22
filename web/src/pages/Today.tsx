@@ -1,7 +1,9 @@
 import { daysBetween, dueText, type TaskView, todayIn } from "@rhizel/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useNotWatched, useSettings, useTaskAction, useTasks, useUndoCare } from "../api/careQueries";
+import { invalidateHeat, readTrayHeat } from "../api/heatQueries";
 import { useUnseenAlerts } from "../api/sensorQueries";
 import { useWelcome } from "../api/startQueries";
 import { PhoneSafetyLink } from "../components/BottomNav";
@@ -33,7 +35,8 @@ const GROUP_MIN = 6;
 
 /** Equipment saves on one tap only where there is nothing to say: calibrate and clean (check and other open the sheet). */
 const oneTap = (t: TaskView) =>
-  t.scope.type === "equipment" ? t.kind === "calibrate" || t.kind === "clean" : isOneTap(t.kind);
+  t.source === "heat" ||
+  (t.scope.type === "equipment" ? t.kind === "calibrate" || t.kind === "clean" : isOneTap(t.kind));
 
 /** A pot with one plant is named after the plant; the pot is the secondary text. */
 const subject = (t: TaskView) => t.plant ?? t.scope.name;
@@ -349,8 +352,25 @@ function TaskRow({
     if (focused) ref.current?.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
   }, [focused, reduced]);
 
-  const done = () =>
-    action.mutateAsync({ task: t, action: "done", body: {} }).then((r) => {
+  const qc = useQueryClient();
+  // "Take off heat": done, then say what the mat warms now. The mats it was on are read before it comes off.
+  const takeOff = async () => {
+    const before = await readTrayHeat(t.scope.id);
+    const r = await action.mutateAsync({ task: t, action: "done", body: {} });
+    const after = isQueued(r) ? null : await readTrayHeat(t.scope.id);
+    invalidateHeat(qc);
+    const mats = (before?.on ?? []).flatMap((was) => {
+      const now = after?.heaters.find((h) => h.equipment_id === was.equipment_id);
+      return now ? [{ heater: now.name, places: now.places.map((p) => p.name) }] : [];
+    });
+    toast.show(mats.length ? strings.heat.task.done(mats) : label, async () => {
+      await undo(r);
+      invalidateHeat(qc);
+    });
+  };
+  const done = () => {
+    if (t.source === "heat") return takeOff();
+    return action.mutateAsync({ task: t, action: "done", body: {} }).then((r) => {
       const id = isQueued(r) ? undefined : r.maintenance_id;
       // As on the tiles: a one-tap kind with roles offers What you used once it has saved.
       const usage =
@@ -368,6 +388,7 @@ function TaskRow({
           : undefined;
       toast.show(label, () => undo(r), usage);
     });
+  };
   const check = () => {
     if (leaving || action.isPending || doneToday) return;
     if (t.kind === "reading" || (t.scope.type === "equipment" && !oneTap(t))) return onLog(t); // a reading needs its values, upkeep its sheet

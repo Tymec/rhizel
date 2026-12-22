@@ -55,6 +55,23 @@ export const heat = {
           .filter(Boolean)
           .join(" · "),
     },
+    task: {
+      /** After "Take off heat" is done: what each mat it came off warms now. */
+      done: (mats: { heater: string; places: string[] }[]) =>
+        [
+          "Off heat.",
+          ...mats.map((m) =>
+            m.places.length === 0 ? `${m.heater} warms nothing now.` : `${m.heater} now warms ${names(m.places)}.`,
+          ),
+        ].join(" "),
+    },
+    after: {
+      label: "After sprouting",
+      off: "Take off heat",
+      keep: "Keep warm",
+      help: "Keep warm: no reminder to take it off the heat mat.",
+      unset: "No answer yet: you get the reminder.",
+    },
     batch: {
       title: "Heat",
       days: (on: number, total: number) => `${on} of ${count(total, "day")}`,
