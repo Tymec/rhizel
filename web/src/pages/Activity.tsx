@@ -222,7 +222,12 @@ export function Activity() {
         list
       )}
       {!wide && (
-        <Sheet open={picked !== null} title={picked ? entryWhat(picked) : ""} sub={sub} onClose={() => setPicked(null)}>
+        <Sheet
+          open={picked !== null}
+          title={picked ? entryWhat(picked) : ""}
+          sub={<span className="activity-sub">{sub}</span>}
+          onClose={() => setPicked(null)}
+        >
           {picked && <ActivityEntryView key={picked.id} entry={picked} onPick={setPicked} />}
         </Sheet>
       )}

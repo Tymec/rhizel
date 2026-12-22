@@ -1,5 +1,5 @@
 import { type ActivityEntry, type CareKind, todayIn } from "@rhizel/shared";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useActivityEntry, useActivityGroup } from "../api/activityQueries";
 import { useSettings } from "../api/careQueries";
@@ -90,8 +90,17 @@ export function ActivityEntryView({
   // A stand-in needs the whole group, so nothing is offered for it until the group is here.
   const offer = undoOffer(entry, group.data ?? []);
   const undone = undoneState(entry, group.data ?? []);
+  // The button that opened the check goes away with the undo, so the keyboard stays here, not on the page behind.
+  const root = useRef<HTMLDivElement>(null);
+  const undid = useRef(false);
+  useEffect(() => {
+    if (undoing || !undid.current) return;
+    undid.current = false;
+    root.current?.focus();
+  }, [undoing]);
+  const who = entry.actor.type === "user" ? T.who.user : entry.actor.label;
   return (
-    <div className="activity-entry">
+    <div ref={root} className="activity-entry" tabIndex={-1}>
       <section className="activity-block">
         <h3 className="field-label">{T.whoLabel}</h3>
         <div className="activity-note activity-who-val">
@@ -161,7 +170,14 @@ export function ActivityEntryView({
       {undoing && (
         <UndoSheet
           {...undoing}
-          sub={[entry.target?.label, entryWhat(entry)].filter(Boolean).join(" · ")}
+          sub={
+            undoing.all
+              ? `${who} · ${dayTime(entry.time, tz).text}`
+              : [entry.target?.label, entryWhat(entry)].filter(Boolean).join(" · ")
+          }
+          onDone={() => {
+            undid.current = true;
+          }}
           onClose={() => setUndoing(null)}
         />
       )}
@@ -169,13 +185,19 @@ export function ActivityEntryView({
   );
 }
 
+/** "Today 14:20", or the weekday and date for an older day. */
+function dayTime(iso: string, tz?: string) {
+  const day = describeDay(todayIn(tz, new Date(iso)), todayIn(tz));
+  const named = day.main === strings.dates.today || day.main === strings.dates.yesterday;
+  const time = new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz });
+  return { named, text: `${named ? day.main : `${day.side} ${day.main}`} ${time}` };
+}
+
 /** "Undone today 14:20 by You", with the entry that did it. */
 function UndoneBlock({ undone, tz, onPick }: { undone: Undone; tz?: string; onPick?: (e: ActivityEntry) => void }) {
   const { info, partly } = undone;
-  const day = describeDay(todayIn(tz, new Date(info.time)), todayIn(tz));
-  const named = day.main === strings.dates.today || day.main === strings.dates.yesterday;
-  const time = new Date(info.time).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz });
-  const when = `${named ? day.main.toLowerCase() : `${day.side} ${day.main}`} ${time}`;
+  const at = dayTime(info.time, tz);
+  const when = at.named ? at.text.toLowerCase() : at.text;
   return (
     <section className="activity-block">
       <p className="activity-note">{T.undo.by(partly, when, T.actor(info.actor.type, info.actor.label))}</p>

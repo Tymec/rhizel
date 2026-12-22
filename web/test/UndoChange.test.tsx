@@ -118,6 +118,8 @@ describe("Undo a change", () => {
     expect(await screen.findByText(T.done(1))).toBeInTheDocument();
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ all: false, check: "first" });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: T.title })).not.toBeInTheDocument());
+    // The keyboard stays in the details, whatever happens to the button that opened the check.
+    await waitFor(() => expect(details.querySelector(".activity-entry")).toHaveFocus());
     // The log is asked for again.
     expect(calls.filter((c) => c.path === "/api/activity").length).toBeGreaterThan(1);
   });
@@ -134,6 +136,8 @@ describe("Undo a change", () => {
     const { user, details } = await open(/Moved .*Basil/);
     await user.click(within(details).getByRole("button", { name: T.all(2) }));
     const check = await sheet(T.titleAll(2));
+    // Several changes go back, so the check names who made them and when, not one of them.
+    expect(within(check).getByText(/^You · .*09:40$/)).toBeInTheDocument();
     expect(within(check).getByText(T.part("plant.create", "Mint"))).toBeInTheDocument();
     expect(within(check).getByText("Mint has a harvest.")).toBeInTheDocument();
     expect(within(check).getByText("End it instead.")).toBeInTheDocument();

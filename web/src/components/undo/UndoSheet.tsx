@@ -13,13 +13,27 @@ import { useToast } from "../Toast";
 const T = strings.activity.undo;
 
 /** The check before an undo: what changes back, what stays, what can't and what to do about it. */
-export function UndoSheet({ id, all, sub, onClose }: { id: string; all: boolean; sub: string; onClose: () => void }) {
+export function UndoSheet({
+  id,
+  all,
+  sub,
+  onClose,
+  onDone,
+}: {
+  id: string;
+  all: boolean;
+  sub: string;
+  onClose: () => void;
+  /** Called after the undo went through, before the sheet closes. */
+  onDone?: () => void;
+}) {
   const toast = useToast();
   const online = useOnline();
   const wide = useWide();
   const undo = useSingleFlight(
     useUndoChange(id, (r) => {
       toast.show(T.done(r.entries.length));
+      onDone?.();
       onClose();
     }),
   );
@@ -35,7 +49,13 @@ export function UndoSheet({ id, all, sub, onClose }: { id: string; all: boolean;
     p && undo.mutate({ all, check: p.check }, { onError: () => void preview.refetch({ cancelRefetch: false }) });
 
   return (
-    <Sheet open title={title} sub={sub} onClose={onClose} closeLabel={p?.refusal ? strings.actions.close : undefined}>
+    <Sheet
+      open
+      title={title}
+      sub={<span className="activity-sub">{sub}</span>}
+      onClose={onClose}
+      closeLabel={p?.refusal ? strings.actions.close : undefined}
+    >
       <div className="activity-entry">
         {undo.error && (
           <p className="form-error" role="alert">
