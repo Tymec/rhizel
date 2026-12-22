@@ -56,6 +56,9 @@ export class LiveConnection {
     this.stopped = true;
     clearTimeout(this.timer);
     clearTimeout(this.flushTimer);
+    this.flushTimer = undefined;
+    this.pending.clear();
+    this.retry = 0;
     this.source?.close();
     this.source = null;
     setLive(false);
@@ -136,12 +139,35 @@ export class LiveConnection {
   }
 }
 
+/**
+ * A page the browser keeps for Back and Forward would hold its stream open, and over plain HTTP a browser has only
+ * six connections per site, so a few kept pages stall the next load. Let go while hidden, catch up when shown again.
+ */
+export function followPage(c: LiveConnection, qc: QueryClient): () => void {
+  const hide = () => c.stop();
+  const show = (e: PageTransitionEvent) => {
+    if (!e.persisted) return;
+    c.start();
+    void qc.invalidateQueries();
+  };
+  window.addEventListener("pagehide", hide);
+  window.addEventListener("pageshow", show);
+  return () => {
+    window.removeEventListener("pagehide", hide);
+    window.removeEventListener("pageshow", show);
+  };
+}
+
 /** Mounted once, when logged in. */
 export function useLiveEvents(qc: QueryClient, enabled: boolean): void {
   useEffect(() => {
     if (!enabled) return;
     const c = new LiveConnection(qc);
     c.start();
-    return () => c.stop();
+    const unfollow = followPage(c, qc);
+    return () => {
+      unfollow();
+      c.stop();
+    };
   }, [qc, enabled]);
 }
