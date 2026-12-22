@@ -9,8 +9,11 @@ import { startReapply } from "./offline/reapply";
 import { startSender } from "./offline/sender";
 import { router } from "./routes";
 
+/** The pages that work without a login: a 401 there has nowhere better to go. */
+const PUBLIC_PAGES = new Set(["/login", "/recover"]);
+
 function onApiError(err: unknown) {
-  if (err instanceof ApiRequestError && err.status === 401 && router.state.location.pathname !== "/login") {
+  if (err instanceof ApiRequestError && err.status === 401 && !PUBLIC_PAGES.has(router.state.location.pathname)) {
     void router.navigate("/login", { replace: true });
   }
 }

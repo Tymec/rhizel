@@ -54,8 +54,24 @@ read -s PW && echo -n "$PW" | pnpm -F @rhizel/server hash-password
 read -s PW && echo -n "$PW" | docker compose run --rm --no-deps -T server server/dist/scripts/hash-password.js
 ```
 
-To change the password later, make a new hash the same way, replace `APP_PASSWORD_HASH` in `.env` and run
-`docker compose up -d`. Change `SESSION_SECRET` too to sign out every device.
+This is only the first password: you log in with it until you set one in the app.
+
+### Change or recover the password
+
+Change it in the app: **Settings › Password**. Every other device is signed out at once; assistant keys keep working.
+From then on `APP_PASSWORD_HASH` no longer opens anything, and changing it does nothing.
+
+Forgot it? On the computer that runs Rhizel, print a recovery code:
+
+```sh
+docker compose exec server /nodejs/bin/node server/dist/scripts/recovery-code.js
+```
+
+Then choose **Forgot password?** on the login page and type the code with a new password. A code works once, for
+15 minutes, and stops after five wrong tries; a new code replaces the old one.
+
+The password stays with this Rhizel: it is not in the app's backups or exports. A backup restored on a new install
+keeps the password of that install. A database dump (`deploy/backup.sh`) does hold its hash, so keep dumps private.
 
 ### Start it
 

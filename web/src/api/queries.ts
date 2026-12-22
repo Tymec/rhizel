@@ -3,6 +3,8 @@ import type {
   LeakTestInput,
   Location,
   LocationInput,
+  PasswordChange,
+  PasswordRecover,
   PlantIconName,
   PlantInput,
   PlantQuery,
@@ -43,15 +45,36 @@ export function useMe() {
   return useQuery({ queryKey: keys.me, queryFn: () => apiFetch<{ authenticated: true }>("/api/auth/me") });
 }
 
-export function useLogin() {
+/** What follows once this browser has got a login. */
+function useLoggedIn() {
   const qc = useQueryClient();
+  return async () => {
+    await qc.invalidateQueries({ queryKey: keys.me });
+    // Changes that waited for this login go out now.
+    void resumeAfterLogin(qc);
+  };
+}
+
+export function useLogin() {
+  const onSuccess = useLoggedIn();
   return useMutation({
     mutationFn: (password: string) => apiFetch<void>("/api/auth/login", { method: "POST", json: { password } }),
-    onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: keys.me });
-      // Changes that waited for this login go out now.
-      void resumeAfterLogin(qc);
-    },
+    onSuccess,
+  });
+}
+
+/** Forgot password?: the one-time code sets a new password and logs this browser in. */
+export function useRecover() {
+  const onSuccess = useLoggedIn();
+  return useMutation({
+    mutationFn: (json: PasswordRecover) => apiFetch<void>("/api/auth/recover", { method: "POST", json }),
+    onSuccess,
+  });
+}
+
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: (json: PasswordChange) => apiFetch<void>("/api/auth/password", { method: "POST", json }),
   });
 }
 

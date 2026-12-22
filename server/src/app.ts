@@ -8,6 +8,7 @@ import { registerActorHook } from "./activity/context.js";
 import { activityRoutes } from "./activity/routes.js";
 import { guardApiRoutes } from "./auth/guard.js";
 import { authRoutes } from "./auth/routes.js";
+import { AuthState } from "./auth/state.js";
 import { type BackupLock, BUSY_MESSAGE, createBackupLock } from "./backup/lock.js";
 import { backupRoutes } from "./backup/routes.js";
 import { deviceSoilHook, potHooks } from "./care/potTasks.js";
@@ -61,6 +62,8 @@ declare module "fastify" {
   interface FastifyInstance {
     config: Config;
     db: Db;
+    /** The login password now in force, and which session cookies still count. */
+    auth: AuthState;
     /** "METHOD /url" of every route that changes data; the activity coverage test checks each one. */
     writeRoutes: string[];
     /** Open MCP sessions; revoking a key closes its own. */
@@ -95,6 +98,9 @@ declare module "fastify" {
     };
   }
 }
+
+/** Writes a running restore doesn't refuse. */
+const NO_RESTORE_WAIT = new Set(["/api/restore", "/api/auth/login", "/api/auth/logout"]);
 
 const SESSION_MAX_AGE_S = 30 * 24 * 60 * 60;
 
@@ -139,6 +145,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
     app.addHook("onClose", async () => restore());
   }
   app.decorate("db", deps.db);
+  app.decorate("auth", await AuthState.load(deps.db, config.passwordHash));
   const writeRoutes: string[] = [];
   app.decorate("writeRoutes", writeRoutes);
   app.decorate("mcpSessions", createSessionStore());
@@ -207,12 +214,13 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   registerErrorHandling(app);
   // A restore rewrites every table: other changes wait until it's done (design: backup & restore). Reads go on,
   // except while an older backup's schema is replayed: its table locks make them wait for the commit.
-  // Writes in flight are counted, so a restore starts only after they finish.
+  // Writes in flight are counted, so a restore starts only after they finish. Logging in and out writes no rows; a
+  // new password does, so it waits like any other change (replaying an older backup would drop it).
   const writeDone = new WeakMap<object, () => void>();
   app.addHook("onRequest", async (req) => {
     if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) return;
     const path = req.url.split("?")[0]!;
-    if (path === "/api/restore" || path.startsWith("/api/auth/")) return;
+    if (NO_RESTORE_WAIT.has(path)) return;
     if (app.backupLock.busy() === "restore") throw new HttpError(503, "busy", BUSY_MESSAGE.restore);
     writeDone.set(req, app.backupLock.enterWrite());
   });
@@ -236,7 +244,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
     },
   });
   guardApiRoutes(app);
-  registerActorHook(app);
+  registerActorHook(app, (req) => app.auth.valid(req.session));
 
   // The broker is optional: its state is reported, never a failed check (deploys verify this route).
   app.get("/api/health", async () => ({

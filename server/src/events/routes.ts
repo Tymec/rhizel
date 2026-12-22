@@ -1,6 +1,6 @@
 import type { LiveEvent } from "@rhizel/shared";
 import { sql } from "drizzle-orm";
-import type { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import type { Executor } from "../db/client.js";
 import { authenticateKey } from "../keys/service.js";
 import type { BusEvent } from "./bus.js";
@@ -41,6 +41,11 @@ function systemsResolver(db: Executor) {
 export const eventsRoutes: FastifyPluginAsync = async (app) => {
   const systemsOf = systemsResolver(app.db);
   const open = new Set<() => void>();
+  /** Open streams that run on a session cookie; a new password ends those it logged out at once. */
+  const bySession = new Map<() => void, FastifyRequest["session"]>();
+  app.auth.onChange(() => {
+    for (const [end, session] of [...bySession]) if (!app.auth.valid(session)) end();
+  });
   // Open streams would hold a shutdown forever: end them first.
   app.addHook("preClose", async () => {
     for (const end of [...open]) end();
@@ -78,9 +83,9 @@ export const eventsRoutes: FastifyPluginAsync = async (app) => {
     };
     const tick = setInterval(() => void flush(), eventsTiming.coalesceMs);
     // A key-opened stream ends once its key is revoked (checked with every heartbeat). The app's own stream runs
-    // on the session cookie, and stops when the app logs out.
-    const token =
-      req.session.get("authenticated") === true ? null : /^Bearer\s+(\S+)$/i.exec(req.headers.authorization ?? "")?.[1];
+    // on the session cookie, and stops when the app logs out or a new password logs it out.
+    const byCookie = app.auth.valid(req.session);
+    const token = byCookie ? null : /^Bearer\s+(\S+)$/i.exec(req.headers.authorization ?? "")?.[1];
     const beat = setInterval(() => {
       if (res.writableEnded) return;
       if (token)
@@ -99,9 +104,13 @@ export const eventsRoutes: FastifyPluginAsync = async (app) => {
       clearInterval(tick);
       clearInterval(beat);
       open.delete(done);
+      bySession.delete(done);
       if (!res.writableEnded) res.end();
     };
     open.add(done);
+    if (byCookie) bySession.set(done, req.session);
+    // Logged out between the guard and here: neither a valid cookie nor a key.
+    else if (!token) done();
     req.raw.on("close", done);
     res.on("close", done);
     res.on("error", done);

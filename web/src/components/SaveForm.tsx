@@ -11,6 +11,8 @@ type Props<T> = {
   submitLabel?: string;
   /** Keeps submit disabled while it returns false (e.g. live validation errors). */
   canSubmit?: (values: T) => boolean;
+  /** This form's own words for a server error; undefined keeps the usual ones. */
+  errorFor?: (err: ApiRequestError) => string | undefined;
   extraActions?: ReactNode;
   /** When used inside a Sheet/dialog, splits form body and submit action so actions sit in Sheet's pinned footer. */
   renderLayout?: (body: ReactNode, actions: ReactNode) => ReactNode;
@@ -42,6 +44,7 @@ export function SaveForm<T>({
   render,
   submitLabel,
   canSubmit,
+  errorFor,
   extraActions,
   renderLayout,
 }: Props<T>) {
@@ -79,7 +82,7 @@ export function SaveForm<T>({
       onSaved?.(result);
     } catch (err) {
       setSaving(false);
-      setError(errorText(err));
+      setError((err instanceof ApiRequestError && errorFor?.(err)) || errorText(err));
       if (err instanceof ApiRequestError && err.retryAfterSec) {
         setError(strings.login.wait(err.retryAfterSec));
         setWait(err.retryAfterSec);

@@ -3,6 +3,7 @@
 ## Coming next
 
 - After a test notification Rhizel asks whether it showed up and helps if it didn't; on Samsung phones, install it from Chrome, and an app installed from Samsung Internet gets setup steps.
+- Change your password in Settings › Password, which signs out your other devices. Forgot it? A one-time code from the computer that runs Rhizel lets you set a new one from the login page.
 - Assistants can say why they changed something: the reason shows under the change in Activity and in History, and under Why when you open it.
 - Going away? Set "I'm away" and care reminders pause until that day; alerts, tray checks and problems a sensor finds still arrive. Back to a pile of late tasks, Catch up skips the light ones in one go, with Undo.
 - Note how a plant looks, from 1 to 5: How it looks in More care or About this plant, and tap a score in History to correct it. Assistants can correct it too.

@@ -101,6 +101,8 @@ pnpm dev                      # Fastify API (:8080) + Vite web UI (http://localh
 
 For nodes, `pnpm dev:mqtt` starts a local broker; uncomment the MQTT lines in `.env`, turn on developer mode and add simulated nodes. `pnpm sim --help` drives them (faults, offline nodes, scenarios) with an assistant key that has the dev scope.
 
+`APP_PASSWORD_HASH` is only the first password. Change it in the app under Settings › Password; from then on the hash in `.env` no longer opens anything. Forgot it? `pnpm -s -F @rhizel/server recovery-code` prints a one-time code for **Forgot password?** on the login page (with Docker Compose, see [deploy/README.md](deploy/README.md#change-or-recover-the-password)).
+
 Run `pnpm lint`, `pnpm -r typecheck`, and `pnpm -r test` before committing (server tests use Testcontainers and require Docker).
 
 **Releases & changelog:** Releases are `vX.Y.Z` tags, and the app displays [`CHANGELOG.md`](CHANGELOG.md) directly (its format is checked by a test). Add one plain line under `Coming next` for each user-visible change; a release goes through a PR: `scripts/release.sh prepare X.Y.Z` moves those lines into the version's section on a release branch, and after the merge `scripts/release.sh tag X.Y.Z` tags `main` and creates the GitHub release (it refuses a version that isn't newer, and asks for `--allow-jump` on a major or skipped one). In Claude Code, `/update-version X.Y.Z` runs the whole flow.

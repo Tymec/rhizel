@@ -1302,6 +1302,9 @@ const NOT_LOGGED = new Set([
   "POST /api/welcome/show",
   "POST /api/auth/login",
   "POST /api/auth/logout",
+  // Logged, but they log out the session this file runs on; auth-password.test.ts checks their entries.
+  "POST /api/auth/password",
+  "POST /api/auth/recover",
   "POST /api/plants/import/preview",
   "POST /api/notify/targets/:id/test",
   "POST /api/notify/heartbeat/test",

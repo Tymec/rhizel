@@ -90,6 +90,8 @@ export const ACTIVITY_ACTIONS = [
   "push_device.delete",
   "key.create",
   "key.revoke",
+  "password.change",
+  "password.recover",
   "backup.create",
   "backup.restore",
   "node.add",

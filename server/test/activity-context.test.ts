@@ -8,15 +8,7 @@ import { currentActor, registerActorHook } from "../src/activity/context.js";
  * must never see the previous request's actor (app.inject opens no sockets, so it can't show this).
  */
 const app = Fastify();
-app.decorateRequest("session", null as never);
-app.addHook("onRequest", (req, _reply, done) => {
-  const authed = req.headers["x-test-auth"] === "yes";
-  (req as unknown as { session: unknown }).session = {
-    get: (k: string) => (k === "authenticated" ? authed : undefined),
-  };
-  done();
-});
-registerActorHook(app);
+registerActorHook(app, (req) => req.headers["x-test-auth"] === "yes");
 app.get("/api/who", async () => ({ actor: currentActor() ?? null }));
 app.post("/api/who", async () => ({ actor: currentActor() ?? null }));
 

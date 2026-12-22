@@ -229,7 +229,7 @@ describe("Settings sections and Extras", () => {
     });
     renderAt(<Settings />, { path: "/settings", url: "/settings" });
     const navs = screen.getAllByRole("navigation");
-    expect(rowLabels(navs[0]!)).toEqual(["Look and time", "Notifications", "Plant kinds", "Backups"]);
+    expect(rowLabels(navs[0]!)).toEqual(["Look and time", "Notifications", "Plant kinds", "Backups", "Password"]);
     expect(screen.getByRole("heading", { name: "Extras" })).toBeInTheDocument();
     expect(rowLabels(navs[1]!)).toEqual(["About"]);
     await waitFor(() =>
@@ -247,7 +247,15 @@ describe("Settings sections and Extras", () => {
     renderAt(<Settings section="extras" />, { path: "/settings/extras", url: "/settings/extras" });
     const nav = screen.getByRole("navigation", { name: strings.pages.settings });
     await waitFor(() =>
-      expect(rowLabels(nav)).toEqual(["Look and time", "Notifications", "Plant kinds", "Backups", "Extras", "About"]),
+      expect(rowLabels(nav)).toEqual([
+        "Look and time",
+        "Notifications",
+        "Plant kinds",
+        "Backups",
+        "Password",
+        "Extras",
+        "About",
+      ]),
     );
   });
 
@@ -265,6 +273,7 @@ describe("Settings sections and Extras", () => {
         "Notifications",
         "Plant kinds",
         "Backups",
+        "Password",
         "Extras",
         "Costs",
         "About",

@@ -36,6 +36,7 @@ import { Plant } from "./pages/Plant";
 import { Plants } from "./pages/Plants";
 import { Product } from "./pages/Product";
 import { Propagation } from "./pages/Propagation";
+import { Recover } from "./pages/Recover";
 import { Room } from "./pages/Room";
 import { Safety } from "./pages/Safety";
 import { Settings, SettingsNavInShell, SettingsSideNav, settingsSectionFor } from "./pages/Settings";
@@ -69,6 +70,7 @@ const SETTINGS_TABS = new Set([
   "/settings/nodes",
   "/settings/devices",
   "/settings/data",
+  "/settings/password",
   "/settings/money",
   "/settings/extras",
   "/settings/about",
@@ -193,6 +195,7 @@ function RouteError() {
 
 export const router = createBrowserRouter([
   { path: "/login", element: <Login />, errorElement: <RouteError /> },
+  { path: "/recover", element: <Recover />, errorElement: <RouteError /> },
   {
     element: <Shell />,
     errorElement: <RouteError />,
@@ -221,6 +224,7 @@ export const router = createBrowserRouter([
       { path: "/settings/species", element: <Settings section="species" /> },
       { path: "/settings/assistants", element: <Settings section="assistants" /> },
       { path: "/settings/data", element: <Settings section="data" /> },
+      { path: "/settings/password", element: <Settings section="password" /> },
       { path: "/settings/nodes", element: <Settings section="nodes" /> },
       { path: "/settings/devices", element: <Settings section="devices" /> },
       { path: "/settings/developer", element: <Settings section="developer" /> },

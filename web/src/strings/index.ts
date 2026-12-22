@@ -19,6 +19,7 @@ import { light } from "./light";
 import { nodes } from "./nodes";
 import { offline } from "./offline";
 import { packets } from "./packets";
+import { password } from "./password";
 import { places } from "./places";
 import { plants } from "./plants";
 import { propagation } from "./propagation";
@@ -59,5 +60,6 @@ export const strings = {
   extras,
   shortAdd,
   plantFocus,
+  password,
   kinds,
 } as const;
