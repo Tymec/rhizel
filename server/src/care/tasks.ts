@@ -120,20 +120,22 @@ async function collectTasks(db: Executor, config: Config, { days, now = clockNow
   const out: TaskView[] = [];
   const settling = await settlingByScope(db, now);
   // Who lives in each pot or vessel: a task of a pot with one plant is named after the plant.
-  const living = new Map<string, string[]>();
+  const living = new Map<string, { id: string; name: string }[]>();
   for (const [plantId, h] of homes) {
     const p = info.get(`plant:${plantId}`);
-    if (p?.live) living.set(key(h), [...(living.get(key(h)) ?? []), p.name]);
+    if (p?.live) living.set(key(h), [...(living.get(key(h)) ?? []), { id: plantId, name: p.name }]);
   }
   const view = (
     s: ScopeRef,
-    t: Omit<TaskView, "scope" | "state" | "late_days" | "settling" | "plant" | "system_type">,
+    t: Omit<TaskView, "scope" | "state" | "late_days" | "settling" | "plant" | "plant_id" | "system_type">,
   ): TaskView => {
     const i = info.get(key(s))!;
     const who = living.get(key(s));
+    const only = who?.length === 1 ? who[0]! : null;
     return {
       ...t,
-      plant: who?.length === 1 ? who[0]! : null,
+      plant: only?.name ?? null,
+      plant_id: only?.id ?? null,
       system_type: i.systemType ?? null,
       settling: settling.get(key(s)) ?? null,
       scope: { type: s.type, id: s.id, name: i.name, room: i.room },

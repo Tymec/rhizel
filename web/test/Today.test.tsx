@@ -86,12 +86,15 @@ describe("Today", () => {
     setup({}, [
       task("rule:w", "water", today, "overdue", {
         plant: "Aloe vera",
+        plant_id: "p-1",
         system_type: "soil_pot",
         scope: { type: "system", id: SYS_ID, name: "Aloe vera pot", room: "Spare room" },
       }),
     ]);
     const pot = await screen.findByRole("link", { name: "Aloe vera pot" });
     expect(pot.closest(".task-where")).toHaveTextContent("Aloe vera · Aloe vera pot");
+    expect(pot).toHaveAttribute("href", `/systems/${SYS_ID}`);
+    expect(screen.getByRole("link", { name: "Aloe vera" })).toHaveAttribute("href", "/plants/p-1");
     expect(screen.getByRole("button", { name: strings.today.done("Water · Aloe vera") })).toBeInTheDocument();
   });
 
@@ -111,6 +114,21 @@ describe("Today", () => {
     await waitFor(() => expect(calls.some((c) => c.path.includes("/api/tasks/rule:p/done"))).toBe(true));
   });
 
+  it("a plant named like its pot is one link, to the plant; without a plant id the pot is the link", async () => {
+    const fern = (id: string, over: object) =>
+      task(id, "water", today, "overdue", {
+        plant: id,
+        scope: { type: "system", id: `s-${id}`, name: id, room: "Spare room" },
+        ...over,
+      });
+    const jar = { scope: { type: "system", id: "s-jar", name: "Window jar", room: "Spare room" } };
+    setup({}, [fern("Fern", { plant_id: "p-1" }), fern("Mint", {}), fern("Basil", jar)]);
+    expect(await screen.findByRole("link", { name: "Fern" })).toHaveAttribute("href", "/plants/p-1");
+    expect(screen.getByRole("link", { name: "Mint" })).toHaveAttribute("href", "/systems/s-Mint");
+    expect(screen.getByRole("link", { name: "Window jar" })).toHaveAttribute("href", "/systems/s-jar");
+    expect(screen.queryByRole("link", { name: "Basil" })).toBeNull();
+  });
+
   it("clicking a name opens its page and completes nothing", async () => {
     const user = userEvent.setup();
     const calls = setup({}, [task("rule:a", "top_up", today, "overdue")]);
@@ -118,11 +136,12 @@ describe("Today", () => {
     expect(calls.some((c) => c.path.includes("/done"))).toBe(false);
   });
 
-  it("grouped by task, a pot's own name leads the row as a link; a plant-first row links its pot", async () => {
+  it("grouped by task, a pot's own name leads the row as a link; a plant-first row links its plant and its pot", async () => {
     const user = userEvent.setup();
     const pot = (id: string, plant: string | null, name: string) =>
       task(id, "water", today, "overdue", {
         plant,
+        plant_id: plant && `p-${id}`,
         scope: { type: "system", id: `s-${id}`, name, room: "Spare room" },
       });
     setup({}, [pot("rule:p1", null, "Mint pot"), pot("rule:p2", "Aloe vera", "Aloe vera pot"), ...many(4)]);
@@ -130,8 +149,7 @@ describe("Today", () => {
     const water = await screen.findByRole("region", { name: strings.careKinds.water });
     expect(within(water).getByRole("link", { name: "Mint pot" })).toHaveAttribute("href", "/systems/s-rule:p1");
     expect(within(water).getByRole("link", { name: "Aloe vera pot" })).toHaveAttribute("href", "/systems/s-rule:p2");
-    expect(within(water).queryByRole("link", { name: "Aloe vera" })).toBeNull();
-    expect(within(water).getByText("Aloe vera")).toBeInTheDocument();
+    expect(within(water).getByRole("link", { name: "Aloe vera" })).toHaveAttribute("href", "/plants/p-rule:p2");
   });
 
   it("the tray check says what to do for the pot type", async () => {
