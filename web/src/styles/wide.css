@@ -551,6 +551,13 @@
   flex: none;
   white-space: nowrap;
 }
+.dialog .sheet-foot-split > .button-danger {
+  width: auto;
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: var(--fs-base);
+  border-radius: var(--r-md);
+}
 .dialog .sheet-foot .wizard-actions {
   width: 100%;
   display: flex;

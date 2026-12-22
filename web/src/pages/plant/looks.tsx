@@ -23,8 +23,13 @@ export function newestScore(events: TimelineEvent[]): TimelineEvent | null {
   return newest;
 }
 
-/** A day in the phone's zone, at noon: what a picked date sends. */
-const noonOf = (day: string) => new Date(`${day}T12:00:00`).toISOString();
+/** A picked day in the phone's zone at the clock time of `clock`, so two scores for one day keep their order. */
+function onDay(day: string, clock: Date): string {
+  const [y, m, d] = day.split("-").map(Number) as [number, number, number];
+  const at = new Date(clock);
+  at.setFullYear(y, m - 1, d);
+  return at.toISOString();
+}
 
 type Values = { score: (typeof SCORES)[number] | ""; day: string };
 
@@ -65,7 +70,7 @@ export function LooksForm({ plantId, onDone }: { plantId: string; onDone: () => 
       canSubmit={(v) => v.score !== ""}
       onSave={async (v) => {
         const score = Number(v.score);
-        const r = await add.mutateAsync({ score, ...(v.day !== today && { at: noonOf(v.day) }) });
+        const r = await add.mutateAsync({ score, ...(v.day !== today && { at: onDay(v.day, new Date()) }) });
         return { id: r.id, score };
       }}
       onSaved={(result) => {
@@ -91,17 +96,20 @@ export function LooksForm({ plantId, onDone }: { plantId: string; onDone: () => 
   );
 }
 
-/** Correct a logged score from History: the score and the day. `deleting` is the footer's other side. */
+/** Correct a logged score from History: the score and the day. `remove` fills the footer's other side. */
 export function LooksEditForm({
   plantId,
   event,
   onDone,
   deleting,
+  remove,
 }: {
   plantId: string;
   event: TimelineEvent;
   onDone: () => void;
-  deleting: ReactNode;
+  /** A delete is running: no saving meanwhile. */
+  deleting: boolean;
+  remove: (saving: boolean) => ReactNode;
 }) {
   const patch = usePatchHealthScore(plantId, event.id.split(":")[1]!);
   const today = useToday();
@@ -110,10 +118,11 @@ export function LooksEditForm({
   return (
     <SaveForm<Values>
       initial={{ score, day }}
+      canSubmit={() => !deleting}
       onSave={async (v) => {
         const changed = {
           ...(v.score !== score && { score: Number(v.score) }),
-          ...(v.day !== day && { at: noonOf(v.day) }),
+          ...(v.day !== day && { at: onDay(v.day, new Date(event.time)) }),
         };
         if (Object.keys(changed).length) await patch.mutateAsync(changed);
       }}
@@ -123,7 +132,7 @@ export function LooksEditForm({
           {body}
           <SheetFooter>
             <div className="sheet-foot-split">
-              {deleting}
+              {remove(patch.isPending)}
               {actions}
             </div>
           </SheetFooter>

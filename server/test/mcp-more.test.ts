@@ -81,7 +81,7 @@ describe("MCP: more write tools", () => {
       score: 2,
       at: "2026-11-20T18:00",
     });
-    expect(fixed).toMatchObject({ id: score.id, score: 2 });
+    expect(fixed).toMatchObject({ id: score.id, score: 2, time: "2026-11-20T17:00:00.000Z" });
     expect(await okCall("update_health_score", { plant_id: p.id, id: score.id, score: 3 })).toMatchObject({
       score: 3,
       time: fixed.time,

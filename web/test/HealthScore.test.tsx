@@ -106,4 +106,46 @@ describe("How it looks", () => {
     await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ score: 5 }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
+
+  const pickYesterday = async (dialog: HTMLElement) => {
+    await userEvent.click(within(dialog).getByRole("button", { name: S.when }));
+    await userEvent.click(await screen.findByRole("button", { name: strings.dates.yesterday }));
+    await userEvent.click(screen.getByRole("button", { name: strings.actions.done }));
+  };
+  const patchBody = (calls: ReturnType<typeof api>) => calls.find((c) => c.method === "PATCH")?.body as object;
+
+  it("a score for an earlier day keeps the time of day, so two on one day stay in order", async () => {
+    const calls = api();
+    open();
+    await openAbout();
+    await userEvent.click(await screen.findByRole("button", { name: /How it looks.*Change/ }));
+    const dialog = await screen.findByRole("dialog", { name: S.title });
+    await userEvent.click(within(dialog).getByRole("button", { name: "2" }));
+    await pickYesterday(dialog);
+    const before = new Date();
+    before.setDate(before.getDate() - 1);
+    await userEvent.click(within(dialog).getByRole("button", { name: strings.actions.save }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === URL)).toBe(true));
+    const body = calls.find((c) => c.method === "POST" && c.path === URL)!.body as { score: number; at: string };
+    expect(body.score).toBe(2);
+    const late = Date.parse(body.at) - before.getTime();
+    expect(late).toBeGreaterThanOrEqual(0);
+    expect(late).toBeLessThan(60_000);
+  });
+
+  it("moves a score to another day without touching its score or time of day", async () => {
+    const at = new Date();
+    at.setDate(at.getDate() - 5);
+    at.setHours(9, 30, 0, 0);
+    const calls = api([score(1, 4, at.toISOString())]);
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: /Health 4\/5/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Health 4/5" });
+    await pickYesterday(dialog);
+    await userEvent.click(within(dialog).getByRole("button", { name: strings.actions.save }));
+    await waitFor(() => expect(patchBody(calls)).toBeDefined());
+    const want = new Date(at);
+    want.setDate(want.getDate() + 4);
+    expect(patchBody(calls)).toEqual({ at: want.toISOString() });
+  });
 });

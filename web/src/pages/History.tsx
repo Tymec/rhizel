@@ -215,11 +215,12 @@ export function EntrySheet({
           plantId={plantId}
           event={event}
           onDone={close}
-          deleting={
-            <button type="button" className="button-danger" disabled={del.isPending} onClick={remove}>
+          deleting={del.isPending}
+          remove={(saving) => (
+            <button type="button" className="button-danger" disabled={saving || del.isPending} onClick={remove}>
               {strings.history.delete}
             </button>
-          }
+          )}
         />
       </Sheet>
     );
