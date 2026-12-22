@@ -1,5 +1,7 @@
 import type {
   BatchView,
+  BringBackInput,
+  BringBackOptions,
   EndStatus,
   HarvestInput,
   HarvestList,
@@ -291,6 +293,40 @@ export function useEndPlant(id: string) {
       invalidatePlaces(qc);
     },
   });
+}
+
+export const useBringBackOptions = (id: string) =>
+  useQuery({
+    queryKey: [...keys.plant(id), "bring-back"],
+    queryFn: () => apiFetch<BringBackOptions>(`${base(id)}/bring-back`),
+    // Who is in the old place can change at any time.
+    staleTime: 0,
+    gcTime: 0,
+  });
+
+const postBringBack = (id: string, input: BringBackInput) =>
+  apiFetch<MoveResult>(`${base(id)}/bring-back`, { method: "POST", json: input });
+
+/** Care, places, history and money all change with it, so everything refetches. */
+export function useBringBack(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: BringBackInput) => postBringBack(id, input),
+    onSuccess: (r) => qc.setQueryData(keys.plant(id), r.plant),
+    onSettled: () => void qc.invalidateQueries(),
+  });
+}
+
+/** For the toast after ending: not a mutation, since the form that ended the plant is gone by then. */
+export function useUndoEnd(id: string) {
+  const qc = useQueryClient();
+  return async () => {
+    try {
+      await postBringBack(id, { undo: true });
+    } finally {
+      void qc.invalidateQueries();
+    }
+  };
 }
 
 /** Undo a graduation: the plant goes back into its seed batch and is removed (the page then leaves for the batch). */

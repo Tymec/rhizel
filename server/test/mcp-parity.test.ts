@@ -71,6 +71,7 @@ describe("MCP parity tools", () => {
       "create_species",
       "update_plant",
       "end_plant",
+      "bring_back_plant",
       "open_health_issue",
       "resolve_health_issue",
     ])
@@ -203,6 +204,20 @@ describe("MCP parity tools", () => {
     });
     expect(again.isError).toBe(true);
     expect((again.content as { text: string }[])[0]!.text).toBe("This plant has ended");
+  });
+
+  it("bring_back_plant brings an ended plant back, without asking", async () => {
+    const added = await okCall("add_plants", {
+      plants: [{ name: "Returner", species_id: "monstera-deliciosa", origin: "bought" }],
+    });
+    const id = added.plants[0].id;
+    await endWithYes({ plant_id: id, status: "lost" });
+    const back = await okCall("bring_back_plant", { plant_id: id });
+    expect(back.plant).toMatchObject({ status: "alive", placement: null });
+    expect(await call("bring_back_plant", { plant_id: id })).toMatchObject({
+      isError: true,
+      text: "This plant is already back",
+    });
   });
 
   it("health issues: open and resolve, shown by get_plant", async () => {

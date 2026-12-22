@@ -129,6 +129,22 @@ export const plants = {
     endStatus: "What happened",
     endReason: "Reason",
     endSave: "End plant",
+    bringBack: {
+      title: "Bring back",
+      action: "Bring back",
+      hint: (name: string) =>
+        `${name} goes back into your plants with all its history. Care reminders start again from today.`,
+      where: "Where does it go?",
+      old: "Where it was.",
+      oldTaken: (name: string) => `Where it was. ${name} is there now.`,
+      oldRevives: "Where it was. The archived pot comes back too.",
+      oldGone: "Where it was. It isn't there any more.",
+      unplaced: "Not placed yet",
+      unplacedSub: "Put it somewhere later with Move.",
+      elsewhere: "Somewhere else",
+      elsewhereSub: "Bring it back, then pick the place.",
+      done: "Plant brought back",
+    },
     putBack: "Put back in batch",
     putBackHint: (name: string, species: string) =>
       `${name} goes back into its ${species} batch as a seedling, so one more is left there. Its photos move to the batch; its notes and its own reminders stay in Activity. The plant is removed, not ended.`,
@@ -292,6 +308,7 @@ export const plants = {
       `Harvested ${[g !== null ? `${Math.round(g)}\u00A0g` : null, n !== null ? (n === 1 ? "1\u00A0fruit" : `${n}\u00A0fruits`) : null].filter(Boolean).join(" · ")}`,
     photo: "Photo added",
     ended: (status: string) => `Ended · ${status}`,
+    broughtBack: "Brought back",
     recoveryStart: (reason: string, days: number) => `Settling in · ${reason} (${days} days)`,
     recoveryEnd: (early: boolean) => (early ? "Settled in (ended early)" : "Settled in"),
     recoveryReasons: {

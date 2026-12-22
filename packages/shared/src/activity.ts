@@ -40,6 +40,7 @@ export const ACTIVITY_ACTIONS = [
   "plant.move",
   "plant.stage",
   "plant.end",
+  "plant.bring_back",
   "plant.recovery_start",
   "plant.recovery_update",
   "plant.recovery_end",

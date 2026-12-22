@@ -133,6 +133,31 @@ export const EndSchema = z.object({
   reason: z.string().max(500).optional(),
 });
 
+export const BringBackSchema = z
+  .object({
+    /** Where it goes; null or left out: not placed yet. */
+    target: PlacementTargetSchema.nullable().optional(),
+    /** Exact undo of the ending: the same place and the issues ending resolved open again. Takes no target. */
+    undo: z.boolean().optional(),
+  })
+  .refine((b) => !(b.undo && b.target !== undefined), { message: "Undo takes no place", path: ["target"] });
+export type BringBackInput = z.infer<typeof BringBackSchema>;
+
+/** What the plant's place was when it ended, for the Bring back choice. */
+export type BringBackOptions = {
+  old_place: {
+    target: PlacementTarget;
+    /** The system's or vessel's name, with the spot in a grid. */
+    label: string;
+    /** Who is there now, so it can't go back there. */
+    taken_by: string | null;
+    /** It was removed, or archived or retired and used again since. */
+    gone: boolean;
+    /** It was archived or retired when it emptied and comes back with the plant. */
+    revives: boolean;
+  } | null;
+};
+
 const harvestFields = {
   at: TimeSchema.optional(),
   count: z.number().int().positive().optional(),
@@ -431,6 +456,7 @@ export const TIMELINE_KINDS = [
   "harvest",
   "photo",
   "ended",
+  "brought_back",
   "system_log",
   /** A node attached to the system came online, went offline, applied its config … (M2). */
   "node_event",

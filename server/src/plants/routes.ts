@@ -1,4 +1,5 @@
 import {
+  BringBackSchema,
   EndSchema,
   HarvestInputSchema,
   HarvestPatchSchema,
@@ -20,6 +21,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { withIdempotency } from "../offline/idempotency.js";
 import { timezoneFor, todayFor } from "../settings/service.js";
+import { bringBackOptions, bringBackPlant } from "./bringBack.js";
 import { commitImport, previewImport } from "./import.js";
 import {
   addHarvest,
@@ -94,6 +96,12 @@ export const plantRoutes: FastifyPluginAsyncZod = async (app) => {
       await setRecovery(tx, req.params.id, req.body);
       return getPlantView(tx, req.params.id);
     }),
+  );
+  app.get("/api/plants/:id/bring-back", { schema: { params: IdParams } }, async (req) =>
+    bringBackOptions(app.db, req.params.id),
+  );
+  app.post("/api/plants/:id/bring-back", { schema: { params: IdParams, body: BringBackSchema } }, async (req) =>
+    bringBackPlant(app.db, req.params.id, req.body, await timezoneFor(app.db, app.config)),
   );
   app.post("/api/plants/:id/end", { schema: { params: IdParams, body: EndSchema } }, async (req) =>
     endPlant(db, req.params.id, req.body),

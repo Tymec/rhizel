@@ -4,7 +4,7 @@ import { Link, useParams } from "react-router";
 import { useHarvests, useHealthIssues, usePlant, useTimeline } from "../api/plantQueries";
 import { type SpeciesView, useLocations, usePlants, useSpecies, useSpeciesIcons, useSystem } from "../api/queries";
 import { useCareLogger } from "../components/care/CareTiles";
-import { useDaysSince } from "../components/care/careWords";
+import { shortDay, useDaysSince } from "../components/care/careWords";
 import { MoneyCard } from "../components/costs/MoneyCard";
 import { ValueChips } from "../components/external/ValueChips";
 import { Fold } from "../components/Fold";
@@ -27,6 +27,7 @@ import { useExtras } from "../extras";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { EntrySheet } from "./History";
+import { BringBackForm } from "./plant/BringBack";
 import {
   CareTargets,
   DrySuggestion,
@@ -70,6 +71,7 @@ type SheetName =
   | "menu"
   | "details"
   | "end"
+  | "bringBack"
   | "putBack"
   | "targets"
   | "settling";
@@ -94,8 +96,15 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
   const [treating, setTreating] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [archiveAsk, setArchiveAsk] = useState<{ id: string; name: string } | null>(null);
+  // The vessel ending emptied: no longer empty once Undo puts the plant back.
+  const [endEmptied, setEndEmptied] = useState<{ id: string; name: string } | null>(null);
   const [entry, setEntry] = useState<TimelineEvent | null>(null);
   const alive = p.status === "alive";
+  const emptied = archiveAsk ?? (alive ? null : endEmptied);
+  const archiveAnswered = () => {
+    setArchiveAsk(null);
+    setEndEmptied(null);
+  };
   const stage = p.stage.stage;
   const close = () => setSheet(null);
   const pl = p.placement;
@@ -169,7 +178,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
   const kind = p.name.toLowerCase().includes(p.species.common.toLowerCase()) ? null : p.species.common;
   const heroSub = [kind, p.cultivar, room, S.day(daysSince(p.acquired_at))].filter(Boolean).join(" · ");
   const harvestHere = canHarvest && (hasHarvests || HARVEST_STAGES.includes(stage));
-  const menu = alive && (
+  const menu = (
     <button type="button" className="icon-button" aria-label={S.menu} onClick={() => setSheet("menu")}>
       <Icon name="more" />
     </button>
@@ -193,6 +202,16 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
       {alive && <ModifierChips p={p} onSettling={() => setSheet("settling")} />}
       <ValueChips type="plant" id={p.id} name={p.name} />
     </div>
+  );
+  const endedLine = !alive && p.ended_at && (
+    <p className="muted small">
+      {[
+        strings.plant.endedOn(strings.plants.endStatus[p.status as EndStatus], shortDay(p.ended_at.slice(0, 10))),
+        p.end_reason,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+    </p>
   );
   const readings = p.soil_moisture ? (
     <SoilMoistureCard p={p} />
@@ -264,7 +283,11 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
                 <Action icon="note" label={strings.plant.tiles.note} onClick={() => setSheet("note")} />
                 <Action icon="photo" label={strings.plant.tiles.photo} onClick={() => setSheet("photo")} />
                 {alive && <Action icon="more" label={S.moreCare} onClick={() => setSheet("more")} />}
+                {!alive && (
+                  <Action icon="back" label={strings.plant.bringBack.action} onClick={() => setSheet("bringBack")} />
+                )}
               </div>
+              {endedLine}
             </div>
           </header>
           {issueCards}
@@ -313,6 +336,15 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
             </div>
           </header>
           {chips}
+          {!alive && (
+            <>
+              {endedLine}
+              <button type="button" className="button-outline" onClick={() => setSheet("bringBack")}>
+                <Icon name="back" size={18} />
+                {strings.plant.bringBack.action}
+              </button>
+            </>
+          )}
 
           {issueCards}
 
@@ -378,7 +410,11 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
           {alive && p.origin_batch_id && (
             <Row title={strings.plant.putBack} chevron onClick={() => setSheet("putBack")} />
           )}
-          <Row title={strings.plant.end} chevron danger onClick={() => setSheet("end")} />
+          {alive ? (
+            <Row title={strings.plant.end} chevron danger onClick={() => setSheet("end")} />
+          ) : (
+            <Row title={strings.plant.bringBack.action} chevron onClick={() => setSheet("bringBack")} />
+          )}
         </div>
       </Sheet>
       <Sheet
@@ -446,9 +482,12 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
           plantId={p.id}
           onDone={(emptied) => {
             close();
-            if (emptied) setArchiveAsk(emptied);
+            setEndEmptied(emptied);
           }}
         />
+      </Sheet>
+      <Sheet open={sheet === "bringBack"} title={strings.plant.bringBack.title} sub={p.name} onClose={close}>
+        {sheet === "bringBack" && <BringBackForm p={p} onDone={(pick) => setSheet(pick ? "move" : null)} />}
       </Sheet>
       <Sheet
         open={sheet === "targets"}
@@ -462,12 +501,12 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
         {treating && <TreatmentForm plantId={p.id} issueId={treating} onDone={() => setTreating(null)} />}
       </Sheet>
       <Sheet
-        open={archiveAsk !== null}
-        title={archiveAsk ? strings.plant.archivePrompt(archiveAsk.name) : ""}
-        onClose={() => setArchiveAsk(null)}
+        open={emptied !== null}
+        title={emptied ? strings.plant.archivePrompt(emptied.name) : ""}
+        onClose={archiveAnswered}
         closeLabel={strings.plant.keep}
       >
-        {archiveAsk && <ArchivePrompt vessel={archiveAsk} onDone={() => setArchiveAsk(null)} />}
+        {emptied && <ArchivePrompt vessel={emptied} onDone={archiveAnswered} />}
       </Sheet>
       <SettlingSheet p={p} open={sheet === "settling"} onClose={close} />
       <Sheet open={editing !== null} title={strings.issueEdit.title} sub={p.name} onClose={() => setEditing(null)}>

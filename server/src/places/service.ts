@@ -56,7 +56,7 @@ const rank = (r: WaterRisk) => WATER_RISK_LEVELS.indexOf(r);
 const sameJson = (a: unknown, b: unknown) =>
   isDeepStrictEqual(JSON.parse(JSON.stringify(a ?? null)), JSON.parse(JSON.stringify(b ?? null)));
 
-const effectiveRisk = (row: Pick<SystemRow, "type" | "container" | "waterRiskOverride">): WaterRisk =>
+export const effectiveRisk = (row: Pick<SystemRow, "type" | "container" | "waterRiskOverride">): WaterRisk =>
   waterRisk(
     row.type as SystemType,
     (row.container as Container | null) ?? undefined,
@@ -89,7 +89,7 @@ async function lockSystem(tx: Tx, id: string): Promise<SystemRow> {
   return row;
 }
 
-async function setStatus(
+export async function setStatus(
   tx: Tx,
   row: SystemRow,
   to: SystemStatus,
