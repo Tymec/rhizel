@@ -8,7 +8,7 @@ import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { USER, withActor } from "../src/activity/context.js";
 import { addMaintenance } from "../src/care/logs.js";
-import { activity, alert, journalEntry, sample } from "../src/db/schema.js";
+import { activity, alert, journalEntry, sample, task } from "../src/db/schema.js";
 import { syncBuiltinSpecies } from "../src/species/sync.js";
 import { makeTestApp, SPECIES_DATA_DIR, type TestApp } from "./helpers.js";
 import { nodeId, potMeta, potNode, seedMeta, unitMeta } from "./nodeHelpers.js";
@@ -143,6 +143,16 @@ const customRule = async () => {
     ).id as string,
   };
 };
+/** A one-off reminder that is long late. */
+const lateTask = async () => {
+  const [row] = await t.db
+    .insert(task)
+    .values({ scopeType: "system", scopeId: await bucket(), kind: "clean", due: "2026-01-01", source: "one_off" })
+    .returning();
+  return row!.id;
+};
+/** A day a few days ahead. */
+const soonDay = () => new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
 const logged = async () => {
   const sys = await bucket();
   return {
@@ -669,6 +679,17 @@ const CASES: Record<string, Case> = {
     url: (i) => `/api/tasks/${i.id}/skip`,
     expect: ["task.skip"],
   },
+  "POST /api/tasks/catch-up": {
+    setup: async () => ({ id: await lateTask() }),
+    url: "/api/tasks/catch-up",
+    body: (i) => ({ skip: [i.id] }),
+    expect: ["task.skip"],
+  },
+  "POST /api/tasks/catch-up/:id/undo": {
+    setup: async () => ({ id: (await api("POST", "/api/tasks/catch-up", { skip: [await lateTask()] })).group_id }),
+    url: (i) => `/api/tasks/catch-up/${i.id}/undo`,
+    expect: ["task.reopen"],
+  },
   "POST /api/species": {
     url: "/api/species",
     body: () => ({}),
@@ -718,6 +739,19 @@ const CASES: Record<string, Case> = {
     setup: async () => ({ time: (await api("GET", "/api/settings")).digest_time === "06:15" ? "06:45" : "06:15" }),
     url: "/api/settings",
     body: (i) => ({ digest_time: i.time }),
+    expect: ["settings.update"],
+  },
+  "PUT /api/away": {
+    url: "/api/away",
+    body: () => ({ until: soonDay() }),
+    expect: ["settings.update"],
+  },
+  "DELETE /api/away": {
+    setup: async () => {
+      await api("PUT", "/api/away", { until: soonDay() });
+      return {};
+    },
+    url: "/api/away",
     expect: ["settings.update"],
   },
   "POST /api/notify/targets": {

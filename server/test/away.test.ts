@@ -274,6 +274,8 @@ describe("what still arrives while away", () => {
     const missed = await oneOff({ kind: "water", due: addDays(today(), -1), source: "reading" });
     await notifySensorTask(t.db, t.app.config, missed.id, new Date());
     expect(calls()).toHaveLength(0);
+    // Only one reading task may be open per place and kind.
+    await t.db.delete(task).where(eq(task.id, missed.id));
     const fresh = await oneOff({ kind: "water", due: today(), source: "reading" });
     await notifySensorTask(t.db, t.app.config, fresh.id, new Date());
     expect(calls()).toHaveLength(1);
