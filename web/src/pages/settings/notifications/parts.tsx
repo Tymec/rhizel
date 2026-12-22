@@ -7,6 +7,9 @@ import { type lastResult, type Tone, toggleTopic } from "../notifyWords";
 
 const T = strings.notify;
 
+/** The Services section, so a device's help can take the reader there. */
+export const SERVICES_ID = "notify-services";
+
 // ── Rows and pieces ─────────────────────────────────────────────────────
 
 export function GroupLabel({ children, action }: { children: ReactNode; action?: ReactNode }) {
