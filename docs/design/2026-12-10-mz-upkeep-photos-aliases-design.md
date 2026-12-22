@@ -1,6 +1,6 @@
 # Tool upkeep, photos on vessels and equipment, the heated badge, aliases (MZ, slice 3)
 
-> **Status:** Design · 2026-12-10 · MZ slice 3 of 3 · built 2026-12-17 on `feat/mz-upkeep`: server (2026-12-15: upkeep on equipment, equipment photos, Heated, aliases, assistant tools, backup and export), then assistant tools and the screens (Upkeep card, Log upkeep, Other names, Heated badge, equipment photos).
+> **Status:** Built · 2026-12-10 · MZ slice 3 of 3 (released in 0.7.0) · server (2026-12-15: upkeep on equipment, equipment photos, Heated, aliases, assistant tools, backup and export), then assistant tools and the screens (Upkeep card, Log upkeep, Other names, Heated badge, equipment photos).
 
 Builds on slice 1 (`2026-12-10-areas-design.md`: areas, reach, "What affects it") and slice 2
 (`2026-12-10-gear-data-design.md`: gear state, `env_reading`, the equipment page). Four small items that each

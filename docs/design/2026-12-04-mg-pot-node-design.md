@@ -1,6 +1,6 @@
 # Pot node, app side (MG)
 
-> **Status:** Approved · 2026-12-04 · revised after the final review
+> **Status:** Built · 2026-12-04 · milestone MG (released in 0.7.0, with simulated nodes) · Historical record: code and docs/spec are the source of truth.
 
 ## Why
 
