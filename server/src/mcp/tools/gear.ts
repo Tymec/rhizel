@@ -7,6 +7,8 @@ import {
   EQUIPMENT_KINDS,
   EquipmentInputSchema,
   EquipmentPatchSchema,
+  HEAT_MODES,
+  HeatPlaceSchema,
   ProductInputSchema,
   ProductPatchSchema,
   SERVE_TARGETS,
@@ -20,6 +22,7 @@ import { z } from "zod";
 import { unopenedLines } from "../../costs/purchases.js";
 import { suggestDose } from "../../gear/dose.js";
 import { createEquipment, listEquipment, patchEquipment, restoreEquipment } from "../../gear/equipment.js";
+import { moveHeat } from "../../gear/heat.js";
 import {
   archiveProduct,
   createProduct,
@@ -97,6 +100,22 @@ export function registerGearTools(server: McpServer, { db, config }: McpDeps): v
       annotations: WRITE,
     },
     ({ equipment_id, ...patch }) => run(() => patchEquipment(db, equipment_id, EquipmentPatchSchema.parse(patch))),
+  );
+
+  server.registerTool(
+    "move_heat",
+    {
+      title: "Move a heater",
+      description:
+        "Move a heat mat or other heater: set what it warms from now on (moves can't be back-dated). mode only (the default) makes places the whole list, empty = it warms nothing; add keeps what it warms and adds places; take_off takes only places off it. A place is a vessel (a tray), system or plant in the heater's room. Refused for a heater that warms the whole room. Electricity costs follow the move. Returns what it warms now, since when, with the seed batches in each tray.",
+      inputSchema: {
+        equipment_id: z.uuid(),
+        places: z.array(HeatPlaceSchema).max(50),
+        mode: z.enum(HEAT_MODES).optional(),
+      },
+      annotations: WRITE,
+    },
+    ({ equipment_id, places, mode }) => run(() => moveHeat(db, equipment_id, mode ?? "only", places)),
   );
 
   server.registerTool(
