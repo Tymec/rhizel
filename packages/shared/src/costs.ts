@@ -147,6 +147,10 @@ export const CostRangeQuery = z
   .refine((q) => !q.from || !q.to || q.from <= q.to, { message: "From must not be after to", path: ["from"] });
 export type CostRangeQuery = z.infer<typeof CostRangeQuery>;
 
+/** The Costs page's query: a range, and for one room its id (any text, so an unknown one reads as not found). */
+export const CostSummaryQuery = CostRangeQuery.safeExtend({ room: z.string().max(100).optional() });
+export type CostSummaryQuery = z.infer<typeof CostSummaryQuery>;
+
 export const ScopeQuery = z.object({
   type: z.enum(["plant", "system", "vessel", "room", "batch"]),
   id: z.uuid(),
@@ -197,12 +201,16 @@ export type PurchaseListItem = {
   has_receipt: boolean;
   /** Where its lines went, for the "Monstera A, B, C · Shelf · General" line: split targets and linked plants by name, the rest counted. */
   where: { names: string[]; packets: number; shelf: number; equipment: number; general: number };
+  /** On one room's Costs: the part of `total_minor` that is this room's. */
+  part_minor?: number;
 };
 
 export type CostSummary = {
   from: string | null;
   to: string;
   currency: string;
+  /** Set on one room's Costs: every figure is the room's; `all_minor` and `no_room_minor` are the whole home's. */
+  place?: { id: string; name: string; all_minor: number; no_room_minor: number };
   spent_minor: number;
   bought_minor: number;
   electricity_minor: number;
@@ -231,6 +239,33 @@ export type CostSummary = {
     room_id: string | null;
   }[];
   purchases: PurchaseListItem[];
+};
+
+/**
+ * One system's Costs: its cost to run, counted as it is used (the Money card's way), so it is not part of the
+ * home's spent total.
+ */
+export type SystemCosts = {
+  from: string | null;
+  to: string;
+  currency: string;
+  place: { id: string; name: string; room_id: string; room: string };
+  total_minor: number;
+  /** What of `total_minor` went on to plants. */
+  passed_on: { minor: number; plants: number };
+  /** The system's share. */
+  kwh: number;
+  kwh_price: number | null;
+  /** Harvests of plants while they stood in it. */
+  grown_minor: number;
+  grown: { grams: number; pieces: number };
+  /** Biggest first; they sum to `total_minor`. */
+  parts: { part: CostPart; minor: number }[];
+  /** The system's share of each equipment that serves it; `also`: what else that equipment serves. */
+  electricity: { equipment_id: string; name: string; kind: string; minor: number; kwh: number; also: string[] }[];
+  /** Products used on it (`uses`) and purchase lines bought for it (`bought_on`). */
+  used: { key: string; name: string; uses: number | null; bought_on: string | null; minor: number }[];
+  not_counted: CostSummary["not_counted"];
 };
 
 /**

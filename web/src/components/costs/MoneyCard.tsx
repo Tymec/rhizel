@@ -18,6 +18,8 @@ type Props =
   | {
       variant: "place";
       scope: ScopeQuery;
+      /** A vessel's room: Costs has no page for a vessel, so its link opens the room's. */
+      room?: { id: string; name: string };
       /** Without the section and the card frame, for a fold that is the frame ("See in Costs" goes under the numbers). */
       bare?: boolean;
     };
@@ -37,8 +39,16 @@ export function MoneyCard(props: Props) {
   return props.variant === "plant" ? (
     <PlantMoney m={m} plantId={props.scope.id} speciesId={props.species.id} />
   ) : (
-    <PlaceMoney m={m} bare={props.bare} />
+    <PlaceMoney m={m} bare={props.bare} link={costsLink(props.scope, props.room)} />
   );
+}
+
+/** Where a place's card leads in Costs, and what its link says. */
+function costsLink(scope: ScopeQuery, room?: { id: string; name: string }): { to: string; label: string } {
+  if (scope.type === "room" || scope.type === "system")
+    return { to: `/costs?${scope.type}=${scope.id}`, label: M.seeInCosts };
+  if (room) return { to: `/costs?room=${room.id}`, label: M.seeRoomInCosts(room.name) };
+  return { to: "/costs", label: M.seeInCosts };
 }
 
 function PlantMoney({ m, plantId, speciesId }: { m: ScopeMoney; plantId: string; speciesId: string }) {
@@ -129,7 +139,7 @@ function PlantMoney({ m, plantId, speciesId }: { m: ScopeMoney; plantId: string;
   );
 }
 
-function PlaceMoney({ m, bare }: { m: ScopeMoney; bare?: boolean }) {
+function PlaceMoney({ m, bare, link }: { m: ScopeMoney; bare?: boolean; link: { to: string; label: string } }) {
   const id = useId();
   const currency = useCurrency();
   const money = (minor: number) => formatMoney(minor, currency);
@@ -165,8 +175,8 @@ function PlaceMoney({ m, bare }: { m: ScopeMoney; bare?: boolean }) {
     return (
       <div className="money-bare" data-money>
         {numbers}
-        <Link to="/costs" className="money-bare-link">
-          {M.seeInCosts}
+        <Link to={link.to} className="money-bare-link">
+          {link.label}
         </Link>
       </div>
     );
@@ -174,7 +184,7 @@ function PlaceMoney({ m, bare }: { m: ScopeMoney; bare?: boolean }) {
     <section className="stack-tight" aria-labelledby={`${id}h`} data-money>
       <div className="section-h">
         <h2 id={`${id}h`}>{M.title}</h2>
-        <Link to="/costs">{M.seeInCosts}</Link>
+        <Link to={link.to}>{link.label}</Link>
       </div>
       <div className="kit-card money-card">{numbers}</div>
     </section>

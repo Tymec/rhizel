@@ -997,3 +997,32 @@
     max-height: calc(100dvh - min(12vh, 96px));
   }
 }
+/* Costs for one place: the chip that names it, its notes, and a purchase's part "of" the whole. */
+.costs-place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.costs-place .chip-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+}
+.costs-note {
+  margin: 0;
+}
+/* A link under a note lines its words up with the note; the chip is a full touch target on a phone. */
+.costs-place > .link-button:first-child {
+  margin-left: -8px;
+}
+@media (pointer: coarse) {
+  .costs-place .chip-button {
+    min-height: var(--tap);
+  }
+}
+.cost-amount {
+  display: grid;
+  justify-items: end;
+}

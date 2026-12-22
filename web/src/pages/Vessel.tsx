@@ -132,7 +132,8 @@ export function Vessel() {
       canAdd={active}
     />
   );
-  const moneyCard = <MoneyCard variant="place" scope={here} />;
+  const room = rooms.data?.find((r) => r.id === v.location_id);
+  const moneyCard = <MoneyCard variant="place" scope={here} room={room && { id: room.id, name: room.name }} />;
   const care = active && (
     <div className="stack-tight">
       <div className="section-h">

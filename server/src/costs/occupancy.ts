@@ -178,6 +178,32 @@ export class Occupancy {
     };
   }
 
+  /**
+   * Where a plant stood at the instant `at` (failing that, at noon of `day`, its own day): its system, if it was in
+   * one, and its room.
+   */
+  placeOfPlant(plantId: string, at: Date, day: string): { system: string | null; room: string | null } {
+    const rows = this.byPlant.get(plantId) ?? [];
+    const noon = this.noon(day);
+    return this.placeOf(rows.find((x) => openAt(x, at.getTime())) ?? rows.find((x) => openAt(x, noon)));
+  }
+
+  /**
+   * Where a harvest was grown: where the plant stood then, or, logged after the plant ended or left its place, the
+   * last place it had by then.
+   */
+  placeOfHarvest(plantId: string, at: Date, day: string): { system: string | null; room: string | null } {
+    const stood = this.placeOfPlant(plantId, at, day);
+    if (stood.system !== null || stood.room !== null) return stood;
+    return this.placeOf((this.byPlant.get(plantId) ?? []).findLast((x) => x.validFrom.getTime() <= at.getTime()));
+  }
+
+  private placeOf(p: Placed | undefined): { system: string | null; room: string | null } {
+    const system = (p?.siteId ? this.siteSystem.get(p.siteId) : undefined) ?? null;
+    const room = p?.vesselId ? this.roomOfVessel.get(p.vesselId) : system ? this.roomOfSystem.get(system) : undefined;
+    return { system, room: room ?? null };
+  }
+
   /** The room a landing is in on `day`: a plant by its placement at noon, the rest by their own room. */
   roomOf(landing: Landing, day: string): string | null {
     if (landing.id === null) return null;
@@ -194,14 +220,8 @@ export class Occupancy {
         const v = this.batchVessel.get(landing.id);
         return v ? (this.roomOfVessel.get(v) ?? null) : null;
       }
-      case "plant": {
-        const t = this.noon(day);
-        const p = (this.byPlant.get(landing.id) ?? []).find((x) => openAt(x, t));
-        if (!p) return null;
-        if (p.vesselId) return this.roomOfVessel.get(p.vesselId) ?? null;
-        const sys = p.siteId ? this.siteSystem.get(p.siteId) : undefined;
-        return sys ? (this.roomOfSystem.get(sys) ?? null) : null;
-      }
+      case "plant":
+        return this.placeOfPlant(landing.id, new Date(this.noon(day)), day).room;
       case "general":
         return null;
     }
