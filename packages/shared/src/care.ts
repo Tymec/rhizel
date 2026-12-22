@@ -170,6 +170,15 @@ export function isSafetyCheck(kind: CareKind): boolean {
   return kind === "check_trays";
 }
 
+const PROBLEM_KINDS: readonly CareKind[] = ["top_up", "ph_adjust", "ec_adjust"];
+/**
+ * What away mode leaves alone: safety checks, and a problem a sensor found (low level, pH or EC off target), since that
+ * task can be the only word of it.
+ */
+export function staysWhileAway(t: { kind: CareKind; source: string }): boolean {
+  return isSafetyCheck(t.kind) || (t.source === "reading" && PROBLEM_KINDS.includes(t.kind));
+}
+
 /** Away mode is on through the last day. `today` is the day in the app's time zone. */
 export function isAway(away: { until: string } | null | undefined, today: string): boolean {
   return !!away && today <= away.until;

@@ -74,7 +74,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
           ...(isAway(away, today) && {
             away: {
               until: away!.until,
-              note: "Care reminders are paused until then. Alerts and safety checks, such as the dry tray check, are not.",
+              note: "Care reminders are paused until then. Alerts, safety checks (the dry tray check) and problems a sensor finds (low level, pH or EC off target) are not.",
             },
           }),
           overdue: byRoom(tasks.filter((t) => t.due < today)),

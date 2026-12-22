@@ -5,8 +5,8 @@ import {
   digestTimeFor,
   inQuietHours,
   isAway,
-  isSafetyCheck,
   localClock,
+  staysWhileAway,
   type TaskView,
 } from "@rhizel/shared";
 import { and, eq, isNull, sql } from "drizzle-orm";
@@ -54,8 +54,8 @@ export async function runDigest(db: Db, config: Config, now: Date): Promise<Dige
     if (log && (log.state !== "failed" || now.getTime() - log.updatedAt.getTime() < RETRY_MS)) return "done_today";
 
     const tasks = await withoutTestSystems(tx, await listTasks(tx, config, { days: 0, now }));
-    // Away mode leaves only safety checks in the task list; alerts always go in.
-    const listed = isAway(s.away, date) ? tasks.filter((t) => isSafetyCheck(t.kind)) : tasks;
+    // Away mode leaves only safety checks and sensor-found problems in the task list; alerts always go in.
+    const listed = isAway(s.away, date) ? tasks.filter(staysWhileAway) : tasks;
     const m = digestMessage(listed, {
       baseUrl: config.publicBaseUrl,
       escalateAfter: s.escalate_after_days,

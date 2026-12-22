@@ -1,4 +1,4 @@
-import { isAway, isSafetyCheck, type Settings, type TaskView, todayIn } from "@rhizel/shared";
+import { isAway, isSafetyCheck, type Settings, staysWhileAway, type TaskView, todayIn } from "@rhizel/shared";
 import { useState } from "react";
 import { useAway } from "../../api/careQueries";
 import { strings } from "../../strings";
@@ -12,7 +12,8 @@ const T = strings.away;
 
 /**
  * What Today does about time away: the tasks it folds out of the lists, and the card on top that says why
- * (away, back from away, or a pile of late tasks) with Catch up. A safety check is never folded or listed.
+ * (away, back from away, or a pile of late tasks) with Catch up. A safety check is never folded or listed, and a problem
+ * a sensor found stays out of the fold while away.
  */
 export function useAwayToday(tasks: TaskView[] | undefined, seen: number, settings: Settings | undefined) {
   const list = tasks ?? [];
@@ -36,10 +37,14 @@ export function useAwayToday(tasks: TaskView[] | undefined, seen: number, settin
     late.length >= LATE_MIN &&
     late.some((t) => t.late_days > LATE_DAYS) &&
     pileDay !== today;
-  const dismiss = () => (welcome ? setTrip(span!.until) : setPileDay(today));
+  // Putting the welcome away must not bring up the pile card in its place.
+  const dismiss = () => {
+    if (welcome) setTrip(span!.until);
+    setPileDay(today);
+  };
 
   const folded = away
-    ? list.filter((t) => !isSafetyCheck(t.kind))
+    ? list.filter((t) => !staysWhileAway(t))
     : welcome || pile
       ? list.filter((t) => t.state === "overdue" && !isSafetyCheck(t.kind))
       : [];

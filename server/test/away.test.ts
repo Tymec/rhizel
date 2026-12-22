@@ -56,7 +56,7 @@ async function lateRule(kind: string, late: number, now = new Date()) {
     .returning();
   return { ...row!, taskId: `rule:${row!.id}` };
 }
-async function oneOff(o: { kind?: string; due?: string } = {}) {
+async function oneOff(o: { kind?: string; due?: string; source?: "one_off" | "reading" } = {}) {
   const [row] = await t.db
     .insert(task)
     .values({
@@ -64,7 +64,7 @@ async function oneOff(o: { kind?: string; due?: string } = {}) {
       scopeId: sysId,
       kind: o.kind ?? "clean",
       due: o.due ?? addDays(today(), -3),
-      source: "one_off",
+      source: o.source ?? "one_off",
     })
     .returning();
   return row!;
@@ -107,8 +107,11 @@ describe("away dates", () => {
 
   it("is in the export", async () => {
     await h.ok("PUT", "/api/away", { until: addDays(today(), 2) });
-    const rows = (await h.api("GET", "/api/export.json")).json().tables.settings as { key: string }[];
-    expect(rows.map((r) => r.key)).toContain("away");
+    const rows = (await h.api("GET", "/api/export.json")).json().tables.settings as {
+      key: string;
+      value: unknown;
+    }[];
+    expect(rows.find((r) => r.key === "away")?.value).toEqual({ from: today(), until: addDays(today(), 2) });
   });
 });
 
@@ -155,6 +158,22 @@ describe("catch up", () => {
     const again = await h.ok("POST", "/api/tasks/catch-up", { skip: [mist.taskId] });
     expect(again).toMatchObject({ skipped: [], gone: [mist.taskId] });
     expect(await skips()).toHaveLength(2);
+  });
+
+  it("sent twice from the offline queue, it skips once and answers the same", async () => {
+    const mist = await lateRule("mist", 10);
+    const send = () =>
+      t.app.inject({
+        method: "POST",
+        url: "/api/tasks/catch-up",
+        headers: { cookie: t.cookie, "idempotency-key": key },
+        payload: { skip: [mist.taskId] },
+      });
+    const key = randomUUID();
+    const first = await send();
+    expect(first.statusCode, first.body).toBe(200);
+    expect((await send()).json()).toEqual(first.json());
+    expect(await skips()).toHaveLength(1);
   });
 
   it("refuses something that is not a task id", async () => {
@@ -229,19 +248,42 @@ describe("what still arrives while away", () => {
     expect(calls()).toHaveLength(1);
   });
 
-  it("sensor task reminders wait, the tray check does not", async () => {
+  it("a pot's watering waits; the tray check and problems a sensor found do not", async () => {
     await h.ok("PATCH", "/api/settings", { quiet_hours: null });
     await h.ok("PUT", "/api/away", { until: addDays(today(), 5) });
-    const paused = await oneOff({ kind: "top_up", due: today() });
+    const paused = await oneOff({ kind: "water", due: today(), source: "reading" });
     const tray = await oneOff({ kind: "check_trays", due: today() });
     await notifySensorTask(t.db, t.app.config, paused.id, new Date());
     expect(calls()).toHaveLength(0);
     await notifySensorTask(t.db, t.app.config, tray.id, new Date());
     expect(calls()).toHaveLength(1);
+    for (const kind of ["top_up", "ph_adjust", "ec_adjust"]) {
+      const problem = await oneOff({ kind, due: today(), source: "reading" });
+      await notifySensorTask(t.db, t.app.config, problem.id, new Date());
+    }
+    expect(calls()).toHaveLength(4);
     // One held in the night before leaving is dropped by the sweep.
     await t.db.insert(notifyLog).values({ key: `sensor-task:${paused.id}`, state: "held", updatedAt: new Date() });
     await sweepNotifications(t.db, t.app.config, new Date());
+    expect(calls()).toHaveLength(4);
+  });
+
+  it("a watering that came due while away is not sent once back", async () => {
+    await h.ok("PATCH", "/api/settings", { quiet_hours: null });
+    await awayBetween(addDays(today(), -5), addDays(today(), -1));
+    const missed = await oneOff({ kind: "water", due: addDays(today(), -1), source: "reading" });
+    await notifySensorTask(t.db, t.app.config, missed.id, new Date());
+    expect(calls()).toHaveLength(0);
+    const fresh = await oneOff({ kind: "water", due: today(), source: "reading" });
+    await notifySensorTask(t.db, t.app.config, fresh.id, new Date());
     expect(calls()).toHaveLength(1);
+  });
+
+  it("the digest keeps a low level a sensor found", async () => {
+    await awayBetween("2027-03-20", "2027-03-28");
+    await oneOff({ kind: "top_up", due: "2027-03-25", source: "reading" });
+    expect(await runDigest(t.db, t.app.config, new Date("2027-03-25T07:00:00Z"))).toBe("sent");
+    expect(calls()[0]!.body).toContain("Pepper bucket");
   });
 
   it("assistants hear that the grower is away", async () => {

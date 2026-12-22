@@ -9,10 +9,10 @@ import {
   inQuietHours,
   isAway,
   isLeakClassAlert,
-  isSafetyCheck,
   localClock,
   type Message,
   type Settings,
+  staysWhileAway,
   todayIn,
 } from "@rhizel/shared";
 import { and, eq, gte, isNotNull, isNull, like, lte, sql } from "drizzle-orm";
@@ -101,9 +101,13 @@ async function taskMessage(db: Executor, config: Config, t: typeof task.$inferSe
 
 const taskKey = (id: string) => `sensor-task:${id}`;
 
-/** Away mode holds back care reminders, never a safety check (spec 06). */
+/**
+ * Away mode holds back care reminders, never a safety check (spec 06) or a problem a sensor found. A reminder that came
+ * due while away isn't sent afterwards either: Today's Catch up lists it.
+ */
 function pausedByAway(s: Settings, t: typeof task.$inferSelect, now: Date): boolean {
-  return isAway(s.away, todayIn(s.timezone, now)) && !isSafetyCheck(t.kind as CareKind);
+  if (!s.away || staysWhileAway({ kind: t.kind as CareKind, source: t.source })) return false;
+  return isAway(s.away, todayIn(s.timezone, now)) || (t.due >= s.away.from && t.due <= s.away.until);
 }
 
 /**

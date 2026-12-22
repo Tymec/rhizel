@@ -64,6 +64,17 @@ describe("away mode on Today", () => {
   });
 });
 
+describe("a problem a sensor found, while away", () => {
+  it("stays in To do", async () => {
+    const low = { ...task("0b0c", "top_up", 1), source: "reading" };
+    setup({ from: addDays(today, -2), until: addDays(today, 4) }, [low, FEED]);
+    await screen.findByText(strings.away.pausedFold);
+    expect(paused().textContent).toContain(strings.away.taskCount(1));
+    const todo = screen.getByRole("region", { name: strings.today.todo });
+    expect(within(todo).getAllByRole("button", { name: strings.today.more })).toHaveLength(1);
+  });
+});
+
 describe("catch up", () => {
   it("after away mode: ticks the light ones, never offers the tray check", async () => {
     const calls = setup({ from: addDays(today, -6), until: addDays(today, -1) }, [TRAYS, MIST, FEED]);
@@ -79,6 +90,26 @@ describe("catch up", () => {
     ]);
     // Dealt with: the welcome goes and what stayed is back in To do.
     await waitFor(() => expect(screen.queryByText(strings.away.welcomeTitle)).toBeNull());
+  });
+
+  it("Show them all after a trip shows them, even with a pile of late tasks", async () => {
+    const pile = Array.from({ length: 12 }, (_, i) => task(`rule:${i}`, "mist", i === 0 ? 9 : 3));
+    setup({ from: addDays(today, -14), until: addDays(today, -1) }, pile);
+    await screen.findByText(strings.away.welcomeTitle);
+    await userEvent.click(screen.getByRole("button", { name: strings.away.showAll }));
+    expect(screen.queryByText(strings.away.welcomeTitle)).toBeNull();
+    expect(screen.queryByText(strings.away.late(12))).toBeNull();
+    const todo = screen.getByRole("region", { name: strings.today.todo });
+    expect(within(todo).getAllByRole("button", { name: strings.today.more })).toHaveLength(12);
+  });
+
+  it("keeps the focus on a line that moves to the other section", async () => {
+    setup({ from: addDays(today, -6), until: addDays(today, -1) }, [MIST, FEED]);
+    await userEvent.click(await screen.findByRole("button", { name: strings.catchUp.title }));
+    const box = () => within(screen.getByRole("dialog")).getByRole("checkbox", { name: /mist/i });
+    await userEvent.click(box());
+    expect((box() as HTMLInputElement).checked).toBe(false);
+    expect(document.activeElement).toBe(box());
   });
 
   it("is offered without away mode only for ten late tasks, the oldest over a week", async () => {

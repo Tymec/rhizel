@@ -1,5 +1,5 @@
 import { catchUpDefault, type TaskView } from "@rhizel/shared";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useCatchUp, useUndoCatchUp } from "../../api/careQueries";
 import { isQueued } from "../../offline/queue";
 import { strings } from "../../strings";
@@ -59,7 +59,10 @@ export function CatchUpSheet({
   const all = lines(tasks);
   const ticked = (l: Line) => l.byDefault !== changed.has(l.key);
   const skip = all.filter(ticked).flatMap((l) => l.tasks);
+  // A ticked line moves to the other section as a new element: the focus goes with it.
+  const moved = useRef<string | null>(null);
   const toggle = (key: string) => {
+    moved.current = key;
     const next = new Set(changed);
     if (!next.delete(key)) next.add(key);
     setChanged(next);
@@ -84,6 +87,11 @@ export function CatchUpSheet({
             <label key={l.key} className="kit-row">
               <input
                 type="checkbox"
+                ref={(el) => {
+                  if (!el || moved.current !== l.key) return;
+                  moved.current = null;
+                  el.focus();
+                }}
                 aria-label={T.skipLine(l.label)}
                 checked={ticked(l)}
                 onChange={() => toggle(l.key)}

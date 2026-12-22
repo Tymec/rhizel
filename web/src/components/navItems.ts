@@ -1,4 +1,4 @@
-import { isSafetyCheck, type SafetyBadgeLevel } from "@rhizel/shared";
+import { type SafetyBadgeLevel, staysWhileAway } from "@rhizel/shared";
 import { useAbout } from "../api/aboutQueries";
 import { useTasks } from "../api/careQueries";
 import { useMe } from "../api/queries";
@@ -77,7 +77,7 @@ export function useDueCount(): number {
   const me = useMe();
   const tasks = useTasks(2, me.isSuccess);
   const away = useAwayNow(me.isSuccess);
-  return (tasks.data ?? []).filter((t) => t.state === "overdue" && (!away || isSafetyCheck(t.kind))).length;
+  return (tasks.data ?? []).filter((t) => t.state === "overdue" && (!away || staysWhileAway(t))).length;
 }
 
 /** Open alerts nobody has said "Got it" to, for the Alerts badge (M5a). */
