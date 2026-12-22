@@ -55,5 +55,42 @@ export const heat = {
           .filter(Boolean)
           .join(" · "),
     },
+    batch: {
+      title: "Heat",
+      days: (on: number, total: number) => `${on} of ${count(total, "day")}`,
+      spanDays: (n: number) => count(n, "day"),
+      on: (heater: string) => `On ${heater}`,
+      off: "Off heat",
+      since: (from: string) => `Since ${from}`,
+      range: (from: string, to: string) => `${from} to ${to}`,
+      notKnown: "Not known",
+      notKnownSub: "Sown before the app kept track of heat.",
+      sproutOn: (d: number) => `First sprout after ${count(d, "day")}, on heat.`,
+      sproutOff: (d: number) => `First sprout after ${count(d, "day")}, off heat.`,
+      sproutPart: (d: number, on: number, days: number) =>
+        `First sprout after ${count(d, "day")}, ${on} of ${count(days, "day")} on heat.`,
+      wholeRoom: (heaters: string[]) =>
+        `${names(heaters)} warmed the whole room meanwhile. That does not count as on heat.`,
+    },
+    compare: {
+      title: (kind: string) => `Heated or not \u00b7 ${kind}`,
+      all: (kind: string) => `All ${kind} batches`,
+      onHeat: (n: number) => `On heat \u00b7 ${count(n, "batch", "batches")}`,
+      noHeat: (n: number) => `No heat \u00b7 ${count(n, "batch", "batches")}`,
+      sprouted: (up: number, sown: number) => `${up} of ${sown} sprouted`,
+      none: "none",
+      rate: (percent: string, days: number | null) =>
+        days === null ? percent : `${percent} \u00b7 first sprout after ${count(days, "day")}`,
+      tooFew: "Too few to compare yet",
+      minimum: (batchMin: number, seeds: number) =>
+        `It compares from ${batchMin} batches and ${seeds} seeds on each side.`,
+      caveat: "Few batches: a hint, not proof.",
+      leftOut: (list: string[]) => `Not compared: ${list.join(", ")}.`,
+      part: (n: number) => `${count(n, "batch", "batches")} on heat part of the time`,
+      notKnown: (n: number) => `${count(n, "batch", "batches")} where heat is not known`,
+      notCounted: (n: number) => `${count(n, "batch", "batches")} with no count yet`,
+      wholeRoom: (n: number) =>
+        `${count(n, "batch", "batches")} here had a heater warming the whole room, which does not count as on heat.`,
+    },
   },
 };

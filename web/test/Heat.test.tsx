@@ -2,7 +2,9 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { shortDay } from "../src/components/care/careWords";
+import { Batch } from "../src/pages/Batch";
 import { Equipment } from "../src/pages/Equipment";
+import { SpeciesDetail } from "../src/pages/Species";
 import { Vessel } from "../src/pages/Vessel";
 import { strings } from "../src/strings";
 import { batch, EQUIPMENT_ID, equipment, ROOM, settingsFixture, species, VESSEL_ID, vessel } from "./fixtures";
@@ -210,5 +212,136 @@ describe("Tray page: on and off heat", () => {
     await screen.findByRole("region", { name: strings.gear.affects.title });
     expect(screen.queryByRole("button", { name: S.tray.put })).toBeNull();
     expect(screen.queryByRole("button", { name: S.tray.takeOff })).toBeNull();
+  });
+});
+
+const group = (over: Record<string, unknown> = {}) => ({
+  batches: 0,
+  sown: 0,
+  sprouted: 0,
+  rate: null,
+  days_to_first_sprout: null,
+  whole_room: 0,
+  ...over,
+});
+const comparison = (over: Record<string, unknown> = {}) => ({
+  species_id: "capsicum-chinense",
+  on_heat: group({ batches: 3, sown: 36, sprouted: 31, rate: 31 / 36, days_to_first_sprout: 5 }),
+  no_heat: group({ batches: 2, sown: 24, sprouted: 14, rate: 14 / 24 }),
+  enough: true,
+  left_out: { part: 1, not_known: 4, not_counted: 0 },
+  ...over,
+});
+const batchHeat = (over: Record<string, unknown> = {}) => ({
+  class: "part",
+  recorded_since: "2026-11-01",
+  days_on_heat: 9,
+  days: 14,
+  until_sprout: { days_on_heat: 5, days: 5, sprouted_on: "2026-12-13" },
+  spans: [
+    { equipment_id: null, name: null, from: "2026-12-17", to: null, days: 5, setpoint_c: null },
+    { equipment_id: EQUIPMENT_ID, name: "Seed mat", from: "2026-12-08", to: "2026-12-16", days: 9, setpoint_c: 26 },
+  ],
+  whole_room: [],
+  ...over,
+});
+
+function batchPage(heat: unknown, compare: unknown = comparison()) {
+  const b = batch({ days_to_first_sprout: 5 });
+  mockApi({
+    [`GET /api/seed-batches/${b.id}`]: b,
+    [`GET /api/seed-batches/${b.id}/heat`]: { heat, compare },
+    [`GET /api/vessels/${VESSEL_ID}`]: tomato,
+    "GET /api/species": species,
+    "GET /api/photos": [],
+    "GET /api/settings": settingsFixture(),
+  });
+  renderAt(<Batch />, { path: "/batches/:id", url: `/batches/${b.id}` });
+}
+
+describe("Heated or not", () => {
+  it("the Heat card lists the spans, the days and the first sprout", async () => {
+    batchPage(batchHeat());
+    const card = await screen.findByRole("region", { name: S.batch.title });
+    expect(within(card).getByText(S.batch.days(9, 14))).toBeInTheDocument();
+    expect(within(card).getByText("8 Dec to 16 Dec · 26 °C")).toBeInTheDocument();
+    expect(within(card).getByText(S.batch.since("17 Dec"))).toBeInTheDocument();
+    expect(within(card).getByText(S.batch.sproutOn(5))).toBeInTheDocument();
+  });
+
+  it("compares counts first, with the percent and what was left out, and links the plant kind on a wide screen", async () => {
+    setWide(true);
+    batchPage(batchHeat());
+    const card = await screen.findByRole("region", { name: S.compare.title("Habanero") });
+    expect(within(card).getByText("31 of 36 sprouted")).toBeInTheDocument();
+    expect(within(card).getByText("86% · first sprout after 5 days")).toBeInTheDocument();
+    expect(within(card).getByText(S.compare.leftOut([S.compare.part(1), S.compare.notKnown(4)]))).toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: S.compare.all("habanero") })).toHaveAttribute(
+      "href",
+      "/settings/species/capsicum-chinense",
+    );
+  });
+
+  it("below the minimum there is no percent, only counts and what is needed", async () => {
+    batchPage(
+      batchHeat(),
+      comparison({
+        enough: false,
+        on_heat: group({ batches: 1, sown: 8, sprouted: 5 }),
+        no_heat: group(),
+      }),
+    );
+    const card = await screen.findByRole("region", { name: S.compare.title("Habanero") });
+    expect(within(card).getByText(S.compare.tooFew)).toBeInTheDocument();
+    expect(within(card).getByText(S.compare.sprouted(5, 8))).toBeInTheDocument();
+    expect(within(card).getByText(S.compare.none)).toBeInTheDocument();
+    expect(within(card).getByText(S.compare.minimum(2, 20))).toBeInTheDocument();
+    expect(card).not.toHaveTextContent("%");
+    expect(within(card).queryByText(S.compare.caveat)).toBeNull();
+  });
+
+  it("an old batch says Not known and has no comparison of its own", async () => {
+    batchPage(batchHeat({ class: "not_known", days_on_heat: null, until_sprout: null, spans: [] }));
+    const card = await screen.findByRole("region", { name: S.batch.title });
+    expect(within(card).getByText(S.batch.notKnown)).toBeInTheDocument();
+    expect(within(card).queryByText(S.batch.off)).toBeNull();
+    expect(screen.queryByRole("region", { name: S.compare.title("Habanero") })).toBeNull();
+  });
+
+  it("says when a heater warmed the whole room", async () => {
+    batchPage(batchHeat({ whole_room: [{ equipment_id: JAR_ID, name: "Room heater" }] }));
+    expect(await screen.findByText(S.batch.wholeRoom(["Room heater"]))).toBeInTheDocument();
+  });
+});
+
+describe("Plant kind page", () => {
+  const speciesPage = (compare: unknown) => {
+    mockApi({
+      "GET /api/species/capsicum-chinense": species[0],
+      "GET /api/species/capsicum-chinense/heat": compare,
+      "GET /api/settings": settingsFixture(),
+      "GET /api/market-prices": [],
+    });
+    renderAt(<SpeciesDetail />, { path: "/settings/species/:id", url: "/settings/species/capsicum-chinense" });
+  };
+
+  it("carries the same comparison", async () => {
+    speciesPage(comparison());
+    const card = await screen.findByRole("region", { name: S.compare.title("Habanero") });
+    expect(within(card).getByText("14 of 24 sprouted")).toBeInTheDocument();
+    expect(within(card).queryByRole("link")).toBeNull();
+  });
+
+  it("shows no card for a plant kind with no batches", async () => {
+    speciesPage(
+      comparison({
+        enough: false,
+        on_heat: group(),
+        no_heat: group(),
+        left_out: { part: 0, not_known: 0, not_counted: 0 },
+      }),
+    );
+    await screen.findByRole("heading", { name: "Habanero" });
+    expect(screen.queryByRole("region", { name: S.compare.title("Habanero") })).toBeNull();
   });
 });

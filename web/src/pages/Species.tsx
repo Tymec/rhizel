@@ -2,10 +2,12 @@ import { type Range, SPECIES_KINDS, SPECIES_STAGES, type Species } from "@rhizel
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDeleteMarketPrice, useMarketPrices, useSetMarketPrice } from "../api/costQueries";
+import { useSpeciesHeat } from "../api/heatQueries";
 import { type SpeciesView, useSaveSpecies, useSpecies, useSpeciesList } from "../api/queries";
 import { useToday } from "../components/care/careWords";
 import { longDay, shortDay } from "../components/costs/rangeWords";
 import { NumberField, SelectField, TextField } from "../components/fields";
+import { HeatCompareCard, hasHeatComparison } from "../components/heat/HeatCompareCard";
 import { Icon } from "../components/icons";
 import { Badge, Card, PageTitle, Row, TopBar } from "../components/kit";
 import { OtherNames } from "../components/OtherNames";
@@ -146,6 +148,7 @@ export function SpeciesDetail() {
         </div>
       </header>
       <ProfileTable species={s} />
+      <SpeciesHeatCard speciesId={s.id} name={s.names.common} />
       <MarketPriceCard speciesId={s.id} name={s.names.common} />
       {editing && (
         <SpeciesForm
@@ -167,6 +170,18 @@ export function SpeciesDetail() {
       )}
     </section>
   );
+}
+
+/** The plant kind's batches with and without heat; nothing while there is nothing to say. */
+function SpeciesHeatCard({ speciesId, name }: { speciesId: string; name: string }) {
+  const heat = useSpeciesHeat(speciesId);
+  if (heat.error && !heat.data)
+    return (
+      <p className="form-error" role="alert">
+        {loadErrorText(heat.error)}
+      </p>
+    );
+  return heat.data && hasHeatComparison(heat.data) ? <HeatCompareCard compare={heat.data} kind={name} /> : null;
 }
 
 const K = strings.costs.market;
