@@ -4,6 +4,8 @@ import {
   digestMessage,
   digestTimeFor,
   inQuietHours,
+  isAway,
+  isSafetyCheck,
   localClock,
   type TaskView,
 } from "@rhizel/shared";
@@ -52,7 +54,9 @@ export async function runDigest(db: Db, config: Config, now: Date): Promise<Dige
     if (log && (log.state !== "failed" || now.getTime() - log.updatedAt.getTime() < RETRY_MS)) return "done_today";
 
     const tasks = await withoutTestSystems(tx, await listTasks(tx, config, { days: 0, now }));
-    const m = digestMessage(tasks, {
+    // Away mode leaves only safety checks in the task list; alerts always go in.
+    const listed = isAway(s.away, date) ? tasks.filter((t) => isSafetyCheck(t.kind)) : tasks;
+    const m = digestMessage(listed, {
       baseUrl: config.publicBaseUrl,
       escalateAfter: s.escalate_after_days,
       today: date,

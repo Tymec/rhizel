@@ -70,19 +70,23 @@ export const SettingsSchema = z.object({
   light_display: z.enum(LIGHT_DISPLAYS),
   /** Suggest a plant's dry level from how dry the pot read when it was watered. */
   suggest_dry_levels: z.boolean(),
+  /** Away mode: care reminders pause through `until`, both days in the app's time zone. Set on /api/away only. */
+  away: z.object({ from: z.iso.date(), until: z.iso.date() }).nullable(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 /**
  * A change: like the settings, but a new currency has to be one the app offers (CURRENCIES). Reading stays
  * lenient so a code saved before the list existed keeps working.
  */
-export const SettingsPatchSchema = SettingsSchema.partial().extend({
-  /** A partial change: one switch is one PATCH, the others keep their value. */
-  extras: ExtrasSchema.partial().optional(),
-  currency: SettingsSchema.shape.currency
-    .refine((c) => c === null || isCurrency(c), "Pick a currency from the list")
-    .optional(),
-});
+export const SettingsPatchSchema = SettingsSchema.omit({ away: true })
+  .partial()
+  .extend({
+    /** A partial change: one switch is one PATCH, the others keep their value. */
+    extras: ExtrasSchema.partial().optional(),
+    currency: SettingsSchema.shape.currency
+      .refine((c) => c === null || isCurrency(c), "Pick a currency from the list")
+      .optional(),
+  });
 
 export type SettingsPatch = z.infer<typeof SettingsPatchSchema>;
 
@@ -108,4 +112,5 @@ export const SETTINGS_DEFAULTS: Omit<Settings, "timezone"> = {
   extras: { costs: true, supplies: true, nodes: true, assistants: true },
   light_display: "lux",
   suggest_dry_levels: true,
+  away: null,
 };

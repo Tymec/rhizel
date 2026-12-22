@@ -1,5 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { ACTOR_TYPES, ActivityQuerySchema, nowIn, type Species, type TaskView, todayIn } from "@rhizel/shared";
+import { ACTOR_TYPES, ActivityQuerySchema, isAway, nowIn, type Species, type TaskView, todayIn } from "@rhizel/shared";
 import { and, asc, eq, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import { listActivity } from "../../activity/query.js";
@@ -20,7 +20,7 @@ import { listBatches } from "../../propagation/batches.js";
 import { getVesselView } from "../../propagation/vessels.js";
 import { listAlerts } from "../../rules/alerts.js";
 import { listTargets } from "../../rules/targets.js";
-import { timezoneFor } from "../../settings/service.js";
+import { getSettings, timezoneFor } from "../../settings/service.js";
 import { FIND_KINDS, findEntities } from "../find.js";
 import type { McpDeps } from "../server.js";
 import { run } from "./result.js";
@@ -58,7 +58,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "What's due",
       description:
-        "Care tasks that are late, due today, and due in the next days, grouped by room, with the grower's local time and timezone. Use task ids with complete_task / snooze_task.",
+        "Care tasks that are late, due today, and due in the next days, grouped by room, with the grower's local time and timezone. While the grower is in away mode it says until when. Use task ids with complete_task / snooze_task.",
       inputSchema: { days: z.number().int().min(0).max(30).default(2).describe("How many days ahead to include") },
       annotations: READ,
     },
@@ -67,9 +67,16 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
         const tz = await timezoneFor(db, config);
         const today = todayIn(tz);
         const tasks = await listTasks(db, config, { days });
+        const { away } = await getSettings(db, config);
         return {
           now: nowIn(tz),
           timezone: tz,
+          ...(isAway(away, today) && {
+            away: {
+              until: away!.until,
+              note: "Care reminders are paused until then. Alerts and safety checks, such as the dry tray check, are not.",
+            },
+          }),
           overdue: byRoom(tasks.filter((t) => t.due < today)),
           today: byRoom(tasks.filter((t) => t.due === today)),
           upcoming: byRoom(tasks.filter((t) => t.due > today)),

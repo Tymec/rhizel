@@ -1,9 +1,13 @@
-import { SettingsPatchSchema } from "@rhizel/shared";
+import { AwaySchema, SettingsPatchSchema } from "@rhizel/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { republishAll } from "../nodes/config.js";
-import { getSettings, patchSettings } from "./service.js";
+import { endAway, getSettings, patchSettings, setAway } from "./service.js";
 
 export const settingsRoutes: FastifyPluginAsyncZod = async (app) => {
+  app.put("/api/away", { schema: { body: AwaySchema } }, async (req) =>
+    app.db.transaction((tx) => setAway(tx, app.config, req.body.until)),
+  );
+  app.delete("/api/away", async () => app.db.transaction((tx) => endAway(tx, app.config)));
   app.get("/api/settings", async () => getSettings(app.db, app.config));
   app.patch("/api/settings", { schema: { body: SettingsPatchSchema } }, async (req) => {
     const before = await getSettings(app.db, app.config);

@@ -247,7 +247,7 @@ type Found =
   { rule: typeof careRule.$inferSelect; row?: undefined } | { row: typeof task.$inferSelect; rule?: undefined };
 
 /** A task id is "rule:<uuid>" or a task uuid; anything else is simply not found (never a database error). */
-async function findTask(db: Executor, id: string): Promise<Found> {
+export async function findTask(db: Executor, id: string): Promise<Found> {
   if (id.startsWith("rule:")) {
     const ruleId = id.slice(5);
     const [rule] = isUuid(ruleId) ? await db.select().from(careRule).where(eq(careRule.id, ruleId)) : [];
@@ -426,13 +426,22 @@ export async function snoozeTask(
   });
 }
 
+/** What a Catch up skip changed, kept on its activity entry so Undo can put it back. */
+export type SkipUndo =
+  | { anchor_at: string; snoozed_until: string | null; set: string }
+  | {
+      state: (typeof task.$inferSelect)["state"];
+      closed_by: (typeof task.$inferSelect)["closedBy"];
+      done_at: string | null;
+    };
+
 /** Skip this time: an interval restarts from today; a one-off task is dropped. */
 /** `at`: when the grower tapped (a queued skip); the interval restarts there, never later than now. */
 export async function skipTask(
   db: Executor,
   id: string,
   at?: string,
-  opts: { config?: Config; seenAt?: string } = {},
+  opts: { config?: Config; seenAt?: string; catchUp?: boolean } = {},
 ): Promise<void> {
   const found = await findTask(db, id);
   if (opts.config) await assertNotDoneSince(db, opts.config, found, id, opts.seenAt);
@@ -449,11 +458,22 @@ export async function skipTask(
       })
       .where(eq(task.id, found.row.id));
   const src = found.rule ?? found.row;
+  const was: SkipUndo = found.rule
+    ? {
+        anchor_at: found.rule.anchorAt.toISOString(),
+        snoozed_until: found.rule.snoozedUntil,
+        set: tapped.toISOString(),
+      }
+    : {
+        state: found.row.state,
+        closed_by: found.row.closedBy,
+        done_at: found.row.doneAt?.toISOString() ?? null,
+      };
   await record(db, {
     action: "task.skip",
     ...(await scopeTarget(db, { type: src.scopeType as UpkeepScope, id: src.scopeId })),
     entry: { type: "task", id },
-    data: { kind: src.kind, ...reminderText(src) },
+    data: { kind: src.kind, ...reminderText(src), ...(opts.catchUp && { catch_up: was }) },
   });
 }
 

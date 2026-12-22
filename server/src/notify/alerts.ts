@@ -7,7 +7,9 @@ import {
   CARE_KIND_WORDS,
   type CareKind,
   inQuietHours,
+  isAway,
   isLeakClassAlert,
+  isSafetyCheck,
   localClock,
   type Message,
   type Settings,
@@ -99,6 +101,11 @@ async function taskMessage(db: Executor, config: Config, t: typeof task.$inferSe
 
 const taskKey = (id: string) => `sensor-task:${id}`;
 
+/** Away mode holds back care reminders, never a safety check (spec 06). */
+function pausedByAway(s: Settings, t: typeof task.$inferSelect, now: Date): boolean {
+  return isAway(s.away, todayIn(s.timezone, now)) && !isSafetyCheck(t.kind as CareKind);
+}
+
 /**
  * A node made a task due: "Sensor tasks" hear about it once, after quiet hours if need be. A task due on a later day
  * (a pot trigger's rest days) says nothing yet: the sweep sends it on its day.
@@ -107,7 +114,7 @@ export async function notifySensorTask(db: Executor, config: Config, taskId: str
   const [t] = await db.select().from(task).where(eq(task.id, taskId));
   if (t?.scopeType !== "system") return;
   const s = await getSettings(db, config);
-  if (t.due > todayIn(s.timezone, now)) return;
+  if (t.due > todayIn(s.timezone, now) || pausedByAway(s, t, now)) return;
   const [sys] = await db.select({ isTest: system.isTest }).from(system).where(eq(system.id, t.scopeId));
   if (!mayNotify(s, !!sys?.isTest)) return;
   const key = taskKey(taskId);
@@ -208,7 +215,8 @@ export async function sweepNotifications(db: Executor, config: Config, now: Date
   for (const log of tasks) {
     const id = log.key.slice("sensor-task:".length);
     const [t] = await db.select().from(task).where(eq(task.id, id));
-    const fresh = t && t.state === "open" && now.getTime() - t.createdAt.getTime() < TASK_FRESH_MS;
+    const fresh =
+      t && t.state === "open" && now.getTime() - t.createdAt.getTime() < TASK_FRESH_MS && !pausedByAway(s, t, now);
     const m = fresh ? await taskMessage(db, config, t) : null;
     const r = m ? await dispatch(db, config, m) : null;
     await db

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   CARE_KINDS,
   CARE_SCOPES,
+  CatchUpSchema,
   DoneSchema,
   MaintenanceInputSchema,
   ReadingInputSchema,
@@ -18,6 +19,7 @@ import { clockNow } from "../clock.js";
 import { systemReadings } from "../nodes/values.js";
 import { notWatched } from "../nodes/watch.js";
 import { withIdempotency } from "../offline/idempotency.js";
+import { catchUp, undoCatchUp } from "./catchUp.js";
 import { addMaintenance, deleteMaintenance, deleteReading, latestReadings, listMaintenance } from "./logs.js";
 import { careStatus, createRule, deleteRule, listRules, patchRule } from "./rules.js";
 import {
@@ -131,6 +133,12 @@ export const careRoutes: FastifyPluginAsyncZod = async (app) => {
         skipTask(tx, req.params.id, req.body?.at, { config: app.config, seenAt: req.body?.seen_at }),
       );
     }),
+  );
+  app.post("/api/tasks/catch-up", { schema: { body: CatchUpSchema } }, async (req, reply) =>
+    withIdempotency(db, req, reply, 200, (ex) => ex.transaction((tx) => catchUp(tx, app.config, req.body))),
+  );
+  app.post("/api/tasks/catch-up/:id/undo", { schema: { params: IdParams } }, async (req, reply) =>
+    withIdempotency(db, req, reply, 200, (ex) => ex.transaction((tx) => undoCatchUp(tx, req.params.id))),
   );
   app.get("/api/care/summary", async () => careSummary(db, app.config));
   app.get("/api/care/not-watched", async () => notWatched(db, clockNow()));
