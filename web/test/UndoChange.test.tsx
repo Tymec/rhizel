@@ -266,9 +266,19 @@ describe("Undo a change", () => {
       target: { type: "batch", id: PLANT, label: "Chilli" },
       undo: { can: true, together: 2 },
     });
-    serve([grad, added("Chilli 1"), added("Chilli 2")]);
-    const { details } = await open(/Chilli/);
+    const back = added("Chilli 1", { undone: undoneBy("u"), undo: { can: false, why: UNDO_MESSAGES.already } });
+    serve([grad, back, added("Chilli 2")], {
+      [`GET /api/activity/${grad.id}/undo`]: preview({ can: 2, parts: [...preview().parts, ...preview().parts] }),
+    });
+    const { user, details } = await open(/Chilli/);
     expect(within(details).getByRole("button", { name: T.one })).toBeInTheDocument();
     expect(within(details).queryByRole("button", { name: T.all(2) })).not.toBeInTheDocument();
+    // A seedling already put back says so in the list of what was done together.
+    expect(
+      await within(details).findByRole("button", { name: new RegExp(`Chilli 1.*${T.badge}`) }),
+    ).toBeInTheDocument();
+    // "Undo this" stays one change in the check, however many entries it takes back.
+    await user.click(within(details).getByRole("button", { name: T.one }));
+    expect(await within(await sheet(T.title)).findByRole("button", { name: T.confirm })).toBeEnabled();
   });
 });

@@ -7,6 +7,7 @@ import { strings } from "../strings";
 import { changeLines, entryLine, entryWhat, reasonText, saidReason, targetPath } from "./activityWords";
 import { kindLabel, shortDay } from "./care/careWords";
 import { describeDay } from "./DateField";
+import { Badge } from "./kit";
 import { UndoSheet } from "./undo/UndoSheet";
 import { type Undone, undoneState, undoOffer } from "./undo/undoState";
 
@@ -139,6 +140,7 @@ export function ActivityEntryView({
             {others.map((o) => (
               <button key={o.id} type="button" className="activity-group-row" onClick={() => onPick?.(o)}>
                 <span className="ellipsis">{entryLine(o)}</span>
+                {o.undone && <Badge tone="plain">{o.undone.partly ? T.undo.partly : T.undo.badge}</Badge>}
                 <span className={`activity-chip activity-chip-${o.actor.type}`}>
                   {o.actor.type === "user" ? T.who.user : o.actor.label}
                 </span>

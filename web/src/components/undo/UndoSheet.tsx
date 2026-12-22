@@ -44,7 +44,7 @@ export function UndoSheet({
   const blocked = p?.parts.filter((part) => part.blocked) ?? [];
   // Nothing can go back for one reason only: the refusal says it, once.
   const refusedOnce = !!p?.refusal && !several;
-  const title = p?.refusal ? T.refused : several ? T.titleAll(p!.parts.length) : T.title;
+  const title = p?.refusal ? T.refused : all && several ? T.titleAll(p!.parts.length) : T.title;
   const confirm = () =>
     p && undo.mutate({ all, check: p.check }, { onError: () => void preview.refetch({ cancelRefetch: false }) });
 
@@ -115,7 +115,7 @@ export function UndoSheet({
             disabled={!online || !p || preview.isFetching || undo.isPending}
             onClick={confirm}
           >
-            {several ? T.confirmSome(p!.can) : T.confirm}
+            {all && several ? T.confirmSome(p!.can) : T.confirm}
           </button>
         </SheetFooter>
       )}
