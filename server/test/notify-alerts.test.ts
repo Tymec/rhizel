@@ -326,7 +326,10 @@ describe("who gets what", () => {
       .returning();
     await notifySensorTask(t.db, t.app.config, row!.id, local("12:00"));
     // Held in the night before an upgrade: dropped too.
-    await t.db.insert(notifyLog).values({ key: `sensor-task:${row!.id}`, state: "held", updatedAt: local("06:00") });
+    await t.db
+      .update(notifyLog)
+      .set({ state: "held", updatedAt: local("06:00") })
+      .where(eq(notifyLog.key, `sensor-task:${row!.id}`));
     await sweepNotifications(t.db, t.app.config, local("12:01"));
     expect(calls()).toHaveLength(0);
   });
