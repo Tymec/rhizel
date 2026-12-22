@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { addDays, parseLocalTime } from "@rhizel/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -702,6 +703,22 @@ describe("equipment periods", () => {
     const rows = (await energyDays(t.db, TZ, RANGE, NOW)).filter((r) => r.equipment_id === lamp);
     expect(rows[0]).toMatchObject({ watts: 10, day: day(1) });
     expect(rows.at(-1)).toMatchObject({ watts: 50, day: day(26) });
+  });
+
+  it("a system removed since leaves its share on the room", async () => {
+    const lamp = await addEquipment({ name: "Shared lamp", watts: 50, hoursPerDay: 10 });
+    const removed = randomUUID();
+    await period(lamp, "2026-10-01T09:00", {
+      serves: [
+        { type: "system", id: toteA.id },
+        { type: "system", id: removed },
+      ],
+    });
+    const got = (await attribute(t.db, TZ, RANGE, NOW)).filter((x) => x.ref.equipment_id === lamp);
+    const on = (type: string, id: string) => sum(got.filter((x) => x.first.type === type && x.first.id === id));
+    expect(got.some((x) => x.first.id === removed)).toBe(false);
+    expect(on("room", roomId)).toBeGreaterThan(0);
+    expect(on("room", roomId)).toBeCloseTo(on("system", toteA.id), 6);
   });
 
   it("the latest change on a day wins that day; days before the first period use it", async () => {

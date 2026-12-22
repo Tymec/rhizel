@@ -184,24 +184,81 @@ async function keptSince(tx: Executor, p: PlantRow, since: Date): Promise<UndoLi
     .map((c) => ({ text: many(c), detail: `${c[0] === 1 ? "It stays" : "They stay"} on ${p.name}.` }));
 }
 
+type PlaceWords = {
+  name: string;
+  spot: string | null;
+  /** The pot, tray or system itself, which care is logged on. */
+  home: { type: "vessel" | "system"; id: string; name: string };
+};
+
 /** Where a placement is, in words: "Window pot 2", or "Kitchen rail, spot 3" with its own "Spot 3 on Kitchen rail". */
-async function placeWords(tx: Executor, id: string | null): Promise<{ name: string; spot: string | null } | null> {
+async function placeWords(tx: Executor, id: string | null): Promise<PlaceWords | null> {
   if (!id) return null;
   const [r] = await tx
-    .select({ vessel: vessel.name, system: system.name, layout: system.layout, key: site.siteKey })
+    .select({
+      vesselId: vessel.id,
+      vessel: vessel.name,
+      systemId: system.id,
+      system: system.name,
+      layout: system.layout,
+      key: site.siteKey,
+    })
     .from(placement)
     .leftJoin(vessel, eq(vessel.id, placement.vesselId))
     .leftJoin(site, eq(site.id, placement.siteId))
     .leftJoin(system, eq(system.id, site.systemId))
     .where(eq(placement.id, id));
   if (!r) return null;
-  if (r.vessel !== null) return { name: r.vessel, spot: null };
+  if (r.vessel !== null)
+    return { name: r.vessel, spot: null, home: { type: "vessel", id: r.vesselId!, name: r.vessel } };
+  const home = { type: "system" as const, id: r.systemId!, name: r.system! };
   const label = siteLabel(r.layout as Layout, r.key!);
-  if (!label) return { name: r.system!, spot: null };
+  if (!label) return { name: r.system!, spot: null, home };
   return {
     name: `${r.system}, ${/^(Spot|Slot|Row) /.test(label) ? label[0]!.toLowerCase() + label.slice(1) : label}`,
     spot: `${label} on ${r.system}`,
+    home,
   };
+}
+
+/** Care logged on the place a plant is about to leave: the plant's page shows it no more, so the check says so. */
+async function keptOnPlace(tx: Executor, p: PlantRow, place: PlaceWords | null, since: Date): Promise<UndoLine[]> {
+  if (!place) return [];
+  const { type, id, name } = place.home;
+  const logs = await countRows(
+    tx,
+    maintenance,
+    and(about(maintenance.scopeType, maintenance.scopeId, type, [id]), gt(maintenance.time, since)),
+  );
+  const readings = await countRows(
+    tx,
+    manualReading,
+    and(about(manualReading.scopeType, manualReading.scopeId, type, [id]), gt(manualReading.time, since)),
+  );
+  const lines: Count[] = [
+    [logs, `care log on ${name} since`, `care logs on ${name} since`],
+    [readings, `reading on ${name} since`, `readings on ${name} since`],
+  ];
+  return lines
+    .filter(([n]) => n > 0)
+    .map((c) => ({ text: many(c), detail: `${c[0] === 1 ? "It stays" : "They stay"} there, not with ${p.name}.` }));
+}
+
+/** Plants that stood in the same spot while this one was away: both keep those days there. */
+async function inBetween(tx: Executor, p: PlantRow, placementId: string, leftAt: Date): Promise<UndoLine[]> {
+  const place = await placeWords(tx, placementId);
+  if (!place?.spot) return [];
+  const [own] = await tx.select().from(placement).where(eq(placement.id, placementId));
+  const rows = await tx
+    .selectDistinct({ id: plant.id, name: plant.name })
+    .from(placement)
+    .innerJoin(plant, eq(plant.id, placement.plantId))
+    .where(and(eq(placement.siteId, own!.siteId!), ne(placement.plantId, p.id), gt(placement.validTo, leftAt)))
+    .orderBy(asc(plant.name), asc(plant.id));
+  return rows.map((o) => ({
+    text: `${o.name} was in ${place.name} in between`,
+    detail: "It keeps those days there too, so both count for them.",
+  }));
 }
 
 const RECOVERY_LINES = {
@@ -231,6 +288,7 @@ async function undoMove(tx: Tx, e: PartRow): Promise<Done> {
   const before = await getPlantView(tx, p.id);
   const left = await placeWords(tx, d.undo.to);
   const back = await placeWords(tx, d.undo.from);
+  const between = d.undo.from ? await inBetween(tx, p, d.undo.from, new Date(d.at)) : [];
 
   if (open) await tx.delete(placement).where(eq(placement.id, open.id));
   if (d.undo.from) {
@@ -262,7 +320,13 @@ async function undoMove(tx: Tx, e: PartRow): Promise<Done> {
       ...settling.changes,
       ...gear.changes,
     ],
-    stays: [...gear.stays, ...settling.stays, ...(await keptSince(tx, p, e.time))],
+    stays: [
+      ...gear.stays,
+      ...settling.stays,
+      ...between,
+      ...(await keptSince(tx, p, e.time)),
+      ...(await keptOnPlace(tx, p, left, new Date(d.at))),
+    ],
   };
 }
 
@@ -354,6 +418,7 @@ async function undoEnd(tx: Tx, e: PartRow, timeZone: string): Promise<Done> {
   const place = old ? ((await placeWords(tx, old.row.id))?.name ?? old.label) : (from?.label ?? "");
   if (from && (!old || old.gone)) throw refuse(M.placeGone(place), M.bringBackNext, ref);
   if (old?.takenBy) throw refuse(M.placeTaken(place, old.takenBy), M.bringBackNext, ref);
+  const between = old ? await inBetween(tx, p, old.row.id, p.endedAt!) : [];
   const { entryId, reopened } = await bringBackIn(tx, p.id, { undo: true }, timeZone);
   const changes: UndoLine[] = [
     {
@@ -373,7 +438,7 @@ async function undoEnd(tx: Tx, e: PartRow, timeZone: string): Promise<Done> {
     changes.push({
       text: reopened === 1 ? "Its health issue is open again" : `Its ${reopened} health issues are open again`,
     });
-  return { entryId, changes, stays: await keptSince(tx, p, e.time) };
+  return { entryId, changes, stays: [...between, ...(await keptSince(tx, p, e.time))] };
 }
 
 // ------------------------------------------------------------------------------------------ batches
@@ -678,6 +743,16 @@ async function undoAdd(tx: Tx, e: PartRow): Promise<Done> {
     detail: live.length ? "As if it was never added. Its note is kept in Activity." : "As if it was never added.",
   });
   if (notes.length > live.length) changes.push({ text: DELETED_NOTES });
+  const edits = await countRows(
+    tx,
+    activity,
+    and(
+      inArray(activity.targetId, pot ? [p.id, pot.id] : [p.id]),
+      inArray(activity.action, ["plant.update", "plant.dry_level", "system.update"]),
+      gt(activity.time, e.time),
+    ),
+  );
+  if (edits) changes.push({ text: "Edits made since go with it", detail: "Like a new name or its own care settings." });
   if (!pot && at?.spot) changes.push({ text: `${at.spot} is free again` });
 
   if (add.wish) {

@@ -138,6 +138,36 @@ describe("undo a move", () => {
     await refused(by.id, M.isUndo);
   });
 
+  it("names care logged on the place it leaves, which stays there", async () => {
+    const m = await moved();
+    await ok("POST", "/api/maintenance", { scope_type: "vessel", scope_id: m.b, kind: "water" }, 201);
+    await ok("POST", "/api/maintenance", { scope_type: "vessel", scope_id: m.a, kind: "water" }, 201);
+    expect((await undo(m.entry)).stays).toEqual([
+      { text: "1 care log on Kitchen pot since", detail: "It stays there, not with Mint 1." },
+    ]);
+  });
+
+  it("names a plant that stood in its spot in between, after a move and after an ending", async () => {
+    const s = await tote(await room());
+    const spot = { type: "site", id: s.sites[0]!.id };
+    const p = await plant({ type: "site", id: spot.id });
+    const guest = async (name: string) => {
+      const g = await plant(null, { name });
+      await ok("POST", `/api/plants/${g.id}/move`, { target: spot });
+      await ok("POST", `/api/plants/${g.id}/move`, { target: null });
+    };
+    await ok("POST", `/api/plants/${p.id}/move`, { target: { type: "site", id: s.sites[1]!.id } });
+    await guest("Guest");
+    expect(texts((await undo((await entryOf("plant.move", p.id)).id)).stays)).toEqual([
+      expect.stringMatching(/^Guest was in Tote, .* in between$/),
+    ]);
+    await ok("POST", `/api/plants/${p.id}/end`, { status: "composted" });
+    await guest("Visitor");
+    expect(texts((await undo((await entryOf("plant.end", p.id)).id)).stays)).toEqual([
+      expect.stringMatching(/^Visitor was in Tote, .* in between$/),
+    ]);
+  });
+
   it("serves the equipment it dropped again, and never shows the ids it keeps for that", async () => {
     const [r, other] = [await room(), await room()];
     const from = await vessel(r);
@@ -508,6 +538,14 @@ describe("undo adding a plant", () => {
     // Its history is still told, and the note is kept there.
     expect((await get(done.entries[0]!.id)).data).toMatchObject({ notes: [{ text: "From the market" }] });
     expect((await get(p.entry)).undone).toBeTruthy();
+  });
+
+  it("says that edits made since go with it", async () => {
+    const p = await added();
+    const edits = "Edits made since go with it";
+    expect(texts((await check(p.entry)).changes)).not.toContain(edits);
+    await ok("PATCH", `/api/plants/${p.id}`, { cultivar: "Blue Lagoon" });
+    expect(texts((await check(p.entry)).changes)).toContain(edits);
   });
 
   it("never removes a pot, room or photo the grower had before", async () => {
