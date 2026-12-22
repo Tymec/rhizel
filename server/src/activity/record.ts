@@ -45,7 +45,8 @@ export async function record(ex: Executor, e: ActivityInput): Promise<string> {
       entryId: e.entry?.id ?? null,
       placeId: e.placeId ?? null,
       data: e.data ?? {},
-      reason: e.reason ?? null,
+      // An assistant's own words go under `text`, beside an automation's coded reason if the call has one.
+      reason: actor.reason ? { ...e.reason, text: actor.reason } : (e.reason ?? null),
       groupId: e.groupId ?? actor.groupId ?? null,
     })
     .returning({ id: activity.id });

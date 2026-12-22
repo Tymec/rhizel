@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { useActivityGroup } from "../api/activityQueries";
 import { useSettings } from "../api/careQueries";
 import { strings } from "../strings";
-import { changeLines, entryLine, reasonText, targetPath } from "./activityWords";
+import { changeLines, entryLine, reasonText, saidReason, targetPath } from "./activityWords";
 import { kindLabel, shortDay } from "./care/careWords";
 
 const T = strings.activity;
@@ -32,7 +32,8 @@ function facts(e: ActivityEntry, tz?: string): string[] {
   }
   if (e.action === "node.button") out.push(...pressFacts(d));
   if (e.action === "batch.ungraduate") out.push(...putBackFacts(d, tz));
-  if (typeof d.reason === "string" && d.reason) out.push(d.reason);
+  // Ending a plant: the same text is already under Why.
+  if (typeof d.reason === "string" && d.reason && d.reason !== saidReason(e.reason)) out.push(d.reason);
   if (typeof d.note === "string" && d.note) out.push(d.note);
   return out;
 }
@@ -65,7 +66,7 @@ function putBackFacts(d: Record<string, unknown>, tz?: string): string[] {
   ];
 }
 
-/** One entry's details: who, why (automations), the change, what else happened with it, and a link to the thing. */
+/** One entry's details: who, why (automations and assistants), the change, what else happened with it, and a link to the thing. */
 export function ActivityEntryView({ entry, onPick }: { entry: ActivityEntry; onPick?: (e: ActivityEntry) => void }) {
   const group = useActivityGroup(entry.group_id);
   const tz = useSettings().data?.timezone;
@@ -86,7 +87,7 @@ export function ActivityEntryView({ entry, onPick }: { entry: ActivityEntry; onP
       {why && (
         <section className="activity-block">
           <h3 className="field-label">{T.whyLabel}</h3>
-          <div className="activity-note">{why}</div>
+          <div className="activity-note activity-why">{why}</div>
         </section>
       )}
       {lines.length > 0 && (

@@ -8,6 +8,7 @@ import {
   type ServerRequest,
 } from "@modelcontextprotocol/sdk/types.js";
 import {
+  ACTIVITY_REASON_MAX,
   AREA_MESSAGES,
   BringBackSchema,
   type CareScope,
@@ -571,7 +572,8 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
           .max(40)
           .optional()
           .describe("When: the grower's local time YYYY-MM-DDTHH:mm, or ISO 8601 with an offset. Default now."),
-        reason: z.string().max(500).optional(),
+        // One text with the reason every tool takes (reasons.ts sets its limit).
+        reason: z.string().max(ACTIVITY_REASON_MAX).optional(),
       },
       annotations: CONFIRMED,
     },

@@ -91,7 +91,7 @@ describe("add_photo", () => {
     const plantId = await newPlant();
     // A name with a quote, a semicolon and spaces: the command quotes it for the shell and for curl.
     const path = await photoFile("Grower's basil; day 3.jpg");
-    const l = await link({ path, plant_id: plantId, caption: "Day 3" });
+    const l = await link({ path, plant_id: plantId, caption: "Day 3", reason: "You asked for a progress photo" });
     expect(l.upload_url).toMatch(/^https:\/\/hydro\.example\.test\/mcp\/photos\/[\w-]{43}$/);
     expect(l.owner).toEqual({ type: "plant", id: plantId });
     expect(new Date(l.expires_at).getTime() - Date.now()).toBeGreaterThan(9 * 60_000);
@@ -116,6 +116,7 @@ describe("add_photo", () => {
     expect(rows.map((x) => [x.action, x.actorType, x.actorId, x.actorLabel])).toEqual([
       ["photo.add", "assistant", key.id, "Claude Code"],
     ]);
+    expect(rows[0]!.reason).toEqual({ text: "You asked for a progress photo" });
 
     // One photo per link: running it again (say the answer got lost) gives back the same photo, not a second one.
     const again = await runCommand(l.command);

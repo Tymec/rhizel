@@ -1,6 +1,7 @@
 import type { ActivityEntry } from "@rhizel/shared";
 import { describe, expect, it } from "vitest";
-import { changeLines, entryWhat, targetPath } from "../src/components/activityWords";
+import { changeLines, entryWhat, reasonText, targetPath } from "../src/components/activityWords";
+import { strings } from "../src/strings";
 
 const calibrated = (data: Record<string, unknown>) =>
   entryWhat({ action: "node.calibrate", data } as unknown as ActivityEntry);
@@ -165,5 +166,19 @@ describe("node templates and pot settings in Activity", () => {
   it("the dry level answer reads in words", () => {
     expect(what("plant.dry_level", { answer: "accept", pct: 35 })).toBe("Dry level set to 35 %");
     expect(what("plant.dry_level", { answer: "dismiss", pct: 35 })).toBe("Turned down a dry level of 35 %");
+  });
+});
+
+describe("why", () => {
+  it("is the assistant's words as they are, even when they match a code word", () => {
+    for (const text of ["cleared", "newer_log", "ph"]) expect(reasonText({ text })).toBe(text);
+  });
+  it("still reads an automation's values", () => {
+    expect(reasonText({ metric: "ph", cleared: true })).toBe(strings.activity.cleared("pH"));
+    expect(reasonText({ metric: "ph", value: 6.9, range: { min: 5.8, max: 6.3 } })).toBe(
+      "pH 6.9 is above the target 5.8 – 6.3",
+    );
+    expect(reasonText(null)).toBeNull();
+    expect(reasonText({})).toBeNull();
   });
 });

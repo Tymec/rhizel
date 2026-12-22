@@ -58,7 +58,7 @@ export async function photoUploadRoutes(app: FastifyInstance): Promise<void> {
       const img = await processImage(await readFile(req));
       // Checked again right before storing: the key may have been revoked while the file came in. The share lock
       // makes a revoke (which locks the key row for update) wait for this photo, or this photo wait for it.
-      const actor = { type: "assistant" as const, id: ticket.keyId, label: ticket.keyName };
+      const actor = { type: "assistant" as const, id: ticket.keyId, label: ticket.keyName, reason: ticket.reason };
       // The files, if the outer transaction fails after storePhoto wrote them.
       const written: string[] = [];
       const view = await withActor(actor, () =>

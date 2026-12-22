@@ -371,3 +371,54 @@ describe("groups across pages", () => {
     expect(screen.queryByRole("button", { name: /Added plant · P3/ })).not.toBeInTheDocument();
   });
 });
+
+describe("an assistant's reason", () => {
+  const why = "It was drying out under the lamp";
+  const moved = entry({
+    action: "plant.end",
+    target: { type: "plant", id: SYS_ID, label: "Mint" },
+    actor: { type: "assistant", id: null, label: "Claude Code" },
+    data: { reason: why },
+    reason: { text: why },
+  });
+
+  it("shows on the row, and once in the details under Why", async () => {
+    const user = userEvent.setup();
+    mockApi(routes([moved]));
+    show();
+    const row = await screen.findByRole("button", { name: /Mint/ });
+    expect(within(row).getByText(why)).toHaveClass("activity-row-why");
+    await user.click(row);
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByText(T.whyLabel)).toBeInTheDocument();
+    expect(within(sheet).getAllByText(why)).toHaveLength(1);
+  });
+
+  it("adds no line to an automation's row or an entry without one", async () => {
+    mockApi(routes([opened, reading]));
+    show();
+    const row = await screen.findByRole("button", { name: /Opened task Adjust pH/ });
+    expect(row.querySelector(".activity-row-why")).toBeNull();
+    expect(screen.getByRole("button", { name: /Reading pH/ }).querySelector(".activity-row-why")).toBeNull();
+  });
+
+  it("shows under via in History, as plain text", () => {
+    const text = "<b>cleared</b>";
+    mockApi({ "GET /api/settings": SETTINGS });
+    renderAt(
+      <TimelineList
+        events={[
+          {
+            id: "journal:1",
+            time: "2026-11-24T08:00:00Z",
+            kind: "journal",
+            data: { text: "New leaf", via: { type: "assistant", label: "Claude Code", reason: text } },
+          },
+        ]}
+      />,
+      { path: "/", url: "/" },
+    );
+    expect(screen.getByText(text)).toHaveClass("timeline-reason");
+    expect(screen.getByText(strings.activity.via("Claude Code"))).toBeInTheDocument();
+  });
+});

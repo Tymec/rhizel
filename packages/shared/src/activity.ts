@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+/** How long an assistant's `reason` for a change may be. */
+export const ACTIVITY_REASON_MAX = 200;
+
 /** Who made a change (MB design §5.2). */
 export const ACTOR_TYPES = ["user", "assistant", "automation", "system"] as const;
 export type ActorType = (typeof ACTOR_TYPES)[number];
@@ -182,7 +185,7 @@ export type ActivityEntry = {
   entry: { type: string; id: string } | null;
   place_id: string | null;
   data: Record<string, unknown>;
-  /** Automations: the inputs behind the decision. */
+  /** An automation's coded values, or `text`: an assistant's own words (at most ACTIVITY_REASON_MAX). */
   reason: Record<string, unknown> | null;
   group_id: string | null;
 };
