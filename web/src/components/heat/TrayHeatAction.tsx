@@ -2,6 +2,7 @@ import type { HeaterWarms, VesselView } from "@rhizel/shared";
 import { useState } from "react";
 import { usePutOnHeat, useTakeOffHeat, useTrayHeat } from "../../api/heatQueries";
 import { strings } from "../../strings";
+import { useWide } from "../../useWide";
 import { errorText } from "../SaveForm";
 import { Sheet, SheetFooter } from "../Sheet";
 import { useToast } from "../Toast";
@@ -21,15 +22,16 @@ export function TrayHeatAction({ vessel }: { vessel: Pick<VesselView, "id" | "na
       <button
         type="button"
         className="link-button settings-add"
-        disabled={takeOff.isPending}
-        onClick={() =>
-          on
-            ? takeOff.mutate(undefined, {
-                onSuccess: () => toast.show(S.off),
-                onError: (err) => toast.show(errorText(err)),
-              })
-            : setOpen(true)
-        }
+        // Not disabled: that would drop the keyboard focus, and the button stays to say the opposite.
+        aria-disabled={takeOff.isPending}
+        onClick={() => {
+          if (takeOff.isPending) return;
+          if (!on) return setOpen(true);
+          takeOff.mutate(undefined, {
+            onSuccess: () => toast.show(S.off),
+            onError: (err) => toast.show(errorText(err)),
+          });
+        }}
       >
         {on ? S.takeOff : S.put}
       </button>
@@ -51,6 +53,7 @@ function PutOnHeatSheet({
   const [picked, setPicked] = useState(heaters[0]?.equipment_id);
   const put = usePutOnHeat(vessel.id);
   const toast = useToast();
+  const wide = useWide();
   const heater = heaters.find((h) => h.equipment_id === picked) ?? heaters[0];
   if (!heater) return null;
   const busy = heater.places.length > 0;
@@ -70,6 +73,11 @@ function PutOnHeatSheet({
       h.setpoint_c,
       h.places.map((p) => p.name),
     );
+  const main = (
+    <button type="button" className="button-main" disabled={put.isPending} onClick={() => go(false)}>
+      {busy ? S.moveHere : S.put}
+    </button>
+  );
   return (
     <Sheet open title={S.put} sub={vessel.name} onClose={onClose} closeLabel={strings.actions.cancel}>
       {heaters.length === 1 ? (
@@ -84,7 +92,7 @@ function PutOnHeatSheet({
       ) : (
         <div className="kit-card" role="radiogroup" aria-label={S.heaters}>
           {heaters.map((h) => (
-            <label key={h.equipment_id} className="kit-row select-row">
+            <label key={h.equipment_id} className="kit-row move-option">
               <input
                 type="radio"
                 name="heater"
@@ -105,14 +113,19 @@ function PutOnHeatSheet({
         </p>
       )}
       <SheetFooter>
+        {wide ? (
+          <button type="button" className="button-soft" onClick={onClose}>
+            {strings.actions.cancel}
+          </button>
+        ) : (
+          main
+        )}
         {busy && (
           <button type="button" className="button-soft" disabled={put.isPending} onClick={() => go(true)}>
             {oneTray ? S.warmBoth : S.warmAll}
           </button>
         )}
-        <button type="button" className="button-main" disabled={put.isPending} onClick={() => go(false)}>
-          {busy ? S.moveHere : S.put}
-        </button>
+        {wide && main}
       </SheetFooter>
     </Sheet>
   );

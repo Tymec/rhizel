@@ -333,6 +333,27 @@ describe("Plant kind page", () => {
     expect(within(card).queryByRole("link")).toBeNull();
   });
 
+  it("shows neither card when no batch of the kind was ever on heat", async () => {
+    batchPage(
+      batchHeat({
+        class: "no_heat",
+        days_on_heat: 0,
+        until_sprout: { days_on_heat: 0, days: 5, sprouted_on: "2026-12-13" },
+        spans: [{ equipment_id: null, name: null, from: "2026-12-08", to: null, days: 14, setpoint_c: null }],
+      }),
+      comparison({
+        enough: false,
+        on_heat: group(),
+        no_heat: group({ batches: 3, sown: 30, sprouted: 20 }),
+        left_out: { part: 0, not_known: 0, not_counted: 2 },
+      }),
+    );
+    await screen.findByRole("heading", { level: 1 });
+    await new Promise((r) => setTimeout(r, 100));
+    expect(screen.queryByRole("region", { name: S.batch.title })).toBeNull();
+    expect(screen.queryByRole("region", { name: S.compare.title("Habanero") })).toBeNull();
+  });
+
   it("shows no card for a plant kind with no batches", async () => {
     speciesPage(
       comparison({

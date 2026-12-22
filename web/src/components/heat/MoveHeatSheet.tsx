@@ -52,8 +52,10 @@ export function MoveHeatSheet({
       ...new Set(mine.map((b) => species.data?.find((s) => s.id === b.species_id)?.names.common ?? "")),
     ].filter(Boolean);
     const since = current.get(key)?.since;
-    const newest = Math.min(...mine.map((b) => daysSince(b.sown_at)));
-    const when = since ? S.onSince(shortDay(since)) : newest <= 0 ? S.sownToday : S.day(newest);
+    // One day only when it is true for every batch in the tray.
+    const days = [...new Set(mine.map((b) => Math.max(0, daysSince(b.sown_at))))];
+    const day = days.length !== 1 ? null : days[0] === 0 ? S.sownToday : S.day(days[0]!);
+    const when = since ? S.onSince(shortDay(since)) : day;
     return [kinds.join(", "), mine.length > 0 ? when : null].filter(Boolean).join(" · ");
   };
 
@@ -71,6 +73,11 @@ export function MoveHeatSheet({
   const listed = new Set([...trays, ...others].map((c) => c.key));
   for (const [key, p] of current)
     if (!listed.has(key)) others.push({ key, name: p.name, sub: p.type === "plant" ? S.plant : "" });
+
+  // What it warms now comes first, so it is in sight in a full room.
+  const warmFirst = (a: Choice, b: Choice) => Number(current.has(b.key)) - Number(current.has(a.key));
+  trays.sort(warmFirst);
+  others.sort(warmFirst);
 
   const nameOf = (key: string) =>
     current.get(key)?.name ?? [...trays, ...others].find((c) => c.key === key)?.name ?? "";
@@ -128,11 +135,12 @@ export function MoveHeatSheet({
       ) : !ready ? (
         <Skeleton kind="rows" rows={3} />
       ) : (
-        <>
+        // One block: as items of the sheet's own grid the cards would shrink and clip instead of scrolling.
+        <div className="stack">
           {group(S.trays, trays)}
           {group(S.others(roomName ?? S.thisRoom), others)}
           {removed.length > 0 && <p className="muted small">{S.comesOff(removed)}</p>}
-        </>
+        </div>
       )}
       {move.error && (
         <p className="form-error" role="alert">

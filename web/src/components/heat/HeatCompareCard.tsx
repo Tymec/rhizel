@@ -5,16 +5,15 @@ import { Card } from "../kit";
 
 const S = strings.heat.compare;
 
-/** Whether there is anything at all to say about this plant kind. */
-export const hasHeatComparison = (c: HeatComparison) =>
-  c.on_heat.batches + c.no_heat.batches + c.left_out.part + c.left_out.not_known + c.left_out.not_counted > 0;
+/** Whether a counted batch of this kind was ever on heat; without one there are no two sides to set beside each other. */
+export const hasHeatComparison = (c: HeatComparison) => c.on_heat.batches + c.left_out.part > 0;
 
 /** One side. Counts lead; the bar and percent come only once there is enough on both sides. */
 function Side({ label, g, enough }: { label: string; g: HeatGroup; enough: boolean }) {
   return (
     <div className="cost-row">
       <div className="cost-rl">
-        <span>{label}</span>
+        <strong>{label}</strong>
         <strong className="tabular">{g.sown > 0 ? S.sprouted(g.sprouted, g.sown) : S.none}</strong>
       </div>
       {enough && g.rate !== null && (

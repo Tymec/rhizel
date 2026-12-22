@@ -7,7 +7,7 @@ import { useSpeciesIcons, useSpeciesList } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
 import { GearRow, shownGear } from "../components/gear/GearRow";
 import { BatchHeatCard } from "../components/heat/BatchHeatCard";
-import { HeatCompareCard } from "../components/heat/HeatCompareCard";
+import { HeatCompareCard, hasHeatComparison } from "../components/heat/HeatCompareCard";
 import { Card, Row, TopBar } from "../components/kit";
 import { PlantIcon } from "../components/PlantIcon";
 import { PhotoStrip } from "../components/photos/PhotoStrip";
@@ -57,17 +57,21 @@ export function Batch() {
       </Card>
     </div>
   );
-  const heatCard = heat.data ? (
-    <BatchHeatCard heat={heat.data.heat} daysToSprout={b.days_to_first_sprout} />
-  ) : (
-    heat.error && (
-      <p className="form-error" role="alert">
-        {loadErrorText(heat.error)}
-      </p>
-    )
-  );
+  const own = heat.data?.heat;
+  const comparable = heat.data !== undefined && hasHeatComparison(heat.data.compare);
+  // Never on heat, no heater near it and no heated batch of its kind: a grower without a mat needn't read about it.
+  const showHeat =
+    own !== undefined &&
+    (own.class === "not_known" || comparable || own.whole_room.length > 0 || own.spans.some((s) => s.name !== null));
+  const heatCard = own
+    ? showHeat && <BatchHeatCard heat={own} daysToSprout={b.days_to_first_sprout} />
+    : heat.error && (
+        <p className="form-error" role="alert">
+          {loadErrorText(heat.error)}
+        </p>
+      );
   // A batch from before heat was recorded has nothing of its own to set against the others.
-  const compareCard = heat.data && heat.data.heat.class !== "not_known" && (
+  const compareCard = heat.data && comparable && own?.class !== "not_known" && (
     <HeatCompareCard compare={heat.data.compare} kind={common} link={wide} />
   );
 
@@ -140,7 +144,7 @@ export function Batch() {
       {!wide && b.days_to_first_sprout !== null && (
         <p className="muted small">{strings.batch.firstSprout(b.days_to_first_sprout)}</p>
       )}
-      {wide && heat.data && heat.data.heat.class !== "not_known" ? (
+      {wide && compareCard ? (
         <div className="equipment-cols">
           <div className="stack">
             {counts}
