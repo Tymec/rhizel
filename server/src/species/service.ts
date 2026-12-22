@@ -2,6 +2,7 @@ import type { Species, SpeciesInput, SpeciesView } from "@rhizel/shared";
 import { eq } from "drizzle-orm";
 import { record } from "../activity/record.js";
 import { aliasChanges, aliasPatch, assertAliases } from "../aliases.js";
+import { settleHeatTasks } from "../care/heatTasks.js";
 import { clockNow } from "../clock.js";
 import type { Db } from "../db/client.js";
 import { species } from "../db/schema.js";
@@ -51,7 +52,7 @@ export async function updateSpecies(db: Db, body: SpeciesInput): Promise<Species
     const prev = old.data as Record<string, unknown>;
     // Left out = keep (an older client or assistant that doesn't know the field); null = cleared on purpose.
     const data = { ...input };
-    for (const key of ["seed_life_years", "harvest"] as const)
+    for (const key of ["seed_life_years", "harvest", "after_sprouting"] as const)
       if (!(key in input) && key in prev) Object.assign(data, { [key]: prev[key] });
     const [row] = await tx
       .update(species)
@@ -71,6 +72,7 @@ export async function updateSpecies(db: Db, body: SpeciesInput): Promise<Species
         target: { type: "species", id: input.id, label: input.names.common },
         data: { fields },
       });
+    if (fields.includes("after_sprouting")) await settleHeatTasks(tx);
     return toApi(row!);
   });
 }

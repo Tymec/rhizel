@@ -6,6 +6,7 @@ names:
 kind: hydro
 icon: tomato
 seed_life_years: 5
+after_sprouting: off_heat
 stages: [germinating, rooting, seedling, vegetative, flowering, fruiting]
 profiles:
   default: { recovery_days: 10, lux: [20000, 35000], dli: [20, 30] }

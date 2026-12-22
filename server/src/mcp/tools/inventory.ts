@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
+  AFTER_SPROUTING,
   aliasesField,
   BatchCountSchema,
   GraduateSchema,
@@ -210,6 +211,13 @@ export function registerInventoryTools(server: McpServer, { db, config }: McpDep
           .boolean()
           .optional()
           .describe("false when it is not grown for food (a foliage plant): hides its Harvest button. Default true"),
+        after_sprouting: z
+          .enum(AFTER_SPROUTING)
+          .nullable()
+          .optional()
+          .describe(
+            "Once its seeds are up: off_heat (most kinds) or keep_warm (peppers and others that like it warm). Left out, the grower is still reminded to take the tray off its heat mat",
+          ),
         ...aliasesField,
       },
       annotations: WRITE,

@@ -42,6 +42,11 @@ export const HEAT_MESSAGES = {
   wholeRoom: "That heater warms the whole room, so it can't be moved from tray to tray",
 } as const;
 
+/** The task on a tray whose seeds are up, and the line under it: "10 of 12 tomato seeds are up". */
+export const HEAT_TASK_TEXT = "Take off heat";
+export const heatHint = (sprouted: number, sown: number, kind: string) =>
+  `${sprouted} of ${sown} ${kind.toLowerCase()} seeds are up`;
+
 /** The stored setting that keeps when the app began recording heat (an ISO time). Set once, never by the grower. */
 export const HEAT_SINCE_KEY = "heat_since";
 

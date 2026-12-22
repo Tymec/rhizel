@@ -28,6 +28,9 @@
 - After too many wrong passwords the login screen says how long to wait, counts it down, and lets you try again when it ends.
 - A photo over 25 MB is turned down right away with "Photos can be at most 25 MB", wherever you add one (a plant, a tray, equipment, a receipt), instead of after a long upload.
 - Changed something by mistake, or an assistant did? Open it in Activity and tap Undo this, or ask your assistant, for up to 7 days: added plants, a move, a stage, an ended plant, a seed batch's count or graduated seedlings. It shows you what will change back and what stays, and asks first; the old entry stays in Activity, marked undone.
+- Assistants can move a heat mat from tray to tray, or put one tray on heat and take it off.
+- Assistants can tell which seed batches were on heat until they sprouted, and how a plant kind's batches did with and without it once there are enough to compare.
+- When more than half of a batch's seeds are up and its tray is on a heat mat, a "Take off heat" task appears; an assistant can complete it, which takes the tray off the mat, or set a plant kind to stay warm after sprouting.
 
 ## 0.6.0 — 2026-12-15
 

@@ -59,6 +59,9 @@ export type PlantIconName = (typeof PLANT_ICONS)[number];
 /** Ids that are routes in the UI ("new" is the Add species page). */
 export const RESERVED_SPECIES_IDS = ["new"] as const;
 
+export const AFTER_SPROUTING = ["off_heat", "keep_warm"] as const;
+export type AfterSprouting = (typeof AFTER_SPROUTING)[number];
+
 export const SpeciesSchema = z
   .object({
     id: z
@@ -77,6 +80,8 @@ export const SpeciesSchema = z
     seed_life_years: z.number().int().min(1).max(20).nullable().optional(),
     /** Grown for food: absent means yes. False hides the plant page's Harvest tile (a ficus, a monstera). */
     harvest: z.boolean().optional(),
+    /** Once its seeds are up: off the heat mat or kept warm. Null or absent = no answer, which gets the reminder. */
+    after_sprouting: z.enum(AFTER_SPROUTING).nullable().optional(),
   })
   .superRefine((species, ctx) => {
     const allowed = new Set<string>([...species.stages, "default"]);

@@ -6,6 +6,7 @@ names:
 kind: soil
 icon: cactus
 seed_life_years: 1
+after_sprouting: keep_warm
 stages: [germinating, seedling, growing, flowering, fruiting]
 profiles:
   default:

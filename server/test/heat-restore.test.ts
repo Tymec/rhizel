@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { USER, withActor } from "../src/activity/context.js";
 import { writeBackup } from "../src/backup/archive.js";
 import { restoreBackup } from "../src/backup/restore.js";
-import { setting, species } from "../src/db/schema.js";
+import { setting, species, task } from "../src/db/schema.js";
 import { sink, writeTarGz } from "./backupHelpers.js";
 import { careApi } from "./careHelpers.js";
 import { heatApi } from "./heatHelpers.js";
@@ -52,6 +52,11 @@ describe("heat in export and backup", () => {
     const warm = await oldBatch(src, { vessel_id: v.id, ...sown });
     const plain = await oldBatch(src, { vessel_id: cold.id, ...sown, sown_at: addDays(todayIn("UTC"), -10) });
 
+    // An open "Take off heat" on the tray, tied to its batch.
+    await a.ok("POST", `/api/seed-batches/${warm}/counts`, { sprouted: 9, alive: 9 });
+    const heatTasks = async (t: TestApp) => t.db.select().from(task).where(eq(task.source, "heat"));
+    expect(await heatTasks(src)).toMatchObject([{ batchId: warm, state: "open" }]);
+
     const settings = (await a.ok("GET", "/api/export.json")).tables.settings;
     expect(settings).toContainEqual({ key: HEAT_SINCE_KEY, value: started });
 
@@ -61,6 +66,7 @@ describe("heat in export and backup", () => {
     expect(await since(dst)).toBe(started);
     expect((await heatOf(dst, warm)).class).toBe("on_heat");
     expect((await heatOf(dst, plain)).class).toBe("no_heat");
+    expect(await heatTasks(dst)).toEqual(await heatTasks(src));
   });
 
   it("a backup from before heat was recorded reads not known, never no heat", async () => {

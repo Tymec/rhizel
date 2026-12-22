@@ -217,6 +217,39 @@ export async function takeTrayOff(tx: Executor, vesselId: string): Promise<HeatC
   return out;
 }
 
+/** Locks the heaters under a tray before anything else is: a move locks its heater first too, so they can't deadlock. */
+export async function lockTrayHeaters(tx: Executor, vesselId: string): Promise<void> {
+  const { on } = await trayHeat(tx, vesselId);
+  for (const id of on.map((h) => h.equipment_id).sort()) await lockHeater(tx, id);
+}
+
+/**
+ * Undo of takeTrayOff. A heater not touched since gets the picks it had; one moved since keeps its places and warms
+ * the tray as well. A heater that can't warm the tray any more (deleted, retired, in another room) is left alone.
+ */
+export async function putTrayBack(tx: Executor, vesselId: string, changes: HeatChange[]): Promise<void> {
+  const [tray] = await tx.select().from(vessel).where(eq(vessel.id, vesselId));
+  if (tray?.status !== "active") return;
+  const keys = (picks: HeatPick[]) => picks.map(serveKey).sort().join();
+  for (const c of changes) {
+    const [h] = await tx.select().from(equipment).where(eq(equipment.id, c.equipment_id)).for("update");
+    if (h?.kind !== "heater" || h.status !== "active" || h.wholeRoom || h.locationId !== tray.locationId) continue;
+    const now = await picksOf(tx, h.id);
+    const areas = c.before.filter((p) => p.type === "area" && !c.after.some((a) => serveKey(a) === serveKey(p)));
+    const members = await areaMembers(
+      tx,
+      areas.map((a) => a.id),
+    );
+    // A picked area it came out of is picked again only while the tray still stands in it.
+    const same = areas.every((a) => members.get(a.id)?.some((m) => m.type === "vessel" && m.id === vesselId));
+    const serves =
+      same && keys(now) === keys(c.after)
+        ? c.before
+        : await nextPicks(tx, now, "add", [{ type: "vessel", id: vesselId }]);
+    await patchEquipment(tx as Db, h.id, { serves });
+  }
+}
+
 /** DELETE /api/vessels/:id/heat. */
 export async function takeOffHeat(db: Db, vesselId: string): Promise<TrayHeat> {
   return db.transaction(async (tx) => {

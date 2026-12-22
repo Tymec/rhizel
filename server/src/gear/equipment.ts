@@ -18,6 +18,7 @@ import {
 import { and, count, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import { aliasPatch, assertAliases } from "../aliases.js";
+import { settleHeatTasks } from "../care/heatTasks.js";
 import { order, ruleView, scopeCareAll } from "../care/rules.js";
 import { clockNow } from "../clock.js";
 import { defaultTimezone } from "../config.js";
@@ -825,6 +826,7 @@ export async function deleteEquipment(db: Db, photoDir: string, id: string): Pro
       placeId: row.locationId,
       ...(heat.length && { data: { heat } }),
     });
+    await settleHeatTasks(tx);
     return [...files, ...photoFiles];
   });
   await removePhotoFiles(photoDir, files);

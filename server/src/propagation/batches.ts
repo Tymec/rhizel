@@ -15,10 +15,11 @@ import {
   todayIn,
 } from "@rhizel/shared";
 import { and, asc, count, desc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
-import { inGroup } from "../activity/context.js";
+import { inGroup, inGroupWhen } from "../activity/context.js";
 import { changes, placeOf, record } from "../activity/record.js";
 import { type ActivityRow, markUndone, newestEntry, undoesRef } from "../activity/undone.js";
 import { aliasPatch, assertAliases } from "../aliases.js";
+import { heatAfterCount, settleHeatTasks } from "../care/heatTasks.js";
 import { clockNow } from "../clock.js";
 import type { Db, Executor, Tx } from "../db/client.js";
 import {
@@ -214,6 +215,7 @@ export async function createBatch(db: Db, input: SeedBatchInput, ctx: CreateCtx,
         ...usesData(uses),
       },
     });
+    await settleHeatTasks(tx);
     return (await toBatchViews(tx, [row!], tz))[0]!;
   });
 }
@@ -290,6 +292,7 @@ export async function patchBatch(db: Db, id: string, input: SeedBatchPatch, tz =
           ...(seeds.count ? { packet_id: seeds.count.packetId, packet_count: seeds.count.change } : {}),
         },
       });
+    await settleHeatTasks(tx);
     return (await toBatchViews(tx, [row!], tz))[0]!;
   });
 }
@@ -352,26 +355,30 @@ export async function setBatchStatus(db: Db, id: string, status: BatchStatus, tz
 }
 
 export async function addCount(db: Db, id: string, input: BatchCount, tz = "UTC"): Promise<BatchView> {
-  return db.transaction(async (tx) => {
-    const [row] = await tx.select().from(seedBatch).where(eq(seedBatch.id, id)).for("update");
-    if (!row) throw new NotFoundError("No such seed batch");
-    if (input.sprouted > row.sownCount) throw invalid(`Sprouted can't be more than the ${row.sownCount} sown`);
-    const [made] = await tx
-      .insert(batchCount)
-      .values({
-        batchId: id,
-        time: input.at ? new Date(input.at) : clockNow(),
-        sprouted: input.sprouted,
-        alive: input.alive,
-      })
-      .returning({ id: batchCount.id });
-    await record(tx, {
-      action: "batch.count",
-      ...(await batchTarget(tx, row)),
-      data: { sprouted: input.sprouted, alive: input.alive, sown: row.sownCount, undo: { count_id: made!.id } },
-    });
-    return getBatchView(tx, id, tz);
-  });
+  // Grouped: the count can open a reminder on its tray.
+  return inGroupWhen(true, () =>
+    db.transaction(async (tx) => {
+      const [row] = await tx.select().from(seedBatch).where(eq(seedBatch.id, id)).for("update");
+      if (!row) throw new NotFoundError("No such seed batch");
+      if (input.sprouted > row.sownCount) throw invalid(`Sprouted can't be more than the ${row.sownCount} sown`);
+      const [made] = await tx
+        .insert(batchCount)
+        .values({
+          batchId: id,
+          time: input.at ? new Date(input.at) : clockNow(),
+          sprouted: input.sprouted,
+          alive: input.alive,
+        })
+        .returning({ id: batchCount.id });
+      await record(tx, {
+        action: "batch.count",
+        ...(await batchTarget(tx, row)),
+        data: { sprouted: input.sprouted, alive: input.alive, sown: row.sownCount, undo: { count_id: made!.id } },
+      });
+      await heatAfterCount(tx, row, tz);
+      return getBatchView(tx, id, tz);
+    }),
+  );
 }
 
 /** Seedlings become plants; the rest are given away or composted. All or nothing. */
@@ -452,6 +459,7 @@ export async function graduate(
           ...(input.done && row.status !== "done" && { changes: { status: [row.status, "done"] } }),
         },
       });
+      await settleHeatTasks(tx);
       return { batch: await getBatchView(tx, id, tz), plants: views };
     }),
   );
@@ -581,6 +589,7 @@ export async function ungraduateIn(
     await markUndone(tx, added.id, entryId);
     if (added.groupId) await settleGraduation(tx, added.groupId, entryId);
   }
+  await settleHeatTasks(tx);
   return {
     entryId,
     batchId: row.id,
@@ -644,6 +653,7 @@ export async function takeBackGraduation(
       ...(own.closed && { status: "active", doneAt: null }),
     })
     .where(eq(seedBatch.id, batchId));
+  await settleHeatTasks(tx);
   return true;
 }
 

@@ -11,6 +11,7 @@ import {
 } from "@rhizel/shared";
 import { and, asc, desc, eq, gt, inArray, isNull, ne, or, type SQL, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
+import { settleHeatTasks } from "../care/heatTasks.js";
 import type { Executor, Tx } from "../db/client.js";
 import {
   activity,
@@ -482,6 +483,7 @@ async function undoCount(tx: Tx, e: PartRow): Promise<Done> {
       sown: batch.sownCount,
     },
   });
+  await settleHeatTasks(tx);
   const says = now ? `${now.sprouted} sprouted, ${now.alive} alive` : "";
   return {
     entryId,
