@@ -68,9 +68,24 @@ async function openLevelAlert(db: Executor, a: AlertRow, kind: AlertKind): Promi
   }
   return null;
 }
-/** A low-water alert is quiet while the critical one is open for the same water. */
-export const quietedByCritical = async (db: Executor, a: AlertRow): Promise<boolean> =>
-  a.kind === "level_low" && !!(await openLevelAlert(db, a, "level_critical"));
+/** A low-water alert is quiet while the critical one is open for the same water and can speak for it. */
+export async function quietedByCritical(db: Executor, a: AlertRow): Promise<boolean> {
+  if (a.kind !== "level_low") return false;
+  const crit = await openLevelAlert(db, a, "level_critical");
+  return !!crit && !(await inFault(db, crit));
+}
+
+/** A critical alert whose own sensor is in fault can't tell that the water came back, so it speaks for nothing. */
+async function inFault(db: Executor, crit: AlertRow): Promise<boolean> {
+  const rows = (await db.execute(sql`
+    SELECT 1 FROM binding b
+    JOIN alert f ON f.kind = 'level_fault' AND f.closed_at IS NULL
+      AND f.scope_type = 'node' AND f.scope_id = b.node_id AND f.metric = b.entity_id
+    WHERE b.valid_to IS NULL AND b.role = 'level_critical'
+      AND b.target_type = ${crit.scopeType} AND b.target_id = ${crit.scopeId}
+    LIMIT 1`)) as unknown as unknown[];
+  return rows.length > 0;
+}
 
 async function send(db: Executor, config: Config, a: AlertRow, closed = false): Promise<boolean> {
   const m = alertMessage(await alertView(db, a), { baseUrl: config.publicBaseUrl, closed });

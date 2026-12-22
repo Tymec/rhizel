@@ -20,7 +20,8 @@ export type LevelSignal = { state: "ok" } | { state: "fault"; since: Date } | { 
 /**
  * What a level sensor last said about itself: a stored `ok` or `fault` value, or the node's `fault` /
  * `fault_cleared` event for it. Read from the database, as a level sensor may not repeat itself after a server
- * restart. A fault in the same second as a good signal counts as a fault.
+ * restart. A fault with the same time as a good signal counts as a fault: better one warning too many than low water
+ * missed.
  */
 export async function levelSignal(db: Executor, nodeId: string, entityId: string, now: Date): Promise<LevelSignal> {
   const from = sql`${new Date(now.getTime() - LOOK_BACK_MS).toISOString()}::timestamptz`;
@@ -39,6 +40,27 @@ export async function levelSignal(db: Executor, nodeId: string, entityId: string
     FROM good`)) as unknown as { good_at: string | Date | null; fault_since: string | Date | null }[];
   if (row?.fault_since) return { state: "fault", since: new Date(row.fault_since) };
   return { state: row?.good_at ? "ok" : "unknown" };
+}
+
+/**
+ * Whether this sensor last read water above its mark and then faulted, before the value it sent at `at`. If that
+ * value is low, the water went down again: an alert the fault held open says something new.
+ */
+export async function wasUpBeforeFault(db: Executor, nodeId: string, entityId: string, at: Date): Promise<boolean> {
+  const to = sql`${at.toISOString()}::timestamptz`;
+  const from = sql`${new Date(at.getTime() - LOOK_BACK_MS).toISOString()}::timestamptz`;
+  const [row] = (await db.execute(sql`
+    WITH prev AS (
+      SELECT time, value FROM sample WHERE node_id = ${nodeId} AND entity_id = ${entityId}
+        AND time > ${from} AND time < ${to} AND quality = 'ok' AND value IS NOT NULL
+      ORDER BY time DESC LIMIT 1)
+    SELECT prev.value <> 0 AND (
+      EXISTS (SELECT 1 FROM sample WHERE node_id = ${nodeId} AND entity_id = ${entityId}
+        AND time >= prev.time AND time <= ${to} AND quality = 'fault')
+      OR EXISTS (SELECT 1 FROM node_event WHERE node_id = ${nodeId} AND entity_id = ${entityId}
+        AND time >= prev.time AND time <= ${to} AND type = 'fault')) AS up
+    FROM prev`)) as unknown as { up: boolean }[];
+  return row?.up ?? false;
 }
 
 /**

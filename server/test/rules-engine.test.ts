@@ -573,6 +573,33 @@ describe("a level sensor in fault", () => {
     expect(changesOf(res)).toEqual(["opened", "closed"]);
   });
 
+  it.each(["level_low", "level_critical"])(
+    "low again after a fault tells an acknowledged %s alert anew",
+    async (kind) => {
+      const { nid, sys } = await attach("unit");
+      const res = await reservoirOf(sys.id);
+      const ack = () => t.db.update(alert).set({ ackedAt: clock, notifiedAt: clock }).where(eq(alert.scopeId, res));
+      await feed(nid, kind, 0, 0);
+      await feed(nid, kind, 0, 10);
+      await ack();
+      // Still low through a fault: nothing new, "Got it" stands.
+      await feed(nid, kind, 0, 11, "fault");
+      await feed(nid, kind, 0, 12);
+      expect(changesOf(res)).toEqual(["opened"]);
+      // Refilled, then a fault before it could close, then low: that is new.
+      await feed(nid, kind, 1, 20);
+      await feed(nid, kind, 1, 21, "fault");
+      await sweep(22);
+      expect((await openAlerts(res))[0]!.ackedAt).not.toBeNull();
+      await feed(nid, kind, 0, 40);
+      expect(await openAlerts(res)).toEqual([expect.objectContaining({ kind, ackedAt: null, notifiedAt: null })]);
+      expect(changesOf(res)).toEqual(["opened", "raised"]);
+      await ack();
+      await feed(nid, kind, 0, 45);
+      expect(changesOf(res)).toEqual(["opened", "raised"]);
+    },
+  );
+
   it("a fault event alone holds the low-water alert open too", async () => {
     const { nid, sys } = await attach("unit");
     const res = await reservoirOf(sys.id);

@@ -23,11 +23,11 @@ import {
   evaluateSafety,
   type SafetyEvalState,
 } from "../safety/rules.js";
-import { type AlertChange, type AlertRow, alertView, scopeInfo, syncAlert } from "./alerts.js";
+import { type AlertChange, type AlertRow, alertView, reopenAcked, scopeInfo, syncAlert } from "./alerts.js";
 import { Clocks } from "./clock.js";
 import { checkHealth, type HealthState } from "./health.js";
 import { inUse } from "./inUse.js";
-import { isLevelRole, type LevelRole, levelSignal } from "./levelFault.js";
+import { isLevelRole, type LevelRole, levelSignal, wasUpBeforeFault } from "./levelFault.js";
 import { effectiveLimits } from "./targets.js";
 
 type EngineLog = { warn(obj: object, msg: string): void; debug(obj: object, msg: string): void };
@@ -308,6 +308,7 @@ export class RulesEngine {
       entityId: row.entityId,
     };
     this.conditions.set(key, cond);
+    if (isLevelRole(metric) && !row.value) await this.lowAgain(cond, metric);
     await this.feedAndCheck(key, cond, at);
   }
 
@@ -334,6 +335,17 @@ export class RulesEngine {
       null,
       now,
       { quality: "ok" },
+    );
+    if (r) await this.changed(r.alert, r.change);
+  }
+
+  /** Low again after a fault held the alert open: a "Got it" from before the refill doesn't silence it. */
+  private async lowAgain(c: Condition, kind: LevelRole): Promise<void> {
+    if (!(await wasUpBeforeFault(this.deps.db, c.nodeId, c.entityId, c.at))) return;
+    const r = await reopenAcked(
+      this.deps.db,
+      { scopeType: c.scopeType, scopeId: c.scopeId, kind, metric: null },
+      { value: c.value },
     );
     if (r) await this.changed(r.alert, r.change);
   }
