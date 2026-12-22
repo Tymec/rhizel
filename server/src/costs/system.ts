@@ -15,9 +15,8 @@ import {
   vessel,
 } from "../db/schema.js";
 import { NotFoundError } from "../errors.js";
-import { type Atom, costsIn, energyDays, loadServes, notCounted, type Range, spread } from "./engine.js";
+import { type Atom, costsIn, loadServes, notCounted, nowOn, type Range, spread } from "./engine.js";
 import { apportion, moneyContext, roundMinor, sumOf } from "./money.js";
-import { noonIn } from "./occupancy.js";
 import { priceOn } from "./prices.js";
 import { grownIn } from "./summary.js";
 
@@ -51,22 +50,24 @@ function sharesOf(groups: [string, Atom[]][], total: number): [string, Atom[], n
 export async function systemCosts(
   db: Executor,
   config: Config,
-  id: string,
+  systemId: string,
   range: Range,
   today: string,
   opts: { locale?: string } = {},
 ): Promise<SystemCosts> {
-  const [place] = z.uuid().safeParse(id).success
+  const [place] = z.uuid().safeParse(systemId).success
     ? await db
         .select({ id: system.id, name: system.name, room_id: location.id, room: location.name })
         .from(system)
         .innerJoin(location, eq(location.id, system.locationId))
-        .where(eq(system.id, id))
+        .where(eq(system.id, systemId))
     : [];
   if (!place) throw new NotFoundError("No such system");
+  // As stored: the asked one may be written in capitals.
+  const { id } = place;
   const { tz, currency } = await moneyContext(db, config, opts.locale);
-  const now = noonIn(tz, today);
-  const { occ, costs } = await costsIn(db, tz, range, now);
+  const now = nowOn(tz, today);
+  const { occ, costs, energy: days } = await costsIn(db, tz, range, now);
   const mine = costs.flatMap((c) => spread(occ, c)).filter((a) => a.first.type === "system" && a.first.id === id);
   const total = roundMinor(sumOf(mine.map((a) => a.minor)));
 
@@ -80,7 +81,7 @@ export async function systemCosts(
 
   const useIds = [...new Set(mine.flatMap((a) => (a.source === "use" && a.ref.use_id ? [a.ref.use_id] : [])))];
   const lineIds = [...new Set(mine.flatMap((a) => (a.source === "share" && a.ref.line_id ? [a.ref.line_id] : [])))];
-  const [uses, lines, equipments, serves, days, prices, nc, grown] = await Promise.all([
+  const [uses, lines, equipments, serves, prices, nc, grown] = await Promise.all([
     useIds.length
       ? db
           .select({ id: productUse.id, productId: product.id, name: product.name })
@@ -96,10 +97,9 @@ export async function systemCosts(
       : [],
     db.select({ id: equipment.id, kind: equipment.kind }).from(equipment),
     loadServes(db),
-    energyDays(db, tz, range, now),
     db.select({ from_on: energyPrice.fromOn, per_kwh: energyPrice.perKwh }).from(energyPrice),
     notCounted(db),
-    grownIn(db, tz, range, (plantId, at, day) => occ.placeOfPlant(plantId, at, day).system === id),
+    grownIn(db, tz, range, (plantId, at, day) => occ.placeOfHarvest(plantId, at, day).system === id),
   ]);
 
   const useProduct = new Map(uses.map((u) => [u.id, u]));

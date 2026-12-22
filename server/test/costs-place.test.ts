@@ -1,7 +1,11 @@
+import { parseLocalTime, todayIn } from "@rhizel/shared";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { nowOn } from "../src/costs/engine.js";
 import { scopeMoney } from "../src/costs/scope.js";
 import { costSummary } from "../src/costs/summary.js";
 import { systemCosts } from "../src/costs/system.js";
+import { placement, plant } from "../src/db/schema.js";
 import { buildFixture, type Fixture, NOW } from "./costsFixture.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
@@ -69,5 +73,35 @@ describe("systemCosts", () => {
   it("a system that isn't there is not found", async () => {
     for (const id of [NOWHERE, "nope"])
       await expect(systemCosts(t.db, t.app.config, id, MONTH, TODAY)).rejects.toThrow("No such system");
+  });
+
+  it("takes the id in capitals too", async () => {
+    const lower = await costs(null);
+    expect(lower.total_minor).toBeGreaterThan(0);
+    expect(await systemCosts(t.db, t.app.config, f.toteA.id.toUpperCase(), { from: null, to: TODAY }, TODAY)).toEqual(
+      lower,
+    );
+  });
+});
+
+describe("a harvest logged after its plant ended", () => {
+  it("still counts for the room and system it grew in", async () => {
+    const system = () => systemCosts(t.db, t.app.config, f.toteA.id, MONTH, TODAY);
+    const before = [await system(), await summary(f.grow)].map((s) => [s.grown_minor, s.grown]);
+    expect(before[0]![0]).toBe(1980);
+    // Basil 1 was harvested on the 23rd at 10:00.
+    const ended = parseLocalTime("2026-11-21T09:00", "Europe/Warsaw")!;
+    await t.db.update(plant).set({ status: "dead", endedAt: ended }).where(eq(plant.id, f.basil[0]!));
+    await t.db.update(placement).set({ validTo: ended }).where(eq(placement.plantId, f.basil[0]!));
+    expect([await system(), await summary(f.grow)].map((s) => [s.grown_minor, s.grown])).toEqual(before);
+    expect((await summary(f.living)).grown_minor).toBe(0);
+  });
+});
+
+describe("nowOn", () => {
+  it("counts today up to now, any other day up to its noon", () => {
+    const tz = "Europe/Warsaw";
+    expect(nowOn(tz, todayIn(tz, NOW), NOW)).toEqual(NOW);
+    expect(nowOn(tz, "2026-11-25", NOW)).toEqual(new Date("2026-11-25T11:00:00Z"));
   });
 });

@@ -583,19 +583,24 @@ const lineCols = {
 const boughtIn = (r: Range): SQL | undefined =>
   and(r.from === null ? undefined : gte(purchase.boughtOn, r.from), lte(purchase.boughtOn, r.to));
 
+/** The instant to count `today` up to: now, or noon when it isn't today any more (or yet). */
+export function nowOn(tz: string, today: string, now = clockNow()): Date {
+  return todayIn(tz, now) === today ? now : noonIn(tz, today);
+}
+
 /** Every cost in the range, as atoms (one per cost per final landing). `now` fixes "today" (tests). */
 export async function attribute(db: Executor, tz: string, range: Range, now = clockNow()): Promise<Atom[]> {
   const { occ, costs } = await costsIn(db, tz, range, now);
   return costs.flatMap((c) => spread(occ, c));
 }
 
-/** Every cost in the range on its first landing, before passing on (and the occupancy to pass it on with). */
+/** Every cost in the range on its first landing, before passing on (and the occupancy to pass it on with, and the electricity). */
 export async function costsIn(
   db: Executor,
   tz: string,
   range: Range,
   now = clockNow(),
-): Promise<{ occ: Occupancy; costs: Cost[] }> {
+): Promise<{ occ: Occupancy; costs: Cost[]; energy: EnergyDay[] }> {
   // Uses loaded with a day of slack either side (any zone); their local day is filtered exactly below.
   const usesFrom = range.from === null ? undefined : noonIn(tz, range.from).getTime() - 36 * 3_600_000;
   const usesTo = noonIn(tz, range.to).getTime() + 36 * 3_600_000;
@@ -684,7 +689,7 @@ export async function costsIn(
     ),
     ...energyCosts(occ, energy),
   ];
-  return { occ, costs: costs.filter((c) => inRange(range, c.day)) };
+  return { occ, costs: costs.filter((c) => inRange(range, c.day)), energy };
 }
 
 /** Electricity per equipment per day in the range (countable equipment only). */

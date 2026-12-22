@@ -32,14 +32,14 @@ import {
   vessel,
 } from "../db/schema.js";
 import { NotFoundError } from "../errors.js";
-import { type Atom, costsIn, spread } from "./engine.js";
+import { type Atom, costsIn, nowOn, spread } from "./engine.js";
 import { apportion, formatMoney, moneyContext, roundMinor, sumOf } from "./money.js";
-import { dayIn, noonIn, type Occupancy } from "./occupancy.js";
+import { dayIn, type Occupancy } from "./occupancy.js";
 import { harvestValueMinor, priceOn } from "./prices.js";
 
 /** Every atom up to `today`, with the occupancy they were spread with (one engine call). */
 async function lifetimeAtoms(db: Executor, tz: string, today: string): Promise<{ occ: Occupancy; atoms: Atom[] }> {
-  const { occ, costs } = await costsIn(db, tz, { from: null, to: today }, noonIn(tz, today));
+  const { occ, costs } = await costsIn(db, tz, { from: null, to: today }, nowOn(tz, today));
   return { occ, atoms: costs.flatMap((c) => spread(occ, c)) };
 }
 

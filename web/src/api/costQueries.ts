@@ -13,7 +13,7 @@ import type {
   SystemCosts,
 } from "@rhizel/shared";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiRequestError, apiFetch, qs } from "./client";
+import { apiFetch, qs } from "./client";
 
 // The server's views for the price tables (not in shared).
 export type EnergyPrice = { id: string; from_on: string; per_kwh: number };
@@ -56,9 +56,6 @@ const samePlace =
   (id: string) =>
   <T>(previous: T | undefined, query: { queryKey: readonly unknown[] } | undefined) =>
     query?.queryKey[2] === id ? previous : undefined;
-/** A room or system that isn't there is an answer, not something to try again. */
-const retryUnlessGone = (count: number, err: Error) =>
-  !(err instanceof ApiRequestError && err.status === 404) && count < 2;
 
 /** The whole home, or one room. */
 export const useCostSummary = (range: CostRange, room = "", enabled = true) =>
@@ -66,7 +63,6 @@ export const useCostSummary = (range: CostRange, room = "", enabled = true) =>
     queryKey: ck.costs(range, room),
     queryFn: () => apiFetch<CostSummary>(`/api/costs/summary${rangeQs(range, room || undefined)}`),
     placeholderData: samePlace(room),
-    retry: retryUnlessGone,
     enabled,
   });
 export const useSystemCosts = (range: CostRange, id: string) =>
@@ -74,7 +70,6 @@ export const useSystemCosts = (range: CostRange, id: string) =>
     queryKey: ck.system(range, id),
     queryFn: () => apiFetch<SystemCosts>(`/api/costs/system/${encodeURIComponent(id)}${rangeQs(range)}`),
     placeholderData: samePlace(id),
-    retry: retryUnlessGone,
     enabled: id !== "",
   });
 export const useScopeMoney = (scope: ScopeQuery, enabled = true) =>

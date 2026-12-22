@@ -201,7 +201,7 @@ export async function costSummary(
     db,
     tz,
     range,
-    room === undefined ? undefined : (plantId, at, day) => occ.placeOfPlant(plantId, at, day).room === room,
+    room === undefined ? undefined : (plantId, at, day) => occ.placeOfHarvest(plantId, at, day).room === room,
   );
 
   // Electricity per equipment.

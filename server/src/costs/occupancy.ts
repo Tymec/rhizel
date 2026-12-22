@@ -185,7 +185,20 @@ export class Occupancy {
   placeOfPlant(plantId: string, at: Date, day: string): { system: string | null; room: string | null } {
     const rows = this.byPlant.get(plantId) ?? [];
     const noon = this.noon(day);
-    const p = rows.find((x) => openAt(x, at.getTime())) ?? rows.find((x) => openAt(x, noon));
+    return this.placeOf(rows.find((x) => openAt(x, at.getTime())) ?? rows.find((x) => openAt(x, noon)));
+  }
+
+  /**
+   * Where a harvest was grown: where the plant stood then, or, logged after the plant ended or left its place, the
+   * last place it had by then.
+   */
+  placeOfHarvest(plantId: string, at: Date, day: string): { system: string | null; room: string | null } {
+    const stood = this.placeOfPlant(plantId, at, day);
+    if (stood.system !== null || stood.room !== null) return stood;
+    return this.placeOf((this.byPlant.get(plantId) ?? []).findLast((x) => x.validFrom.getTime() <= at.getTime()));
+  }
+
+  private placeOf(p: Placed | undefined): { system: string | null; room: string | null } {
     const system = (p?.siteId ? this.siteSystem.get(p.siteId) : undefined) ?? null;
     const room = p?.vesselId ? this.roomOfVessel.get(p.vesselId) : system ? this.roomOfSystem.get(system) : undefined;
     return { system, room: room ?? null };
