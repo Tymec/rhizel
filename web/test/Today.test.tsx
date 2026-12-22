@@ -121,9 +121,12 @@ describe("Today", () => {
         scope: { type: "system", id: `s-${id}`, name: id, room: "Spare room" },
         ...over,
       });
-    setup({}, [fern("Fern", { plant_id: "p-1" }), fern("Mint", {})]);
+    const jar = { scope: { type: "system", id: "s-jar", name: "Window jar", room: "Spare room" } };
+    setup({}, [fern("Fern", { plant_id: "p-1" }), fern("Mint", {}), fern("Basil", jar)]);
     expect(await screen.findByRole("link", { name: "Fern" })).toHaveAttribute("href", "/plants/p-1");
     expect(screen.getByRole("link", { name: "Mint" })).toHaveAttribute("href", "/systems/s-Mint");
+    expect(screen.getByRole("link", { name: "Window jar" })).toHaveAttribute("href", "/systems/s-jar");
+    expect(screen.queryByRole("link", { name: "Basil" })).toBeNull();
   });
 
   it("clicking a name opens its page and completes nothing", async () => {
