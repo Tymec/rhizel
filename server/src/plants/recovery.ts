@@ -79,6 +79,15 @@ async function recoveryDays(tx: Executor, plantId: string): Promise<number> {
   return profile.recovery_days ?? DEFAULT_RECOVERY_DAYS;
 }
 
+/** What `startRecovery` did, kept with the change that caused it so an undo can take it back. */
+export type RecoveryEffect = {
+  id: string;
+  /** The period as it was before; null when it was made. */
+  was: { started_at: string; ends_at: string; ended_at: string | null; settled_logged: boolean } | null;
+  /** The period as `startRecovery` left it. */
+  now: { started_at: string; ends_at: string; edited: boolean };
+};
+
 /**
  * Starts settling in at `at`. A period that overlaps the new one (still running at `at`, or starting before the
  * new end) is lengthened instead: the earlier start and the later end win.
@@ -87,9 +96,9 @@ export async function startRecovery(
   tx: Executor,
   plantId: string,
   opts: { at: Date; reason: RecoveryReason; days?: number; maintenanceId?: string },
-): Promise<void> {
+): Promise<RecoveryEffect | null> {
   const [p] = await tx.select({ status: plant.status }).from(plant).where(eq(plant.id, plantId));
-  if (p?.status !== "alive") return;
+  if (p?.status !== "alive") return null;
   const days = opts.days ?? (await recoveryDays(tx, plantId));
   const ends = new Date(opts.at.getTime() + days * DAY);
   const [open] = await tx
@@ -107,7 +116,7 @@ export async function startRecovery(
   if (open) {
     const start = new Date(Math.min(open.startedAt.getTime(), opts.at.getTime()));
     const end = new Date(Math.max(open.endsAt.getTime(), ends.getTime()));
-    if (start.getTime() === open.startedAt.getTime() && end.getTime() === open.endsAt.getTime()) return;
+    if (start.getTime() === open.startedAt.getTime() && end.getTime() === open.endsAt.getTime()) return null;
     await tx
       .update(plantRecovery)
       .set({ startedAt: start, endsAt: end, endedAt: null, settledLogged: false })
@@ -117,20 +126,66 @@ export async function startRecovery(
       ...(await target(tx, plantId)),
       data: { reason: opts.reason, changes: { ends_at: [open.endsAt.toISOString(), end.toISOString()] } },
     });
-    return;
+    return {
+      id: open.id,
+      was: {
+        started_at: open.startedAt.toISOString(),
+        ends_at: open.endsAt.toISOString(),
+        ended_at: open.endedAt?.toISOString() ?? null,
+        settled_logged: open.settledLogged,
+      },
+      now: { started_at: start.toISOString(), ends_at: end.toISOString(), edited: open.edited },
+    };
   }
-  await tx.insert(plantRecovery).values({
-    plantId,
-    startedAt: opts.at,
-    endsAt: ends,
-    reason: opts.reason,
-    maintenanceId: opts.maintenanceId ?? null,
-  });
+  const [made] = await tx
+    .insert(plantRecovery)
+    .values({
+      plantId,
+      startedAt: opts.at,
+      endsAt: ends,
+      reason: opts.reason,
+      maintenanceId: opts.maintenanceId ?? null,
+    })
+    .returning({ id: plantRecovery.id });
   await record(tx, {
     action: "plant.recovery_start",
     ...(await target(tx, plantId)),
     data: { reason: opts.reason, days, at: opts.at.toISOString() },
   });
+  return {
+    id: made!.id,
+    was: null,
+    now: { started_at: opts.at.toISOString(), ends_at: ends.toISOString(), edited: false },
+  };
+}
+
+/**
+ * Takes back what `startRecovery` did: the period it made goes, one it lengthened gets its dates back. "kept" when
+ * the period was changed since (by the grower, or by a later repot), "gone" when it isn't there any more.
+ */
+export async function undoRecovery(tx: Executor, e: RecoveryEffect): Promise<"removed" | "restored" | "kept" | "gone"> {
+  const [r] = await tx.select().from(plantRecovery).where(eq(plantRecovery.id, e.id)).for("update");
+  if (!r) return "gone";
+  const untouched =
+    r.edited === e.now.edited &&
+    r.endedAt === null &&
+    r.startedAt.toISOString() === e.now.started_at &&
+    r.endsAt.toISOString() === e.now.ends_at;
+  if (!untouched) return "kept";
+  if (!e.was) {
+    await tx.delete(plantRecovery).where(eq(plantRecovery.id, r.id));
+    return "removed";
+  }
+  await tx
+    .update(plantRecovery)
+    .set({
+      startedAt: new Date(e.was.started_at),
+      endsAt: new Date(e.was.ends_at),
+      endedAt: e.was.ended_at ? new Date(e.was.ended_at) : null,
+      settledLogged: e.was.settled_logged,
+    })
+    .where(eq(plantRecovery.id, r.id));
+  return "restored";
 }
 
 /** A repot logged on a plant settles it; logged on a system or vessel, it settles every living plant there. */

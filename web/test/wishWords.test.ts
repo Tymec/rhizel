@@ -16,6 +16,9 @@ const entry = (action: string): ActivityEntry => ({
   data: {},
   reason: null,
   group_id: null,
+  undo: null,
+  undone: null,
+  undoes: null,
 });
 
 describe("wish activity sentences", () => {

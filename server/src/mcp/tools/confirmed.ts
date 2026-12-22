@@ -16,10 +16,13 @@ import {
   type EquipmentDeleteCounts,
   measuredText,
   PlacementTargetSchema,
+  type UndoLine,
+  type UndoPreview,
 } from "@rhizel/shared";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { inGroup } from "../../activity/context.js";
+import { previewUndo, undoChange } from "../../activity/undo.js";
 import { assertScope, deleteMaintenance, deleteReading } from "../../care/logs.js";
 import { recheckReadings, reopenTaskFor } from "../../care/tasks.js";
 import { moneyFormatter } from "../../costs/money.js";
@@ -123,6 +126,26 @@ function equipmentGoes(n: EquipmentDeleteCounts): string {
 }
 
 const readingsGo = (n: number) => (n === 0 ? "" : ` Its ${n} ${n === 1 ? "reading goes" : "readings go"} too.`);
+
+const sentence = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
+
+/** The question for an undo: what changes back, what stays, and what can't be undone and why. */
+function undoQuestion(p: UndoPreview): string {
+  const line = (l: UndoLine) => `- ${sentence(l.text)}${l.detail ? ` ${sentence(l.detail)}` : ""}`;
+  const blocked = p.parts.flatMap((x) => {
+    if (!x.blocked) return [];
+    const why = [x.blocked.why, x.blocked.next].filter(Boolean).join(" ");
+    // Most reasons name the plant themselves.
+    return [`- ${x.target && !why.includes(x.target.label) ? `${x.target.label}: ` : ""}${why}`];
+  });
+  const list = (title: string, lines: string[]) => (lines.length ? [title, ...lines] : []);
+  return [
+    p.can === 1 ? "Undo this change?" : `Undo ${p.can} changes?`,
+    ...list("What will change:", p.changes.map(line)),
+    ...list("What stays:", p.stays.map(line)),
+    ...list("Can't be undone:", blocked),
+  ].join("\n");
+}
 
 export function registerConfirmedTools(server: McpServer, { db, config }: McpDeps): void {
   /** " and its price (89,00 zł)" when the thing has a price that goes with it. */
@@ -563,7 +586,7 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
     "end_plant",
     {
       title: "End plant",
-      description: `A plant's life in the app ends: dead, given_away, composted, lost, or divided (split into new plants, which then name it as parent_plant_id). Its open health issues are resolved. bring_back_plant brings it back.${NOTE}`,
+      description: `A plant's life in the app ends: dead, given_away, composted, lost, or divided (split into new plants, which then name it as parent_plant_id). Its open health issues are resolved. bring_back_plant brings it back at any time; undo takes the ending back within 7 days.${NOTE}`,
       inputSchema: {
         plant_id: z.uuid(),
         status: z.enum(END_STATUSES),
@@ -635,6 +658,29 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
       },
       async ({ plant_id }) => ungraduate(db, config.photoDir, plant_id, await timezoneFor(db, config)),
     ),
+  );
+
+  server.registerTool(
+    "undo",
+    {
+      title: "Undo a change",
+      description: `Undo a change from the last 7 days, the grower's or an assistant's: adding plants, moving a plant, its stage, ending it, a seed batch's count, graduating seedlings. entry_id comes from recent_activity (undo.can) or the undoable list of history and get_batch. all: true also undoes what was done together with it (undo.together says how many), as far as it can: the answer names each part it can't and why. The entry stays in Activity, marked undone; an undo can't be undone.${NOTE}`,
+      inputSchema: {
+        entry_id: z.uuid().describe("The id of an Activity entry"),
+        all: z.boolean().optional().describe("Also undo everything done together with it. Default false."),
+      },
+      annotations: CONFIRMED,
+    },
+    ({ entry_id, all = false }, extra: Extra) =>
+      run(async () => {
+        // The grower is only asked when something can be undone, and gets exactly what the form said or nothing.
+        const { refusal, check, ...preview } = await previewUndo(db, config, entry_id, all);
+        if (refusal) return refuse([refusal.why, refusal.next].filter(Boolean).join(" "));
+        const ok = await confirmWithGrower(server, extra, undoQuestion({ ...preview, refusal, check }));
+        if (ok === "no_forms") return refuse(NO_FORMS);
+        if (!ok) return refuse(NOT_CONFIRMED);
+        return undoChange(db, config, entry_id, { all, check });
+      }),
   );
 
   server.registerTool(

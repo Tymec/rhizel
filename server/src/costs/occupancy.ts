@@ -148,6 +148,11 @@ export class Occupancy {
     return acquired !== undefined && acquired <= day && !this.endedBy(plantId, day);
   }
 
+  /** Whether a system is still there: undoing an added plant removes the pot made for it, past days and all. */
+  hasSystem(id: string): boolean {
+    return this.roomOfSystem.has(id);
+  }
+
   /** Batches growing in a vessel on `day`. */
   batchesIn(vesselId: string, day: string): string[] {
     return (this.batchesByVessel.get(vesselId) ?? [])

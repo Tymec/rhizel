@@ -191,28 +191,31 @@ export async function gotWish(
 
 /** Undoes a got: the wish is open again, and a species linked at got time goes back to what the grower wrote. */
 export async function putBack(db: Db, id: string, today: string): Promise<WishView> {
-  return db.transaction(async (tx) => {
-    const old = await lockWish(tx, id);
-    if (!old.gotAt) throw new ConflictError(WISH_MESSAGES.notGot);
-    const restore = old.gotSpeciesText !== null;
-    const [row] = await tx
-      .update(wish)
-      .set({
-        gotAt: null,
-        gotPacketId: null,
-        gotPlantId: null,
-        gotSpeciesText: null,
-        ...(restore && { speciesId: null, speciesText: old.gotSpeciesText }),
-      })
-      .where(eq(wish.id, id))
-      .returning();
-    await record(tx, {
-      action: "wish.back",
-      ...(await wishTarget(tx, row!)),
-      ...(restore && {
-        data: { changes: { species_id: [old.speciesId, null], species_text: [null, old.gotSpeciesText] } },
-      }),
-    });
-    return toWishView(row!, today);
+  return db.transaction(async (tx) => toWishView(await putBackIn(tx, id), today));
+}
+
+/** `putBack` inside the caller's transaction (undoing the plant it was got as). */
+export async function putBackIn(tx: Executor, id: string): Promise<WishRow> {
+  const old = await lockWish(tx, id);
+  if (!old.gotAt) throw new ConflictError(WISH_MESSAGES.notGot);
+  const restore = old.gotSpeciesText !== null;
+  const [row] = await tx
+    .update(wish)
+    .set({
+      gotAt: null,
+      gotPacketId: null,
+      gotPlantId: null,
+      gotSpeciesText: null,
+      ...(restore && { speciesId: null, speciesText: old.gotSpeciesText }),
+    })
+    .where(eq(wish.id, id))
+    .returning();
+  await record(tx, {
+    action: "wish.back",
+    ...(await wishTarget(tx, row!)),
+    ...(restore && {
+      data: { changes: { species_id: [old.speciesId, null], species_text: [null, old.gotSpeciesText] } },
+    }),
   });
+  return row!;
 }

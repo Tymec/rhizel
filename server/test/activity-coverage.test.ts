@@ -432,6 +432,17 @@ const CASES: Record<string, Case> = {
     body: { status: "composted" },
     expect: ["plant.end"],
   },
+  "POST /api/activity/:id/undo": {
+    setup: async () => {
+      const id = await plantIn();
+      await api("POST", `/api/plants/${id}/stage`, { stage: "flowering" });
+      const page = await api("GET", `/api/activity?target_type=plant&target_id=${id}`);
+      return { id: page.entries.find((e: { action: string }) => e.action === "plant.stage").id };
+    },
+    url: (i) => `/api/activity/${i.id}/undo`,
+    body: {},
+    expect: ["change.undo"],
+  },
   "POST /api/plants/:id/bring-back": {
     setup: async () => {
       const id = await plantIn();

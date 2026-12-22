@@ -1,10 +1,15 @@
-import type { ActivityEntry, CareKind } from "@rhizel/shared";
+import { type ActivityEntry, type CareKind, todayIn } from "@rhizel/shared";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { useActivityGroup } from "../api/activityQueries";
+import { useActivityEntry, useActivityGroup } from "../api/activityQueries";
 import { useSettings } from "../api/careQueries";
 import { strings } from "../strings";
-import { changeLines, entryLine, reasonText, saidReason, targetPath } from "./activityWords";
+import { changeLines, entryLine, entryWhat, reasonText, saidReason, targetPath } from "./activityWords";
 import { kindLabel, shortDay } from "./care/careWords";
+import { describeDay } from "./DateField";
+import { Badge } from "./kit";
+import { UndoSheet } from "./undo/UndoSheet";
+import { type Undone, undoneState, undoOffer } from "./undo/undoState";
 
 const T = strings.activity;
 
@@ -67,15 +72,36 @@ function putBackFacts(d: Record<string, unknown>, tz?: string): string[] {
 }
 
 /** One entry's details: who, why (automations and assistants), the change, what else happened with it, and a link to the thing. */
-export function ActivityEntryView({ entry, onPick }: { entry: ActivityEntry; onPick?: (e: ActivityEntry) => void }) {
+export function ActivityEntryView({
+  entry: picked,
+  onPick,
+}: {
+  entry: ActivityEntry;
+  onPick?: (e: ActivityEntry) => void;
+}) {
+  // Read again, so an undo shows here without closing the details.
+  const entry = useActivityEntry(picked.id).data ?? picked;
+  const [undoing, setUndoing] = useState<{ id: string; all: boolean } | null>(null);
   const group = useActivityGroup(entry.group_id);
   const tz = useSettings().data?.timezone;
   const others = (group.data ?? []).filter((x) => x.id !== entry.id);
   const why = reasonText(entry.reason);
   const lines = [...changeLines(entry.data as Record<string, unknown>, entry.action), ...facts(entry, tz)];
   const path = targetPath(entry.target, entry.place_id);
+  // A stand-in needs the whole group, so nothing is offered for it until the group is here.
+  const offer = undoOffer(entry, group.data ?? []);
+  const undone = undoneState(entry, group.data ?? []);
+  // The button that opened the check goes away with the undo, so the keyboard stays here, not on the page behind.
+  const root = useRef<HTMLDivElement>(null);
+  const undid = useRef(false);
+  useEffect(() => {
+    if (undoing || !undid.current) return;
+    undid.current = false;
+    root.current?.focus();
+  }, [undoing]);
+  const who = entry.actor.type === "user" ? T.who.user : entry.actor.label;
   return (
-    <div className="activity-entry">
+    <div ref={root} className="activity-entry" tabIndex={-1}>
       <section className="activity-block">
         <h3 className="field-label">{T.whoLabel}</h3>
         <div className="activity-note activity-who-val">
@@ -100,6 +126,13 @@ export function ActivityEntryView({ entry, onPick }: { entry: ActivityEntry; onP
           </div>
         </section>
       )}
+      {undone && <UndoneBlock undone={undone} tz={tz} onPick={onPick} />}
+      {entry.undoes && (
+        <section className="activity-block">
+          <h3 className="field-label">{T.undo.undoes}</h3>
+          <LinkedEntry id={entry.undoes.id} onPick={onPick} />
+        </section>
+      )}
       {others.length > 0 && (
         <section className="activity-block">
           <h3 className="field-label">{entry.actor.type === "automation" ? T.causedBy : T.alsoDone}</h3>
@@ -107,6 +140,7 @@ export function ActivityEntryView({ entry, onPick }: { entry: ActivityEntry; onP
             {others.map((o) => (
               <button key={o.id} type="button" className="activity-group-row" onClick={() => onPick?.(o)}>
                 <span className="ellipsis">{entryLine(o)}</span>
+                {o.undone && <Badge tone="plain">{o.undone.partly ? T.undo.partly : T.undo.badge}</Badge>}
                 <span className={`activity-chip activity-chip-${o.actor.type}`}>
                   {o.actor.type === "user" ? T.who.user : o.actor.label}
                 </span>
@@ -120,6 +154,67 @@ export function ActivityEntryView({ entry, onPick }: { entry: ActivityEntry; onP
           {T.open((entry.target.gone && entry.target.moved_to?.label) || entry.target.label)}
         </Link>
       )}
+      {offer && "why" in offer && <p className="muted small">{offer.why}</p>}
+      {offer && "id" in offer && (
+        <div className="activity-undo">
+          {offer.one && (
+            <button type="button" className="button-outline" onClick={() => setUndoing({ id: offer.id, all: false })}>
+              {T.undo.one}
+            </button>
+          )}
+          {offer.all !== null && (
+            <button type="button" className="button-outline" onClick={() => setUndoing({ id: offer.id, all: true })}>
+              {T.undo.all(offer.all)}
+            </button>
+          )}
+        </div>
+      )}
+      {undoing && (
+        <UndoSheet
+          {...undoing}
+          sub={
+            undoing.all
+              ? `${who} · ${dayTime(entry.time, tz).text}`
+              : [entry.target?.label, entryWhat(entry)].filter(Boolean).join(" · ")
+          }
+          onDone={() => {
+            undid.current = true;
+          }}
+          onClose={() => setUndoing(null)}
+        />
+      )}
     </div>
+  );
+}
+
+/** "Today 14:20", or the weekday and date for an older day. */
+function dayTime(iso: string, tz?: string) {
+  const day = describeDay(todayIn(tz, new Date(iso)), todayIn(tz));
+  const named = day.main === strings.dates.today || day.main === strings.dates.yesterday;
+  const time = new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz });
+  return { named, text: `${named ? day.main : `${day.side} ${day.main}`} ${time}` };
+}
+
+/** "Undone today 14:20 by You", with the entry that did it. */
+function UndoneBlock({ undone, tz, onPick }: { undone: Undone; tz?: string; onPick?: (e: ActivityEntry) => void }) {
+  const { info, partly } = undone;
+  const at = dayTime(info.time, tz);
+  const when = at.named ? at.text.toLowerCase() : at.text;
+  return (
+    <section className="activity-block">
+      <p className="activity-note">{T.undo.by(partly, when, T.actor(info.actor.type, info.actor.label))}</p>
+      <LinkedEntry id={info.entry_id} onPick={onPick} />
+    </section>
+  );
+}
+
+/** The other end of an undo, as a row that opens it. */
+function LinkedEntry({ id, onPick }: { id: string; onPick?: (e: ActivityEntry) => void }) {
+  const linked = useActivityEntry(id).data;
+  if (!linked) return null;
+  return (
+    <button type="button" className="activity-group-row" onClick={() => onPick?.(linked)}>
+      <span className="ellipsis">{entryLine(linked)}</span>
+    </button>
   );
 }

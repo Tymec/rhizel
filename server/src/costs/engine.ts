@@ -327,15 +327,15 @@ function energyRows(
 
 /**
  * A day's energy split evenly over what the equipment served that day; serving nothing, on its room. A plant it
- * serves directly that isn't alive at noon (not yet acquired, or ended) leaves its share on the room.
+ * serves directly that isn't alive at noon (not yet acquired, or ended) leaves its share on the room, and so does a
+ * system that was removed since.
  */
 function energyCosts(occ: Occupancy, rows: EnergyDay[]): Cost[] {
+  const nobody = (x: Landing, day: string) =>
+    x.id !== null && ((x.type === "plant" && !occ.aliveAt(x.id, day)) || (x.type === "system" && !occ.hasSystem(x.id)));
   return rows.flatMap((r) => {
     const room: Landing = { type: "room", id: r.room_id };
-    const lands: Landing[] =
-      r.serves.length === 0
-        ? [room]
-        : r.serves.map((x) => (x.type === "plant" && x.id && !occ.aliveAt(x.id, r.day) ? room : x));
+    const lands: Landing[] = r.serves.length === 0 ? [room] : r.serves.map((x) => (nobody(x, r.day) ? room : x));
     return lands.map((first) => ({
       day: r.day,
       minor: (r.minor ?? 0) / lands.length,

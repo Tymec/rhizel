@@ -356,7 +356,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Recent activity",
       description:
-        "The activity log, newest first: who changed what (the grower, an assistant by key name, an automation, the system). Pass `next` back as `before` for older entries.",
+        "The activity log, newest first: who changed what (the grower, an assistant by key name, an automation, the system). Pass `next` back as `before` for older entries. `undo` on an entry says whether the undo tool can take it back (`can`, `together`: how many changes done with it can go back too, or `why` not); without it this kind of change has no undo. `undone` names the entry that undid it, `undoes` the entry it undid.",
       inputSchema: {
         actor_type: z.enum(ACTOR_TYPES).optional(),
         place_id: z.uuid().optional().describe("A room id"),
@@ -373,12 +373,16 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
         const page = await listActivity(db, config, ActivityQuerySchema.parse(args));
         return {
           entries: page.entries.map((e) => ({
+            id: e.id,
             time: e.time,
             who: e.actor.type === "user" ? "grower" : `${e.actor.type}: ${e.actor.label}`,
             action: e.action,
             target: e.target,
             data: e.data,
             ...(e.reason && { reason: e.reason }),
+            ...(e.undo && { undo: e.undo }),
+            ...(e.undone && { undone: e.undone }),
+            ...(e.undoes && { undoes: e.undoes }),
           })),
           next: page.next,
         };

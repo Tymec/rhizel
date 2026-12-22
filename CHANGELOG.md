@@ -27,6 +27,7 @@
 - An app update no longer reloads the page while you are filling in a form or sheet: it waits until you go to another page, so nothing you entered is lost.
 - After too many wrong passwords the login screen says how long to wait, counts it down, and lets you try again when it ends.
 - A photo over 25 MB is turned down right away with "Photos can be at most 25 MB", wherever you add one (a plant, a tray, equipment, a receipt), instead of after a long upload.
+- Changed something by mistake, or an assistant did? Open it in Activity and tap Undo this, or ask your assistant, for up to 7 days: added plants, a move, a stage, an ended plant, a seed batch's count or graduated seedlings. It shows you what will change back and what stays, and asks first; the old entry stays in Activity, marked undone.
 
 ## 0.6.0 — 2026-12-15
 

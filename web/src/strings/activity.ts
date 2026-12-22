@@ -32,6 +32,49 @@ export const activity = {
     plants: (n: number) => `Added ${count(n, "plant")}`,
     movedOn: (n: number) => `Moved on ${count(n, "plant")}`,
     putBack: (name: string) => (name ? `Put ${name} back in the batch` : "Put a plant back in the batch"),
+    /** An undo's own entry, by the change it took back: "Move undone, back in Window pot 2". */
+    undone: (action: string, { place, stage }: { place?: string; stage?: string }) => {
+      const what =
+        {
+          "plant.create": "Adding undone",
+          "plant.move": "Move undone",
+          "plant.stage": "Stage undone",
+          "batch.count": "Count undone",
+          "batch.graduate": "Moving on undone",
+        }[action] ?? "Undone";
+      if (place) return `${what}, back in ${place}`;
+      return stage ? `${what}, ${stage.toLowerCase()} again` : what;
+    },
+    /** "Undo this" and "Undo all N" in an entry's details, the check before it and the marks after it. */
+    undo: {
+      one: "Undo this",
+      all: (n: number) => `Undo all ${n}`,
+      badge: "Undone",
+      partly: "Partly undone",
+      by: (partly: boolean, when: string, who: string) => `${partly ? "Partly undone" : "Undone"} ${when} by ${who}`,
+      undoes: "Undid",
+      title: "Undo this change?",
+      titleAll: (n: number) => `Undo all ${n} changes?`,
+      refused: "This can't be undone",
+      changes: "What will change",
+      stays: "What stays",
+      blocked: "Can't be undone",
+      part: (action: string, name: string) => {
+        const what =
+          {
+            "plant.create": "Added",
+            "plant.move": "Move",
+            "plant.stage": "Stage",
+            "plant.end": "Ending",
+            "batch.count": "Count",
+            "batch.graduate": "Moving on",
+          }[action] ?? "Change";
+        return name ? `${name} · ${what}` : what;
+      },
+      confirm: "Undo",
+      confirmSome: (n: number) => `Undo ${count(n, "change")}`,
+      done: (n: number) => (n === 1 ? "Change undone" : `${n} changes undone`),
+    },
     keptNote: (when: string, text: string) => `Note, ${when}: “${text}”`,
     keptRule: (what: string, every: number | null) =>
       every ? `Reminder: ${what} every ${every === 1 ? "day" : `${every} days`}` : `Reminder: ${what}`,

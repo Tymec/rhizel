@@ -29,6 +29,7 @@ export * from "./settings.js";
 export * from "./species.js";
 export * from "./systems.js";
 export * from "./time.js";
+export * from "./undo.js";
 export * from "./version.js";
 export * from "./welcome.js";
 export * from "./wishes.js";

@@ -95,6 +95,11 @@
 .activity-row-what {
   font-weight: 700;
 }
+/* Beside the "Undone" badge, so not by the line alone. */
+.activity-undone .activity-row-what {
+  text-decoration: line-through;
+  color: var(--muted);
+}
 /* An assistant's reason: two lines on a row or in History, all of it in the details. */
 .activity-row-why,
 .timeline-reason {
@@ -184,6 +189,15 @@
 .activity-entry {
   display: grid;
   gap: 14px;
+  /* A long name with no spaces wraps instead of widening the sheet. */
+  overflow-wrap: anywhere;
+}
+.activity-entry:focus {
+  outline: none;
+}
+.activity-sub,
+.activity-panel .sheet-sub {
+  overflow-wrap: anywhere;
 }
 .activity-block {
   display: grid;
@@ -234,12 +248,23 @@
   font-weight: 700;
   text-align: left;
   cursor: pointer;
+  /* Lets the one-line text inside shorten to "…" in the grid. */
+  min-width: 0;
 }
 .activity-open {
   display: flex;
   align-items: center;
   justify-content: center;
   text-decoration: none;
+}
+.activity-undo {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.activity-undo .button-outline {
+  justify-content: center;
 }
 .timeline-via {
   font-size: var(--fs-sm);

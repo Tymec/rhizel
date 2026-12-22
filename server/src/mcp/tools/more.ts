@@ -10,6 +10,7 @@ import {
   UPKEEP_SCOPES,
 } from "@rhizel/shared";
 import { z } from "zod";
+import { undoableChanges } from "../../activity/undo.js";
 import { careStatus, createRule, patchRule } from "../../care/rules.js";
 import { skipTask } from "../../care/tasks.js";
 import { scopeTimeline } from "../../care/timeline.js";
@@ -57,7 +58,7 @@ export function registerMoreTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "History",
       description:
-        'The timeline of a plant, system, vessel or piece of equipment, newest first, with entry ids ("maintenance:<id>", "reading:<id>", "journal:<id>", "harvest:<id>", …). The part after the colon is the id the delete tools take.',
+        'The timeline of a plant, system, vessel or piece of equipment, newest first, with entry ids ("maintenance:<id>", "reading:<id>", "journal:<id>", "harvest:<id>", …). The part after the colon is the id the delete tools take. `undoable` lists the changes to it the undo tool may still take back, with their entry_id.',
       inputSchema: { ...scope, limit: z.number().int().min(1).max(200).default(30) },
       annotations: READ,
     },
@@ -68,7 +69,8 @@ export function registerMoreTools(server: McpServer, { db, config }: McpDeps): v
             ? await plantTimeline(db, scope_id, await timezoneFor(db, config))
             : await scopeTimeline(db, scope_type, scope_id, await timezoneFor(db, config));
         const sorted = [...events].sort((a, b) => b.time.localeCompare(a.time));
-        return { events: sorted.slice(0, limit), more: sorted.length > limit };
+        const undoable = await undoableChanges(db, { type: scope_type, id: scope_id });
+        return { events: sorted.slice(0, limit), more: sorted.length > limit, undoable };
       }),
   );
 

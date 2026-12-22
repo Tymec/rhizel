@@ -46,6 +46,7 @@ Seed batches are sown from the grower's seed packets: find the packet (kind pack
 Every change you make shows in the app's Activity under this key's name.
 Always send reason on a tool that changes something: one short sentence, for the grower, on why (e.g. what they asked for or what you saw).
 Deleting, retiring and ending plants ask the grower in a form from Rhizel; never try to confirm for them.
+Something changed by mistake? undo takes back a change of the last 7 days (added, moved or ended plants, a stage, a batch's count, a graduation): get its entry id from recent_activity, history or get_batch. The grower confirms.
 The grower's wishlist holds plants and seeds they want. When they get one, add the packet or plants with wish_id, which marks it got.
 Feedback is the developer's notes on the app itself (list_feedback, get_feedback with its picture, mark_feedback_fixed); it isn't in Activity.
 Products on the shelf and equipment are found with find; amounts used are in ml, g or pieces.

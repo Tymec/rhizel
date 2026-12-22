@@ -755,7 +755,7 @@ export const notifyLog = pgTable(
 
 // ---------------------------------------------------------------------------------- activity log (MB-1)
 
-/** Add-only (a trigger rejects UPDATE/DELETE). MB design §5.1. */
+/** Add-only: a trigger rejects every DELETE, and every UPDATE but the first `undone_by` mark. MB design §5.1. */
 export const activity = pgTable(
   "activity",
   {
@@ -774,6 +774,8 @@ export const activity = pgTable(
     data: jsonb("data").notNull().default({}),
     reason: jsonb("reason"),
     groupId: uuid("group_id"),
+    /** The entry that undid this one. No foreign key: a restore writes rows in any order. */
+    undoneBy: uuid("undone_by"),
   },
   (t) => [
     check("activity_actor_type_check", oneOf(t.actorType, ACTOR_TYPES)),
