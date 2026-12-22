@@ -309,6 +309,12 @@
   min-height: 0;
   margin: 0;
   accent-color: var(--accent);
+  /* So the focus ring is round, not a square around it. */
+  border-radius: 50%;
+}
+/* A heater's name is what tells two spans apart, so it wraps at every width. */
+.heat-spans .kit-row-title.ellipsis {
+  white-space: normal;
 }
 .move-option > svg {
   flex: none;

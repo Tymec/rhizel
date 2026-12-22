@@ -16,6 +16,7 @@ import { httpError, mockApi, renderAt } from "./render";
 const S = strings.heat;
 const PEPPER_ID = "99999999-9999-4999-8999-999999999999";
 const JAR_ID = "99999999-9999-4999-8999-999999999998";
+const BATCH_TRAY_ID = "99999999-9999-4999-8999-999999999997";
 const SINCE = "2026-12-08T10:00:00Z";
 
 afterEach(() => setWide(false));
@@ -100,6 +101,18 @@ describe("Heater page: Warms now", () => {
       was: [{ type: "vessel", id: VESSEL_ID }],
     });
     expect(screen.getByRole("status")).toHaveTextContent(S.move.moved("Seed mat", ["Pepper tray"]));
+  });
+
+  it("lists what it warms now first, then trays the way a person counts them", async () => {
+    const user = userEvent.setup();
+    const tray = (n: number, id: string) => vessel({ id, name: `Tray ${n}` });
+    heaterPage(warms(), {}, { "GET /api/vessels": [tray(10, JAR_ID), pepper, tray(4, BATCH_TRAY_ID), tomato] });
+    const sheet = await openMove(user);
+    const group = within(sheet).getByRole("region", { name: S.move.trays });
+    const names = within(group)
+      .getAllByRole("checkbox")
+      .map((c) => c.closest("label")!.querySelector(".kit-row-title")!.textContent);
+    expect(names).toEqual(["Tomato tray", "Pepper tray", "Tray 4", "Tray 10"]);
   });
 
   it("nothing ticked reads Take off all, and two can be warm at once", async () => {

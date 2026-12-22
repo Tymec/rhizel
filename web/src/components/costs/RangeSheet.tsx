@@ -74,8 +74,8 @@ export function RangeSheet({
       {custom && (
         <div className="range-custom">
           <div className="range-two">
-            <DateField label={strings.costs.range.from} value={f} onChange={setF} />
-            <DateField label={strings.costs.range.to} value={t} onChange={setT} />
+            <DateField label={strings.costs.range.from} value={f} today={today} onChange={setF} />
+            <DateField label={strings.costs.range.to} value={t} today={today} onChange={setT} />
           </div>
         </div>
       )}

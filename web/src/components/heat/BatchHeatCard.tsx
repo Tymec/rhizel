@@ -28,7 +28,7 @@ export function BatchHeatCard({ heat, daysToSprout }: { heat: BatchHeat; daysToS
   const unknown = heat.class === "not_known";
   const sprout = unknown ? null : sproutLine(heat, daysToSprout);
   return (
-    <section className="stack-tight" aria-label={S.title}>
+    <section className="stack-tight heat-spans" aria-label={S.title}>
       <div className="section-h">
         <h2>{S.title}</h2>
         {!unknown && heat.days_on_heat !== null && (

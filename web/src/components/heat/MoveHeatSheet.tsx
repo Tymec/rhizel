@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useMoveHeat } from "../../api/heatQueries";
 import { useBatches } from "../../api/propagationQueries";
 import { useSpeciesList, useSystems, useVessels } from "../../api/queries";
+import { compareNames } from "../../compareNames";
 import { strings } from "../../strings";
 import { useWide } from "../../useWide";
 import { shortDay, useDaysSince } from "../care/careWords";
@@ -80,7 +81,8 @@ export function MoveHeatSheet({
     if (!listed.has(key)) others.push({ key, name: p.name, sub: p.type === "plant" ? S.plant : "" });
 
   // What it warms now comes first, so it is in sight in a full room.
-  const warmFirst = (a: Choice, b: Choice) => Number(current.has(b.key)) - Number(current.has(a.key));
+  const warmFirst = (a: Choice, b: Choice) =>
+    Number(current.has(b.key)) - Number(current.has(a.key)) || compareNames(a.name, b.name);
   trays.sort(warmFirst);
   others.sort(warmFirst);
 

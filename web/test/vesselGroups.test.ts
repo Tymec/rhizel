@@ -32,6 +32,11 @@ describe("vesselGroups", () => {
     expect(new Set(groups.map((g) => g.key)).size).toBe(groups.length);
   });
 
+  it("counts numbers in names: Tray 4 before Tray 10", () => {
+    const groups = vesselGroups([ROOM], [], [v("a", "Tray 10"), v("b", "Tray 4"), v("c", "Tray 11")]);
+    expect(groups[0]!.vessels.map((x) => x.name)).toEqual(["Tray 4", "Tray 10", "Tray 11"]);
+  });
+
   it("skips rooms and areas with no vessels", () => {
     const groups = vesselGroups([ROOM, HALL, ATTIC], [shelf, sill], [v("a", "Bee", { area_id: AREA2_ID })]);
     expect(groups.map((g) => [g.room.name, g.area?.name ?? null])).toEqual([["Spare room", "Windowsill"]]);
