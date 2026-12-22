@@ -66,6 +66,19 @@ export const plants = {
     dormantNote: "Less water, no feeding until it leaves this stage.",
     taskBadge: (plant: string, day: number, days: number) => `${plant} settling in · ${day}/${days}`,
   },
+  /** The health score, "How it looks". */
+  looks: {
+    title: "How it looks",
+    question: "How does it look overall?",
+    when: "When",
+    names: { "1": "1, dying", "2": "2", "3": "3, getting by", "4": "4", "5": "5, thriving" },
+    hints: ["1 dying", "3 getting by", "5 thriving"],
+    short: (score: number) => `${score}/5`,
+    notYet: "Not logged yet",
+    log: "Log",
+    /** "3 d ago" said in full for the row. */
+    ago: (rel: string) => rel.replace(/ d ago$/, " days ago"),
+  },
   issueEdit: {
     edit: "Edit",
     title: "Edit health issue",

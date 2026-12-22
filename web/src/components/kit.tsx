@@ -217,16 +217,24 @@ export function TopBar({
 
 type SegmentedProps<T extends string> = {
   value: T;
-  options: { value: T; label: string }[];
+  /** `name` is what a screen reader says when the label alone isn't enough. */
+  options: { value: T; label: string; name?: string }[];
   onChange: (v: T) => void;
   label: string;
+  describedBy?: string;
 };
 
-export function Segmented<T extends string>({ value, options, onChange, label }: SegmentedProps<T>) {
+export function Segmented<T extends string>({ value, options, onChange, label, describedBy }: SegmentedProps<T>) {
   return (
-    <div className="segmented" role="group" aria-label={label}>
+    <div className="segmented" role="group" aria-label={label} aria-describedby={describedBy}>
       {options.map((o) => (
-        <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
+        <button
+          key={o.value}
+          type="button"
+          aria-label={o.name}
+          aria-pressed={o.value === value}
+          onClick={() => onChange(o.value)}
+        >
           {o.label}
         </button>
       ))}

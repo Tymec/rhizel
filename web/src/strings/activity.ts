@@ -91,6 +91,7 @@ export const activity = {
     cleared: (metric: string) => `No ${metric} reading is left`,
     noTarget: (metric: string, value: number) => `${metric} ${value}, no target set`,
     fields: {
+      score: "Score",
       name: "Name",
       notes: "Notes",
       sort: "Order",

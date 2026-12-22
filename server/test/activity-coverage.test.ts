@@ -490,6 +490,15 @@ const CASES: Record<string, Case> = {
     body: { score: 4 },
     expect: ["health_score.add"],
   },
+  "PATCH /api/plants/:id/health-scores/:entryId": {
+    setup: async () => {
+      const id = await plantIn();
+      return { id, entry: (await api("POST", `/api/plants/${id}/health-scores`, { score: 2 })).id };
+    },
+    url: (i) => `/api/plants/${i.id}/health-scores/${i.entry}`,
+    body: { score: 4 },
+    expect: ["health_score.update"],
+  },
   "DELETE /api/plants/:id/health-scores/:entryId": {
     setup: async () => {
       const id = await plantIn();

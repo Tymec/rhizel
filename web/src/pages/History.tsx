@@ -1,4 +1,4 @@
-import { type ProductView, relTime, type TimelineEvent } from "@rhizel/shared";
+import { type ProductView, relTime, type TimelineEvent, todayIn } from "@rhizel/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useParams } from "react-router";
@@ -26,6 +26,7 @@ import { Skeleton } from "../components/Skeleton";
 import { eventText, TIMELINE_FILTERS, type TimelineFilter, TimelineList } from "../components/Timeline";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
+import { LooksEditForm } from "./plant/looks";
 
 function monthOf(iso: string, tz?: string): string {
   try {
@@ -192,6 +193,38 @@ export function EntrySheet({
         onClose={close}
       />
     );
+  if (event?.kind === "health_score" && ref) {
+    const day = todayIn(undefined, new Date(event.time));
+    const [y, m, d] = day.split("-").map(Number) as [number, number, number];
+    const date = `${d} ${strings.dates.monthsShort[m - 1]} ${y}`;
+    return (
+      <Sheet
+        open
+        title={eventText(event)}
+        sub={[plant.data?.name, date].filter(Boolean).join(" · ")}
+        onClose={close}
+        closeLabel={strings.actions.close}
+      >
+        {del.error && (
+          <p className="form-error" role="alert">
+            {errorText(del.error)}
+          </p>
+        )}
+        <LooksEditForm
+          key={event.id}
+          plantId={plantId}
+          event={event}
+          onDone={close}
+          deleting={del.isPending}
+          remove={(saving) => (
+            <button type="button" className="button-danger" disabled={saving || del.isPending} onClick={remove}>
+              {strings.history.delete}
+            </button>
+          )}
+        />
+      </Sheet>
+    );
+  }
   return (
     <Sheet
       open={event !== null}

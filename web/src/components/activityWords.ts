@@ -95,6 +95,7 @@ const WHAT: Record<ActivityAction, (d: D) => string> = {
   "treatment.add": (d) => `Treatment: ${d.what}`,
   "treatment.delete": () => "Deleted treatment",
   "health_score.add": (d) => `Health ${d.score}/5`,
+  "health_score.update": () => "Changed health score",
   "health_score.delete": () => "Deleted health score",
   "journal.add": () => "Note",
   "journal.update": () => "Edited note",

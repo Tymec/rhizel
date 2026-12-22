@@ -146,6 +146,29 @@ describe("editing and deleting entries", () => {
     expect((await ok("GET", `/api/plants/${p.id}/health-issues`))[0].treatments).toEqual([]);
   });
 
+  it("edits a score and its time", async () => {
+    const p = await newPlant();
+    const s = await ok("POST", `/api/plants/${p.id}/health-scores`, { score: 2, at: "2026-06-01T08:00:00Z" }, 201);
+    const url = `/api/plants/${p.id}/health-scores/${s.id}`;
+    expect(await ok("PATCH", url, { score: 5 })).toEqual({ id: s.id, time: "2026-06-01T08:00:00.000Z", score: 5 });
+    expect(await ok("PATCH", url, { at: "2026-06-02T08:00:00Z" })).toMatchObject({ score: 5 });
+    expect(await ok("GET", `/api/plants/${p.id}/health-scores`)).toEqual([
+      { time: "2026-06-02T08:00:00.000Z", score: 5 },
+    ]);
+    // A future time is clamped to now, as when logging.
+    const later = await ok("PATCH", url, { at: "2999-01-01T00:00:00Z" });
+    expect(Date.parse(later.time)).toBeLessThanOrEqual(Date.now());
+    expect((await api("PATCH", url, { score: 6 })).statusCode).toBe(400);
+  });
+
+  it("won't edit another plant's score", async () => {
+    const p = await newPlant();
+    const other = await newPlant();
+    const s = await ok("POST", `/api/plants/${p.id}/health-scores`, { score: 3 }, 201);
+    expect((await api("PATCH", `/api/plants/${other.id}/health-scores/${s.id}`, { score: 1 })).statusCode).toBe(404);
+    expect(await ok("GET", `/api/plants/${p.id}/health-scores`)).toEqual([expect.objectContaining({ score: 3 })]);
+  });
+
   it("edits a harvest's fruits", async () => {
     const p = await newPlant();
     const h = await ok("POST", `/api/plants/${p.id}/harvests`, { count: 1 }, 201);
