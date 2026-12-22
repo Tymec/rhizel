@@ -1,6 +1,6 @@
 # External devices in over MQTT (MQ)
 
-> **Status:** Built · 2026-12-18 · milestone MQ · Historical record: code and docs/spec are the source of truth.
+> **Status:** Built · 2026-12-18 · milestone MQ (released in 0.7.0) · Historical record: code and docs/spec are the source of truth.
 > Builds on MZ (areas, gear data, light readings) and M2 (the broker, logins). Roadmap row MQ in
 > [05](../spec/05-roadmap.md).
 
