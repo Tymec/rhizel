@@ -231,9 +231,14 @@ export const entryWhat = (e: ActivityEntry): string => (WHAT[e.action] ?? (() =>
 export const entryLine = (e: ActivityEntry): string =>
   e.target ? `${entryWhat(e)} · ${e.target.label}` : entryWhat(e);
 
-/** The automation's reason as one sentence: "pH 6.9 is above the target 5.8 – 6.3". */
+/** An assistant's own words for why, if it gave any. Shown as they are, as plain text. */
+export const saidReason = (r: D | null): string | null => (typeof r?.text === "string" && r.text ? r.text : null);
+
+/** Why, as one sentence: the assistant's words, or the automation's: "pH 6.9 is above the target 5.8 – 6.3". */
 export function reasonText(r: D | null): string | null {
   if (!r) return null;
+  const said = saidReason(r);
+  if (said) return said;
   const metric = metricName[String(r.metric)] ?? String(r.metric ?? "");
   if (r.cleared) return T.cleared(metric);
   if (typeof r.value !== "number") return null;

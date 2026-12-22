@@ -124,7 +124,7 @@ async function withLiveTargets(db: Executor, entries: ActivityEntry[]): Promise<
 }
 
 /**
- * Marks timeline events made by an assistant or an automation: `data.via = { type, label }`.
+ * Marks timeline events made by an assistant or an automation: `data.via = { type, label, reason? }`.
  * Events are matched by their id, "<entry_type>:<entry_id>" (MB design §5.4).
  */
 export async function withVia(db: Executor, events: TimelineEvent[]): Promise<TimelineEvent[]> {
@@ -140,6 +140,7 @@ export async function withVia(db: Executor, events: TimelineEvent[]): Promise<Ti
       type: activity.actorType,
       label: activity.actorLabel,
       time: activity.time,
+      reason: sql<string | null>`${activity.reason}->>'text'`,
     })
     .from(activity)
     .where(
@@ -149,8 +150,9 @@ export async function withVia(db: Executor, events: TimelineEvent[]): Promise<Ti
       ),
     )
     .orderBy(activity.time);
-  const by = new Map<string, { type: string; label: string }>();
-  for (const r of rows) if (!by.has(r.key)) by.set(r.key, { type: r.type, label: r.label });
+  const by = new Map<string, { type: string; label: string; reason?: string }>();
+  for (const r of rows)
+    if (!by.has(r.key)) by.set(r.key, { type: r.type, label: r.label, ...(r.reason && { reason: r.reason }) });
   for (const e of events) {
     const via = by.get(e.id);
     if (via) e.data.via = via;

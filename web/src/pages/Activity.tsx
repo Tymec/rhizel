@@ -5,7 +5,7 @@ import { type ActivityFilters, useActivity } from "../api/activityQueries";
 import { useSettings } from "../api/careQueries";
 import { useLocations } from "../api/queries";
 import { ActivityEntryView } from "../components/ActivityEntry";
-import { entryLine, entryWhat } from "../components/activityWords";
+import { entryLine, entryWhat, saidReason } from "../components/activityWords";
 import { DateField, describeDay } from "../components/DateField";
 import { SelectField } from "../components/fields";
 import { EmptyState, TopBar } from "../components/kit";
@@ -134,6 +134,7 @@ export function Activity() {
               >
                 <span className="activity-row-main">
                   <span className="activity-row-what ellipsis">{text}</span>
+                  {saidReason(entry.reason) && <span className="activity-row-why">{saidReason(entry.reason)}</span>}
                   {!wide && <Meta entry={entry} tz={tz} />}
                 </span>
                 {wide && <Meta entry={entry} tz={tz} />}

@@ -3,8 +3,11 @@ import { randomUUID } from "node:crypto";
 import type { ActorType } from "@rhizel/shared";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 
-/** Who is making changes right now (MB design §5.2). `groupId` ties entries of one action together. */
-export type Actor = { type: ActorType; id: string | null; label: string; groupId?: string };
+/**
+ * Who is making changes right now (MB design §5.2). `groupId` ties entries of one action together; `reason` is an
+ * assistant's own words for why, kept on each of them.
+ */
+export type Actor = { type: ActorType; id: string | null; label: string; groupId?: string; reason?: string };
 
 const store = new AsyncLocalStorage<Actor | undefined>();
 

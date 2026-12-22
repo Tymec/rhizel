@@ -130,6 +130,7 @@ export function TimelineList({
         const queued = e.id.startsWith("queued:");
         const pending = queued || e.id.startsWith("pending:");
         const used = usesText(e);
+        const via = d.via as { label?: unknown; reason?: unknown } | undefined;
         // What priced uses cost here; what a harvest was worth (in the "in" colour). Nothing for nulls.
         const cost = typeof d.cost_minor === "number" ? d.cost_minor : null;
         const value = e.kind === "harvest" && typeof d.value_minor === "number" ? d.value_minor : null;
@@ -153,9 +154,10 @@ export function TimelineList({
             <span className="timeline-text">
               <span>{eventText(e)}</span>
               {usedLine && <span className="timeline-uses">{usedLine}</span>}
-              {typeof (d.via as { label?: unknown } | undefined)?.label === "string" && (
-                <span className="timeline-via">{strings.activity.via((d.via as { label: string }).label)}</span>
+              {typeof via?.label === "string" && (
+                <span className="timeline-via">{strings.activity.via(via.label)}</span>
               )}
+              {typeof via?.reason === "string" && <span className="timeline-reason">{via.reason}</span>}
               {d.record === true && (
                 <Badge tone="ok">{isToday(e.time) ? strings.plant.newBadge : strings.history.record}</Badge>
               )}

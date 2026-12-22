@@ -8,6 +8,8 @@ export type PhotoTicket = {
   owner_type: PhotoOwnerType;
   owner_id: string;
   caption?: string;
+  /** Why the assistant adds it: kept on the upload's activity entry. */
+  reason?: string;
 };
 
 type Entry = PhotoTicket & { expires: number; busy: boolean; photo?: Photo };

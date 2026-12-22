@@ -95,6 +95,20 @@
 .activity-row-what {
   font-weight: 700;
 }
+/* An assistant's reason: two lines on a row or in History, all of it in the details. */
+.activity-row-why,
+.timeline-reason {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.activity-why {
+  overflow-wrap: anywhere;
+}
 .activity-meta {
   display: flex;
   align-items: center;

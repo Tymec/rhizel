@@ -67,6 +67,7 @@ export function registerPhotoTools(server: McpServer, { db, config, photoTickets
           owner_type,
           owner_id,
           ...(caption ? { caption } : {}),
+          ...(actor.reason ? { reason: actor.reason } : {}),
         });
         const url = `${config.publicBaseUrl.replace(/\/+$/, "")}/mcp/photos/${token}`;
         return {

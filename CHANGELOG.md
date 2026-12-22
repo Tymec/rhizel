@@ -2,6 +2,7 @@
 
 ## Coming next
 
+- Assistants can say why they changed something: the reason shows under the change in Activity and in History, and under Why when you open it.
 - Going away? Set "I'm away" and care reminders pause until that day; alerts, tray checks and problems a sensor finds still arrive. Back to a pile of late tasks, Catch up skips the light ones in one go, with Undo.
 - Note how a plant looks, from 1 to 5: How it looks in More care or About this plant, and tap a score in History to correct it. Assistants can correct it too.
 - Ended a plant by mistake, or it recovered? Undo on the message puts it straight back, and Bring back on the ended plant's page returns it with its history, in its old place or not placed. Assistants can do it too.

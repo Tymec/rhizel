@@ -6,6 +6,7 @@ import type { ExternalIngest } from "../external/ingest.js";
 import type { NodesRuntime } from "../nodes/runtime.js";
 import type { PhotoTickets } from "./photoTickets.js";
 import { registerPrompts } from "./prompts.js";
+import { addReasons } from "./reasons.js";
 import { registerResources } from "./resources.js";
 import { registerAreaTools } from "./tools/areas.js";
 import { registerConfirmedTools } from "./tools/confirmed.js";
@@ -43,6 +44,7 @@ const INSTRUCTIONS = `Rhizel is the grower's plant and hydroponics manager. Use 
 Write tools take ids only. Never guess an id: when find returns more than one match, ask the grower which one.
 Seed batches are sown from the grower's seed packets: find the packet (kind packet) or add it first, then sow_batch.
 Every change you make shows in the app's Activity under this key's name.
+Always send reason on a tool that changes something: one short sentence, for the grower, on why (e.g. what they asked for or what you saw).
 Deleting, retiring and ending plants ask the grower in a form from Rhizel; never try to confirm for them.
 The grower's wishlist holds plants and seeds they want. When they get one, add the packet or plants with wish_id, which marks it got.
 Feedback is the developer's notes on the app itself (list_feedback, get_feedback with its picture, mark_feedback_fixed); it isn't in Activity.
@@ -61,6 +63,8 @@ External devices are sensors and plugs on the grower's own MQTT broker (list_ext
 /** One MCP server per session: the tools, resources and prompts (MB design §6.3–6.6). */
 export function createMcpServer(deps: McpDeps): McpServer {
   const server = new McpServer({ name: "rhizel", version: deps.config.build.version }, { instructions: INSTRUCTIONS });
+  // Before the tools: they are all registered through it.
+  addReasons(server);
   registerReadTools(server, deps);
   registerWriteTools(server, deps);
   registerInventoryTools(server, deps);
