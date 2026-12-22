@@ -13,7 +13,7 @@ import { MoreButton } from "../components/MoreButton";
 import { PlantIcon } from "../components/PlantIcon";
 import { loadErrorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
-import { normalize } from "../search";
+import { hasText, normalize, otherName } from "../search";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { AddPlantSheet } from "./AddPlant";
@@ -66,16 +66,12 @@ export function Plants() {
   const ended = all.filter((p) => p.status !== "alive");
   const shown = showEnded ? all : alive;
   const q = normalize(query.trim());
+  // What a plant's row shows of its names (pot, kind, cultivar), and the other name that matched when none of them did.
+  // Joined, so a search for two of the words ("basil sweet") still finds the plant.
+  const visibleNames = (p: PlantView) =>
+    [p.name, p.species.common, p.cultivar ?? "", whereOf(p, sysMap, roomName).home].join(" ");
   const matches = q
-    ? shown.filter((p) =>
-        // Other names count too: on a phone this is the only search there is.
-        [
-          [p.name, p.species.common, p.cultivar ?? "", whereOf(p, sysMap, roomName).home].join(" "),
-          ...(p.aliases ?? []),
-        ]
-          .map(normalize)
-          .some((s) => s.includes(q)),
-      )
+    ? shown.filter((p) => hasText(q, visibleNames(p)) || otherName(q, p.aliases, visibleNames(p)) !== undefined)
     : shown;
 
   const groups = new Map<string, { title: string; sub: string; plants: PlantView[] }>();
@@ -168,7 +164,9 @@ export function Plants() {
             <GroupHeader title={g.title} sub={g.sub} count={g.plants.length} />
             <Card>
               {g.plants.map((p) => {
+                const also = q ? otherName(q, p.aliases, visibleNames(p)) : undefined;
                 const hasBadges =
+                  also !== undefined ||
                   p.open_issues > 0 ||
                   (p.status === "alive" &&
                     (Boolean(p.recovery) || p.modifiers.includes("resting") || p.modifiers.includes("display")));
@@ -210,6 +208,9 @@ export function Plants() {
                     badges={
                       hasBadges ? (
                         <>
+                          {also !== undefined && (
+                            <span className="search-also muted small ellipsis">{strings.search.alsoCalled(also)}</span>
+                          )}
                           <ModifierBadges p={p} />
                           {p.open_issues > 0 && <Badge tone="warn">{strings.plants.issues(p.open_issues)}</Badge>}
                         </>

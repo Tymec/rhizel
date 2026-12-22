@@ -12,6 +12,7 @@
 - The calibrate reminder and its notifications are now just called Calibrate, for probes and tools alike.
 - A soil-pot plant's page has a Soil moisture card in place of Readings: the pot's newest reading, its dry level and, while the probe isn't calibrated, a link to calibrate it; the assistant's get_plant has it too. A top-up due after rest days that fell entirely in quiet hours is now sent when they end.
 - Today names the plant first for a pot or jar with one plant; a jar's or pot's tray check says to check under it, and its plain Check waits while that is due. A system with up to four spots names the plant in each.
+- On a phone, the Plants search says "Also called …" under a plant it found by another name.
 
 ## 0.6.0 — 2026-12-15
 

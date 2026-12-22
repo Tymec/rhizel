@@ -18,6 +18,19 @@ const MAX = 8;
 /** Lower case without accents: "Jalapeño" → "jalapeno". */
 export const normalize = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
+/** Whether any of the fields has the already normalized `needle` in it. */
+export const hasText = (needle: string, ...fields: (string | null | undefined)[]) =>
+  fields.some((f) => f && normalize(f).includes(needle));
+
+/** The first other name that matches `needle`, only when none of the names the grower sees does (the `also` of a Hit). */
+export function otherName(
+  needle: string,
+  aliases: string[] | undefined,
+  ...visible: (string | null | undefined)[]
+): string | undefined {
+  return hasText(needle, ...visible) ? undefined : aliases?.find((a) => hasText(needle, a));
+}
+
 /** Search the lists already loaded (UI design §11.8): plants by name, species or cultivar (living first), then rooms, systems and vessels. */
 /** App pages search can open by name (Activity has no tab of its own). */
 const PAGES: (Hit & { words: string[] })[] = [
@@ -41,10 +54,9 @@ export function searchAll(q: string, data: Data, max = MAX): { plants: Hit[]; pl
   const needle = normalize(q.trim());
   if (!needle) return { plants: [], places: [], pages: [] };
   const pages = PAGES.filter((p) => p.words.some((w) => w.startsWith(needle))).map(({ words: _w, ...h }) => h);
-  const has = (...fields: (string | null | undefined)[]) => fields.some((f) => f && normalize(f).includes(needle));
-  /** The first other name that matches, only when none of the visible fields does. */
+  const has = (...fields: (string | null | undefined)[]) => hasText(needle, ...fields);
   const alias = (aliases: string[] | undefined, ...visible: (string | null | undefined)[]) =>
-    has(...visible) ? undefined : aliases?.find((a) => has(a));
+    otherName(needle, aliases, ...visible);
   const found = (aliases: string[] | undefined, ...visible: (string | null | undefined)[]) =>
     has(...visible) || alias(aliases, ...visible) !== undefined;
   const withAlso = (also: string | undefined) => (also === undefined ? {} : { also });
