@@ -38,16 +38,19 @@ const subject = (t: TaskView) => t.plant ?? t.scope.name;
 /** The page of the thing a task is about (a plant task is the plant's own; a pot or jar task is the pot's). */
 const SCOPE_PATH = { system: "systems", vessel: "vessels", plant: "plants", equipment: "equipment" } as const;
 const scopeTo = (t: TaskView) => `/${SCOPE_PATH[t.scope.type]}/${t.scope.id}`;
-/** Where a task is: the plant (when it is not the pot's own name), the pot, tray or equipment as a link, and the room of equipment. */
+/** Where a task is, its names as links: the plant, the pot (unless it repeats the plant's name), tray or equipment, and the room of equipment. */
 function Where({ t }: { t: TaskView }) {
   const parts: ReactNode[] = [];
-  if (t.plant && t.plant !== t.scope.name) parts.push(t.plant);
-  parts.push(<ScopeLink key="scope" t={t} />);
+  if (t.plant) parts.push(<PlantLink key="plant" t={t} />);
+  if (!t.plant || !namedAfterScope(t)) parts.push(<ScopeLink key="scope" t={t} />);
   if (t.scope.type === "equipment" && t.scope.room) parts.push(t.scope.room);
   return parts.flatMap((p, i) => (i ? [" · ", p] : [p]));
 }
 const ScopeLink = ({ t }: { t: TaskView }) => <Link to={scopeTo(t)}>{t.scope.name}</Link>;
-/** The name a row leads with is the pot's own (no plant, or one named like the pot), so it can be the link. */
+/** The one plant in a pot. Tasks saved offline by an older version have no plant id: then the name is plain text, or the pot's link. */
+const PlantLink = ({ t }: { t: TaskView }) =>
+  t.plant_id ? <Link to={`/plants/${t.plant_id}`}>{t.plant}</Link> : namedAfterScope(t) ? <ScopeLink t={t} /> : t.plant;
+/** One name says it all: there is no plant, or it is named like its pot. */
 const namedAfterScope = (t: TaskView) => !t.plant || t.plant === t.scope.name;
 const taskLabel = (t: TaskView) => trayWords(t) ?? kindLabel(t.kind, t.text);
 const what = (t: TaskView) => `${taskLabel(t)} · ${subject(t)}`;
@@ -385,7 +388,7 @@ function TaskRow({
           onClick={() => (oneTap(t) ? check() : onLog(t))}
         />
         <span className="kit-row-title">
-          {!byTask ? taskLabel(t) : namedAfterScope(t) ? <ScopeLink t={t} /> : subject(t)}
+          {!byTask ? taskLabel(t) : t.plant ? <PlantLink t={t} /> : <ScopeLink t={t} />}
         </span>
         {/* Two lines, nothing cut off: the task, then where and when (style guide §4.2). */}
         <span className="kit-row-sub task-sub">

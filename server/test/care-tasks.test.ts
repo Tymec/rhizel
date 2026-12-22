@@ -33,6 +33,7 @@ type Task = {
   hint: string | null;
   litres: number | null;
   source: string;
+  plant_id?: string | null;
 };
 const today = () => todayIn("UTC");
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000);
@@ -73,6 +74,7 @@ describe("tasks", () => {
     await makeDue(sys.id, "top_up", 1);
     const [one] = await forScope(sys.id, 0);
     expect(one).toMatchObject({ plant: "Filler", system_type: "dwc", scope: { name: "Aloe vera pot" } });
+    expect(await ok("GET", `/api/plants/${one!.plant_id}`)).toMatchObject({ name: "Filler" });
   });
 
   it("today lists due and overdue, coming up the next two days", async () => {

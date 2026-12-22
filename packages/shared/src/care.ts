@@ -267,6 +267,8 @@ export type TaskView = {
   last_done?: string | null;
   /** A pot or vessel with exactly one living plant: that plant's name, so the task reads plant-first. */
   plant?: string | null;
+  /** That plant's id, so its name can link to its page. */
+  plant_id?: string | null;
   /** A system's type, so wording can follow the pot ("Check under the jar is dry"). */
   system_type?: SystemType | null;
   /** A plant at this scope is settling in (the first one, for a pot or vessel). */
