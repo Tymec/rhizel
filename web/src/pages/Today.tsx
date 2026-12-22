@@ -5,9 +5,11 @@ import { useNotWatched, useSettings, useTaskAction, useTasks, useUndoCare } from
 import { useUnseenAlerts } from "../api/sensorQueries";
 import { useWelcome } from "../api/startQueries";
 import { PhoneSafetyLink } from "../components/BottomNav";
+import { useAwayToday } from "../components/care/AwayCards";
 import { CareSheet } from "../components/care/CareSheet";
 import { CARE_ICON, isOneTap, kindLabel, notWatchingWhy, trayWords } from "../components/care/careWords";
 import { UpkeepLogSheet } from "../components/care/UpkeepLogSheet";
+import { Fold } from "../components/Fold";
 import { useOpenUsage } from "../components/gear/UsageHost";
 import { useOffersUsage } from "../components/gear/UsageSection";
 import { Icon } from "../components/icons";
@@ -103,10 +105,13 @@ export function Today() {
       { replace: true },
     );
   }, [linked, tasks.data, setParams]);
-  const todo = list.filter((t) => t.state === "overdue");
-  const soon = list.filter((t) => t.state !== "overdue");
+  const gap = useAwayToday(tasks.data, tasks.dataUpdatedAt, settings.data);
+  const hidden = new Set(gap.folded.map((t) => t.id));
+  const shown = list.filter((t) => !hidden.has(t.id));
+  const todo = shown.filter((t) => t.state === "overdue");
+  const soon = shown.filter((t) => t.state !== "overdue");
   const byKind = new Map<string, TaskView[]>();
-  for (const t of list) {
+  for (const t of shown) {
     const k = t.kind === "custom" ? `custom:${t.text ?? ""}` : t.kind;
     byKind.set(k, [...(byKind.get(k) ?? []), t]);
   }
@@ -147,6 +152,7 @@ export function Today() {
       {!welcomeQuery.isPending && !guide && <RestoreHint />}
       {guide && <WelcomeCard welcome={guide} onAddPlant={() => setAdding(true)} />}
       <NeedsALook />
+      {gap.card}
       {tasks.error && <p className="form-error">{loadErrorText(tasks.error)}</p>}
       {!tasks.data && !tasks.error && <Skeleton kind="rows" rows={4} />}
       {tasks.data &&
@@ -159,28 +165,32 @@ export function Today() {
             </Card>
           )
         ) : grouping === "time" ? (
-          <div className="today-cols">
-            {/* Under the welcome guide an empty "To do" would say "All done" to someone who has only just begun. */}
-            {(todo.length > 0 || !guide) && (
-              <TaskCard
-                title={strings.today.todo}
-                action={wide ? undefined : groupLink}
-                tasks={todo}
-                today={today}
-                onLog={setLogging}
-                focus={focus}
-                empty={<EmptyState title={strings.today.allDone} />}
-              />
-            )}
-            <TaskCard
-              title={strings.today.comingUp}
-              tasks={soon}
-              today={today}
-              onLog={setLogging}
-              focus={focus}
-              empty={<p className="muted small">{strings.today.nothingSoon}</p>}
-            />
-          </div>
+          shown.length === 0 && hidden.size > 0 ? null : (
+            <div className="today-cols">
+              {/* Under the welcome guide an empty "To do" would say "All done" to someone who has only just begun. */}
+              {(todo.length > 0 || (!guide && !hidden.size)) && (
+                <TaskCard
+                  title={strings.today.todo}
+                  action={wide ? undefined : groupLink}
+                  tasks={todo}
+                  today={today}
+                  onLog={setLogging}
+                  focus={focus}
+                  empty={<EmptyState title={strings.today.allDone} />}
+                />
+              )}
+              {(soon.length > 0 || !hidden.size) && (
+                <TaskCard
+                  title={strings.today.comingUp}
+                  tasks={soon}
+                  today={today}
+                  onLog={setLogging}
+                  focus={focus}
+                  empty={<p className="muted small">{strings.today.nothingSoon}</p>}
+                />
+              )}
+            </div>
+          )
         ) : (
           <div className="today-cols">
             {[...byKind.entries()].map(([kind, ts], n) => (
@@ -197,6 +207,29 @@ export function Today() {
             ))}
           </div>
         ))}
+      {gap.folded.length > 0 && (
+        <Fold
+          label={gap.foldedLabel}
+          meta={strings.away.taskCount(gap.folded.length)}
+          className="fold-flat"
+          open={gap.folded.some((t) => t.id === focus) || undefined}
+        >
+          <Card>
+            {gap.folded.map((t, i) => (
+              <TaskRow
+                key={t.id}
+                t={t}
+                today={today}
+                byTask={false}
+                i={i}
+                onLog={setLogging}
+                focused={t.id === focus}
+              />
+            ))}
+          </Card>
+        </Fold>
+      )}
+      {gap.sheet}
       {tasks.data && <NotWatchedLines />}
       <AddPlantSheet open={adding} onClose={() => setAdding(false)} />
       {logging?.scope.type === "equipment" && (

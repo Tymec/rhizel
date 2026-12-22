@@ -6,16 +6,19 @@ export function Fold({
   label,
   meta,
   className,
+  open,
   children,
 }: {
   label: string;
   meta?: ReactNode;
   /** A look of its own on top of the framed row: `fold-flat` (the body sits on the page), `fold-form` (padded fields). */
   className?: string;
+  /** Opens it, e.g. for a linked row inside. */
+  open?: boolean;
   children: ReactNode;
 }) {
   return (
-    <details className={className ? `room-fold ${className}` : "room-fold"}>
+    <details open={open} className={className ? `room-fold ${className}` : "room-fold"}>
       <summary>
         <span>{label}</span>
         <span className="room-fold-end">

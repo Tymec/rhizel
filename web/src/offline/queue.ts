@@ -16,8 +16,8 @@ export type Send = {
   label: string;
   task?: OutboxEntry["task"];
   after?: string;
-  /** Keep this task off the lists while it waits. */
-  hides?: string;
+  /** Keep these tasks off the lists while it waits. */
+  hides?: string | string[];
   /** Show this on a timeline while it waits. */
   placeholder?: OutboxEntry["placeholder"];
 };

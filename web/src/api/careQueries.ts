@@ -2,6 +2,7 @@ import type {
   CareKind,
   CareScopeRef,
   CareSummary,
+  CatchUpResult,
   DoneInput,
   LatestReadings,
   Logged,
@@ -106,8 +107,8 @@ export const useCareSummary = () =>
   useQuery({ queryKey: careKeys.summary, queryFn: () => apiFetch<CareSummary>("/api/care/summary") });
 export const useTasks = (days = 2, enabled = true) =>
   useQuery({ queryKey: careKeys.tasks(days), queryFn: () => apiFetch<TaskView[]>(`/api/tasks?days=${days}`), enabled });
-export const useSettings = () =>
-  useQuery({ queryKey: ["settings"], queryFn: () => apiFetch<Settings>("/api/settings") });
+export const useSettings = (enabled = true) =>
+  useQuery({ queryKey: ["settings"], queryFn: () => apiFetch<Settings>("/api/settings"), enabled });
 /** A settings change: any settings, and any of the extras. */
 export type SettingsChange = Partial<Omit<Settings, "extras">> & { extras?: Partial<Settings["extras"]> };
 export const usePatchSettings = () => {
@@ -200,6 +201,18 @@ export const useDeleteRule = () =>
 /** Tasks taken off the lists by an action that's waiting in the queue, so an Undo can put them back. */
 const queuedTasks = new Map<string, TaskView>();
 
+/** Returns tasks to every task list they are missing from. */
+function putBack(qc: QueryClient, tasks: TaskView[]) {
+  for (const [key, list] of qc.getQueriesData<TaskView[]>({ queryKey: ["tasks"] })) {
+    const missing = list && tasks.filter((t) => !list.some((x) => x.id === t.id));
+    if (missing?.length)
+      qc.setQueryData(
+        key,
+        [...list!, ...missing].sort((x, y) => x.due.localeCompare(y.due)),
+      );
+  }
+}
+
 /** Undo for a care save: deletes the log entry or reading it made, or takes a queued one out of the queue. */
 export function useUndoCare() {
   const qc = useQueryClient();
@@ -233,13 +246,7 @@ export function useUndoCare() {
       }
       const t = queuedTasks.get(ref.queued_id);
       queuedTasks.delete(ref.queued_id);
-      if (t)
-        for (const [key, list] of qc.getQueriesData<TaskView[]>({ queryKey: ["tasks"] }))
-          if (list && !list.some((x) => x.id === t.id))
-            qc.setQueryData(
-              key,
-              [...list, t].sort((x, y) => x.due.localeCompare(y.due)),
-            );
+      if (t) putBack(qc, [t]);
       for (const [key, list] of qc.getQueriesData<TimelineEvent[]>({ queryKey: [] }))
         if (Array.isArray(list) && list.some((e) => (e as TimelineEvent)?.id === `queued:${ref.queued_id}`))
           qc.setQueryData(
@@ -346,3 +353,76 @@ export const useNotWatched = () =>
     queryFn: () => apiFetch<NotWatchedView[]>("/api/care/not-watched"),
     refetchInterval: liveFallback,
   });
+
+/** Tasks of catch-ups waiting in the queue, so an Undo can put them back. */
+const queuedCatchUps = new Map<string, TaskView[]>();
+
+/** Catch up: skips the given late tasks in one go, or queues it offline. `seen`: when their list was loaded. */
+export function useCatchUp() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationKey: TASK_ACTION,
+    mutationFn: async ({ tasks, seen }: { tasks: TaskView[]; seen: number }): Promise<CatchUpResult | Queued> => {
+      const skip = tasks.map((t) => t.id);
+      const r = await sendOrQueue<CatchUpResult>({
+        path: "/api/tasks/catch-up",
+        body: { skip, at: nowIso(), ...(seen ? { seen_at: toServerTime(seen).toISOString() } : {}) },
+        label: strings.catchUp.queued(skip.length),
+        hides: skip,
+      });
+      if (isQueued(r)) queuedCatchUps.set(r.queued_id, tasks);
+      return r;
+    },
+    onMutate: async ({ tasks }) => {
+      await qc.cancelQueries({ queryKey: ["tasks"] });
+      const ids = new Set(tasks.map((t) => t.id));
+      for (const [key, list] of qc.getQueriesData<TaskView[]>({ queryKey: ["tasks"] }))
+        if (list?.some((t) => ids.has(t.id)))
+          qc.setQueryData(
+            key,
+            list.filter((t) => !ids.has(t.id)),
+          );
+    },
+    onError: (_e, { tasks }) => putBack(qc, tasks),
+    onSettled: () => invalidateCare(qc, { tasks: qc.isMutating({ mutationKey: TASK_ACTION }) <= 1 }),
+  });
+}
+
+/** The toast's Undo after a catch-up. */
+export function useUndoCatchUp() {
+  const qc = useQueryClient();
+  const undo = async (groupId: string) => {
+    await apiFetch<unknown>(`/api/tasks/catch-up/${groupId}/undo`, { method: "POST", json: {} });
+    invalidateCare(qc);
+  };
+  return async (ref: CatchUpResult | Queued) => {
+    if (!isQueued(ref)) return undo(ref.group_id);
+    const was = await removeQueued(ref.queued_id);
+    // Already on its way or there: wait for the sync, then undo what it did on the server.
+    if (!was || was.state === "sending") {
+      await idle();
+      const answer = syncedAnswer(ref.queued_id);
+      if (answer) return undo((answer.body as CatchUpResult).group_id);
+      if (was) return; // it didn't go out after all
+      throw new Error(strings.offline.undoTooLate);
+    }
+    putBack(qc, queuedCatchUps.get(ref.queued_id) ?? []);
+    queuedCatchUps.delete(ref.queued_id);
+  };
+}
+
+/** Away mode: set (or move) the last day away, or end it now. */
+export function useAway() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (until: string | null) =>
+      until
+        ? apiFetch<Settings>("/api/away", { method: "PUT", json: { until } })
+        : apiFetch<Settings>("/api/away", { method: "DELETE" }),
+    onSuccess: (s) => qc.setQueryData(["settings"], s),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["settings"] });
+      invalidateCare(qc);
+    },
+  });
+}

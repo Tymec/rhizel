@@ -25,6 +25,10 @@ export const common = {
     prevMonth: "Previous month",
     nextMonth: "Next month",
     foot: "Tap a day to pick it. Later days can't be picked.",
+    footFuture: "Tap a day to pick it. Earlier days can't be picked.",
+    tomorrow: "Tomorrow",
+    inWeek: "In a week",
+    inTwoWeeks: "In two weeks",
     months: [
       "January",
       "February",

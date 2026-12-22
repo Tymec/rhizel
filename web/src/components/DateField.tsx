@@ -35,6 +35,7 @@ const dayLabel = (v: string, today: string) => {
 /**
  * A past-or-today date, picked in a sheet (UI: the date picker mockup). The browser's date input follows the
  * OS language, so this is our own. Value is "YYYY-MM-DD" in the phone's zone; later days can't be picked.
+ * With `future` it's the other way round: today or later.
  */
 export function DateField({
   label,
@@ -42,7 +43,9 @@ export function DateField({
   onChange,
   hint,
   today: todayProp,
+  future = false,
 }: {
+  future?: boolean;
   label: string;
   value: string;
   onChange: (v: string) => void;
@@ -76,6 +79,7 @@ export function DateField({
           title={label}
           value={value}
           today={today}
+          future={future}
           onClose={() => setOpen(false)}
           onPick={(v) => {
             onChange(v);
@@ -93,7 +97,9 @@ function DateSheet({
   today,
   onPick,
   onClose,
+  future,
 }: {
+  future: boolean;
   title: string;
   value: string;
   today: string;
@@ -102,10 +108,10 @@ function DateSheet({
 }) {
   // Tapping a day only marks it; Done applies it.
   const [picked, setPicked] = useState(value);
-  const start = parse(value > today ? today : value);
+  const start = parse((future ? value < today : value > today) ? today : value);
   const [month, setMonth] = useState({ y: start.getFullYear(), m: start.getMonth() });
   const now = parse(today);
-  const atLatest = month.y === now.getFullYear() && month.m === now.getMonth();
+  const thisMonth = month.y === now.getFullYear() && month.m === now.getMonth();
   const shift = (by: number) =>
     setMonth(({ y, m }) => {
       const d = new Date(y, m + by, 1, 12);
@@ -115,11 +121,17 @@ function DateSheet({
   const first = new Date(month.y, month.m, 1, 12);
   const blanks = weekday(first);
   const days = new Date(month.y, month.m + 1, 0, 12).getDate();
-  const chips: [string, string][] = [
-    [T.today, today],
-    [T.yesterday, addDays(today, -1)],
-    [T.weekAgo, addDays(today, -7)],
-  ];
+  const chips: [string, string][] = future
+    ? [
+        [T.tomorrow, addDays(today, 1)],
+        [T.inWeek, addDays(today, 7)],
+        [T.inTwoWeeks, addDays(today, 14)],
+      ]
+    : [
+        [T.today, today],
+        [T.yesterday, addDays(today, -1)],
+        [T.weekAgo, addDays(today, -7)],
+      ];
 
   return (
     <Sheet
@@ -144,7 +156,13 @@ function DateSheet({
           ))}
         </div>
         <div className="date-nav">
-          <button type="button" className="icon-button" aria-label={T.prevMonth} onClick={() => shift(-1)}>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={T.prevMonth}
+            disabled={future && thisMonth}
+            onClick={() => shift(-1)}
+          >
             <Icon name="back" size={20} />
           </button>
           <b aria-live="polite">
@@ -154,7 +172,7 @@ function DateSheet({
             type="button"
             className="icon-button"
             aria-label={T.nextMonth}
-            disabled={atLatest}
+            disabled={!future && thisMonth}
             onClick={() => shift(1)}
           >
             <Icon name="forward" size={20} />
@@ -171,7 +189,7 @@ function DateSheet({
           ))}
           {Array.from({ length: days }, (_, i) => {
             const v = todayIn(undefined, new Date(month.y, month.m, i + 1, 12));
-            const future = v > today;
+            const off = future ? v < today : v > today;
             const cls = ["date-day", v === today && "date-today", v === picked && "date-picked"]
               .filter(Boolean)
               .join(" ");
@@ -180,7 +198,7 @@ function DateSheet({
                 key={v}
                 type="button"
                 className={cls}
-                disabled={future}
+                disabled={off}
                 aria-pressed={v === picked}
                 aria-label={dayLabel(v, today)}
                 onClick={() => setPicked(v)}
@@ -190,7 +208,7 @@ function DateSheet({
             );
           })}
         </div>
-        <p className="muted small date-foot">{T.foot}</p>
+        <p className="muted small date-foot">{future ? T.footFuture : T.foot}</p>
       </div>
     </Sheet>
   );

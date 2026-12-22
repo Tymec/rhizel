@@ -4,6 +4,7 @@ import { useAbout } from "../api/aboutQueries";
 import { useLocations, usePlants } from "../api/queries";
 import { newerRelease, VersionDot } from "../pages/settings/About";
 import { strings } from "../strings";
+import { AwaySheet } from "./care/AwaySheet";
 import { QuickLog } from "./care/QuickLog";
 import { Icon } from "./icons";
 import { LogoutButton } from "./LogoutButton";
@@ -22,6 +23,7 @@ export function SideNav() {
   const hasPlant = (usePlants().data?.length ?? 0) > 0;
   const openSearch = useContext(OpenSearch);
   const [quick, setQuick] = useState(false);
+  const [away, setAway] = useState(false);
   const collapsed = useNavCollapsed();
   const toggleLabel = collapsed ? strings.navActions.expand : strings.navActions.collapse;
   const navLink = (item: NavItem) => {
@@ -104,6 +106,15 @@ export function SideNav() {
       </div>
       <div className="side-nav-divider" aria-hidden="true" />
       {nav.more.map((item) => navLink(item))}
+      <button
+        type="button"
+        className="side-nav-item"
+        title={collapsed ? strings.away.title : undefined}
+        onClick={() => setAway(true)}
+      >
+        <Icon name="calendar" size={20} />
+        <span className="side-nav-label">{strings.away.title}</span>
+      </button>
       <div className="side-nav-footer">
         <NavLink
           to="/settings"
@@ -120,6 +131,7 @@ export function SideNav() {
         <LogoutButton variant="footer" collapsed={collapsed} />
       </div>
       <QuickLog open={quick} onClose={() => setQuick(false)} />
+      <AwaySheet open={away} onClose={() => setAway(false)} />
     </nav>
   );
 }

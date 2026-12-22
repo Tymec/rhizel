@@ -133,6 +133,13 @@
     background-color 140ms var(--ease),
     color 140ms var(--ease);
 }
+button.side-nav-item {
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
 .side-nav-item.active {
   background: var(--soft);
   color: var(--accent);

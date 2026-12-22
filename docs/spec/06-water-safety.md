@@ -141,6 +141,8 @@ NFT and tower roots dry out within minutes when the pump stops. **The floor stil
 | WS-ALR-04 | **Dead-man notification:** the server-side backstop for the same condition as WS-ALR-03's bus-master check, for a node that goes silent without a broker-reported `offline`: if the server hasn't seen the rack node for 10 min, it notifies. The server also calls a **heartbeat** link (healthchecks.io, Uptime Kuma push, …) every few minutes; if the calls stop (server, host, network or power down), the watcher alerts through its own channels. Later the rack node pings its own check too, independent of the server. |
 | WS-ALR-05 | **A working push channel is a precondition.** At least one push channel (04 §2 `notify`) must be configured **and successfully test-sent** before any node with a leak sensor or a water mover can be adopted. Only a destination set to receive **Urgent** (or Everything) counts: a web push device or an Apprise service; one that receives only the digest doesn't. While none works, the UI shows a persistent banner. |
 
+**Away mode** (04 §4a) pauses care reminders only. It never touches an alert, interlock, limit or safety check: the tray check (WS-DET-09) is never paused by it or skipped in Catch up, and its reminder goes out as always.
+
 ### 5.1 Maintenance mode (D17)
 
 Servicing a container (lifting the lid, checking roots, topping up) drips into its tray. Without a maintenance mode, every one of those drips is a critical alarm.

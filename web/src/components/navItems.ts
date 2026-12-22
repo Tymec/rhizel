@@ -1,4 +1,4 @@
-import type { SafetyBadgeLevel } from "@rhizel/shared";
+import { isSafetyCheck, type SafetyBadgeLevel } from "@rhizel/shared";
 import { useAbout } from "../api/aboutQueries";
 import { useTasks } from "../api/careQueries";
 import { useMe } from "../api/queries";
@@ -7,6 +7,7 @@ import { useUnseenAlerts } from "../api/sensorQueries";
 import { shown, useExtras } from "../extras";
 import { newerRelease } from "../pages/settings/About";
 import { strings } from "../strings";
+import { useAwayNow } from "./care/away";
 import type { IconName } from "./icons";
 
 export type NavItem = { to: string; label: string; icon: IconName; end: boolean };
@@ -71,11 +72,12 @@ export function navModel({ alerts, safety: read, costs, newerRelease }: NavModel
   return { places: PLACES, risen, more, safetyPinned: pinned, moreMark };
 }
 
-/** How many tasks are due today or late, for the Today badge (UI design §6.1). */
+/** How many tasks are due today or late, for the Today badge (UI design §6.1). Paused ones don't count. */
 export function useDueCount(): number {
   const me = useMe();
   const tasks = useTasks(2, me.isSuccess);
-  return (tasks.data ?? []).filter((t) => t.state === "overdue").length;
+  const away = useAwayNow(me.isSuccess);
+  return (tasks.data ?? []).filter((t) => t.state === "overdue" && (!away || isSafetyCheck(t.kind))).length;
 }
 
 /** Open alerts nobody has said "Got it" to, for the Alerts badge (M5a). */
