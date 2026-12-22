@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
+  AFTER_SPROUTING,
   aliasesField,
   CARE_KINDS,
   LayoutSchema,
@@ -14,6 +15,7 @@ import { undoableChanges } from "../../activity/undo.js";
 import { careStatus, createRule, patchRule } from "../../care/rules.js";
 import { skipTask } from "../../care/tasks.js";
 import { scopeTimeline } from "../../care/timeline.js";
+import { speciesHeat } from "../../gear/heatRecord.js";
 import { createRack, patchRack } from "../../places/racks.js";
 import { patchLocation } from "../../places/rooms.js";
 import { changeLayout, patchSystem } from "../../places/service.js";
@@ -79,11 +81,15 @@ export function registerMoreTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Get species",
       description:
-        "A species' whole document: names, kind, stages, care profiles per stage, icon, seed_life_years (how long its seeds keep), harvest (false: not grown for food), and whether it is built in.",
+        "A species' whole document: names, kind, stages, care profiles per stage, icon, seed_life_years (how long its seeds keep), harvest (false: not grown for food), and whether it is built in. heat compares its seed batches sprouted on heat with those without: counts always, rates and days to the first sprout only when enough is true (2 batches and 20 seeds on each side). left_out batches are on neither side. It is what happened here, not proof that heat helps.",
       inputSchema: { id: z.string().min(1).max(80) },
       annotations: READ,
     },
-    ({ id }) => run(() => getSpecies(db, id)),
+    ({ id }) =>
+      run(async () => ({
+        ...(await getSpecies(db, id)),
+        heat: await speciesHeat(db, id, await timezoneFor(db, config)),
+      })),
   );
 
   // ------------------------------------------------------------------------------------------ care
@@ -259,7 +265,7 @@ export function registerMoreTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Update species",
       description:
-        "Replace a species' document (names, kind, stages, profiles, icon, seed_life_years, harvest), e.g. to change targets. Leaving seed_life_years or harvest out keeps it; null clears seed_life_years; harvest false hides the Harvest button on its plants. Send the whole document: read it with get_species first and change only what the grower asked. Built-in species become “edited” and stop following updates.",
+        "Replace a species' document (names, kind, stages, profiles, icon, seed_life_years, harvest, after_sprouting), e.g. to change targets. Leaving seed_life_years, harvest or after_sprouting out keeps it; null clears seed_life_years or after_sprouting; harvest false hides the Harvest button on its plants; after_sprouting says what happens once its seeds are up: off_heat (or no answer) reminds the grower to take the tray off its heat mat, keep_warm never does. Send the whole document: read it with get_species first and change only what the grower asked. Built-in species become “edited” and stop following updates.",
       inputSchema: {
         id: z.string().min(1).max(80),
         names: z.object({ common: z.string().min(1).max(80), latin: z.string().max(120).optional() }),
@@ -269,6 +275,7 @@ export function registerMoreTools(server: McpServer, { db, config }: McpDeps): v
         icon: z.string().optional(),
         seed_life_years: z.number().int().min(1).max(20).nullable().optional(),
         harvest: z.boolean().optional(),
+        after_sprouting: z.enum(AFTER_SPROUTING).nullable().optional(),
         ...aliasesField,
       },
       annotations: WRITE,

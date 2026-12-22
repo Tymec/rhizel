@@ -271,6 +271,16 @@
 .affects {
   scroll-margin-top: 68px;
 }
+/* Two links beside the title don't fit a phone: they go under it together, each on one line. */
+.affects .section-h {
+  flex-wrap: wrap;
+}
+.affects .section-h-links {
+  margin-left: auto;
+}
+.affects .section-h .link-button {
+  white-space: nowrap;
+}
 @media (pointer: coarse), (max-width: 899px) {
   .gear-row-open {
     min-width: 44px;
@@ -771,6 +781,20 @@
 .toast-two > span {
   flex: 1 0 100%;
   white-space: normal;
+}
+/* A phone is too narrow for a longer sentence: it takes a second line instead of losing its end. */
+@media (max-width: 639px) {
+  .toast {
+    width: max-content;
+    border-radius: var(--radius);
+  }
+  .toast-two {
+    width: calc(100% - 24px);
+  }
+  .toast > .ellipsis {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 .toast-actions {
   display: flex;

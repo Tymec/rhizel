@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { HEAT_SINCE_KEY } from "./heat.js";
 import { SettingsSchema } from "./settings.js";
 import { nowIn } from "./time.js";
 
@@ -11,8 +12,11 @@ export function backupFileName(at: Date, timeZone: string): string {
   return `rhizel-${local.slice(0, 10).replaceAll("-", "")}-${local.slice(11, 16).replace(":", "")}.tar.gz`;
 }
 
-/** Settings a backup carries: the grower's preferences only. Instance state and secrets stay out. */
-export const BACKUP_SETTING_KEYS: string[] = [...Object.keys(SettingsSchema.shape), "welcome_done"];
+/**
+ * Settings a backup carries: the grower's preferences, and since when heat is recorded (without it restored batches
+ * would be read against the wrong day). Instance state and secrets stay out.
+ */
+export const BACKUP_SETTING_KEYS: string[] = [...Object.keys(SettingsSchema.shape), "welcome_done", HEAT_SINCE_KEY];
 
 /** `rhizel-backup.json`, the first entry of every backup. */
 export const BackupManifestSchema = z.object({

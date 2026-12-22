@@ -72,9 +72,9 @@ export async function syncBuiltinSpecies(
 }
 
 /**
- * Add-only: gives built-in species the files' seed life, and "not grown for harvest", when their stored document has
- * no such key (edited before the key existed, or restored from an older backup). A cleared value (null) stays
- * cleared. Returns rows filled.
+ * Add-only: gives built-in species the files' seed life, "not grown for harvest" and what to do after sprouting, when
+ * their stored document has no such key (edited before the key existed, or restored from an older backup). A cleared
+ * value (null) stays cleared. Returns rows filled.
  */
 async function fillFrom(tx: Executor, files: BuiltinFile[]): Promise<number> {
   let filled = 0;
@@ -82,6 +82,7 @@ async function fillFrom(tx: Executor, files: BuiltinFile[]): Promise<number> {
     const wanted: Record<string, unknown> = {};
     if (data.seed_life_years != null) wanted.seed_life_years = data.seed_life_years;
     if (data.harvest === false) wanted.harvest = false;
+    if (data.after_sprouting) wanted.after_sprouting = data.after_sprouting;
     if (Object.keys(wanted).length === 0) continue;
     const [row] = await tx.select().from(species).where(eq(species.id, data.id));
     if (row?.source !== "builtin") continue;

@@ -18,6 +18,7 @@ import {
 import { and, count, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
 import { aliasPatch, assertAliases } from "../aliases.js";
+import { settleHeatTasks } from "../care/heatTasks.js";
 import { order, ruleView, scopeCareAll } from "../care/rules.js";
 import { clockNow } from "../clock.js";
 import { defaultTimezone } from "../config.js";
@@ -45,6 +46,7 @@ import { HttpError, NotFoundError } from "../errors.js";
 import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
 import { timezoneFor } from "../settings/service.js";
 import { type GearState, hhmm, usedWatts } from "./energy.js";
+import { runsToKeep } from "./heatRecord.js";
 import { plugsOf, probesOf, wattsReadingsOn } from "./plugHooks.js";
 import {
   affectsOf,
@@ -806,6 +808,8 @@ export async function deleteEquipment(db: Db, photoDir: string, id: string): Pro
   const files = await db.transaction(async (tx) => {
     const row = await lockEquipment(tx, id);
     const own = and(eq(maintenance.scopeType, "equipment"), eq(maintenance.scopeId, id));
+    // Its periods go with it: the seed batches it warmed keep their heat record from this entry.
+    const heat = row.kind === "heater" ? await runsToKeep(tx, row) : [];
     // No foreign key points at equipment, so everything it owns goes here, in this transaction. Uses on its care
     // log go with the log (cascade); the ones recorded on their own are removed beside them.
     await tx.delete(task).where(and(eq(task.scopeType, "equipment"), eq(task.scopeId, id)));
@@ -816,7 +820,13 @@ export async function deleteEquipment(db: Db, photoDir: string, id: string): Pro
     const files = await dropLinkedLine(tx, { type: "equipment", id });
     await deleteEnvReadingsFor(tx, "equipment", [id]);
     await tx.delete(equipment).where(eq(equipment.id, id));
-    await record(tx, { action: "equipment.delete", ...target(row), placeId: row.locationId });
+    await record(tx, {
+      action: "equipment.delete",
+      ...target(row),
+      placeId: row.locationId,
+      ...(heat.length && { data: { heat } }),
+    });
+    await settleHeatTasks(tx);
     return [...files, ...photoFiles];
   });
   await removePhotoFiles(photoDir, files);

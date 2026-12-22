@@ -292,6 +292,8 @@ export function useSaveSpecies(existingId?: string) {
           (list.some((s) => s.id === view.id) ? list.map((s) => (s.id === view.id ? view : s)) : [...list, view]),
       );
       void qc.invalidateQueries({ queryKey: keys.speciesList });
+      // "After sprouting" decides whether its trays get a reminder.
+      void qc.invalidateQueries({ queryKey: ["tasks"] });
     },
   });
 }

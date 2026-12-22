@@ -1,10 +1,13 @@
 import { relTime } from "@rhizel/shared";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
+import { useBatchHeat } from "../api/heatQueries";
 import { useBatch, useBatchPhotos, useLogCount, useSetBatchStatus, useVessel } from "../api/propagationQueries";
 import { useSpeciesIcons, useSpeciesList } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
 import { GearRow, shownGear } from "../components/gear/GearRow";
+import { BatchHeatCard } from "../components/heat/BatchHeatCard";
+import { HeatCompareCard, hasHeatComparison } from "../components/heat/HeatCompareCard";
 import { Card, Row, TopBar } from "../components/kit";
 import { PlantIcon } from "../components/PlantIcon";
 import { PhotoStrip } from "../components/photos/PhotoStrip";
@@ -25,6 +28,7 @@ export function Batch() {
   const photos = useBatchPhotos(id);
   const species = useSpeciesList();
   const iconOf = useSpeciesIcons();
+  const heat = useBatchHeat(id);
   const status = useSingleFlight(useSetBatchStatus(id));
   const toast = useToast();
   const wide = useWide();
@@ -37,6 +41,39 @@ export function Batch() {
   const subline = [b.cultivar ? common : null, relTime(`${b.sown_at}T12:00:00`)].filter(Boolean).join(" · ");
   const last = b.counts.at(-1);
   const pct = b.germination_rate !== null ? strings.propagation.percent(b.germination_rate) : "—";
+
+  const counts = b.counts.length > 0 && (
+    <div className="stack-tight">
+      <div className="section-h">
+        <h2>{strings.batch.counts}</h2>
+        {wide && b.days_to_first_sprout !== null && (
+          <span className="muted small">{strings.batch.firstSprout(b.days_to_first_sprout)}</span>
+        )}
+      </div>
+      <Card>
+        {[...b.counts].reverse().map((c) => (
+          <Row key={c.time} title={strings.batch.countRow(c.sprouted, c.alive)} side={relTime(c.time)} />
+        ))}
+      </Card>
+    </div>
+  );
+  const own = heat.data?.heat;
+  const comparable = heat.data !== undefined && hasHeatComparison(heat.data.compare);
+  // Never on heat, no heater near it and no heated batch of its kind: a grower without a mat needn't read about it.
+  const showHeat =
+    own !== undefined &&
+    (own.class === "not_known" || comparable || own.whole_room.length > 0 || own.spans.some((s) => s.name !== null));
+  const heatCard = own
+    ? showHeat && <BatchHeatCard heat={own} daysToSprout={b.days_to_first_sprout} />
+    : heat.error && (
+        <p className="form-error" role="alert">
+          {loadErrorText(heat.error)}
+        </p>
+      );
+  // A batch from before heat was recorded has nothing of its own to set against the others.
+  const compareCard = heat.data && comparable && own?.class !== "not_known" && (
+    <HeatCompareCard compare={heat.data.compare} kind={common} link={wide} />
+  );
 
   return (
     <section className="page page-narrow stack">
@@ -107,20 +144,20 @@ export function Batch() {
       {!wide && b.days_to_first_sprout !== null && (
         <p className="muted small">{strings.batch.firstSprout(b.days_to_first_sprout)}</p>
       )}
-      {b.counts.length > 0 && (
-        <div className="stack-tight">
-          <div className="section-h">
-            <h2>{strings.batch.counts}</h2>
-            {wide && b.days_to_first_sprout !== null && (
-              <span className="muted small">{strings.batch.firstSprout(b.days_to_first_sprout)}</span>
-            )}
+      {wide && compareCard ? (
+        <div className="equipment-cols">
+          <div className="stack">
+            {counts}
+            {heatCard}
           </div>
-          <Card>
-            {[...b.counts].reverse().map((c) => (
-              <Row key={c.time} title={strings.batch.countRow(c.sprouted, c.alive)} side={relTime(c.time)} />
-            ))}
-          </Card>
+          {compareCard}
         </div>
+      ) : (
+        <>
+          {counts}
+          {heatCard}
+          {compareCard}
+        </>
       )}
       <PhotoStrip
         photos={photos.data}

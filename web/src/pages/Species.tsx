@@ -2,12 +2,14 @@ import { type Range, SPECIES_KINDS, SPECIES_STAGES, type Species } from "@rhizel
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDeleteMarketPrice, useMarketPrices, useSetMarketPrice } from "../api/costQueries";
+import { useSpeciesHeat } from "../api/heatQueries";
 import { type SpeciesView, useSaveSpecies, useSpecies, useSpeciesList } from "../api/queries";
 import { useToday } from "../components/care/careWords";
 import { longDay, shortDay } from "../components/costs/rangeWords";
 import { NumberField, SelectField, TextField } from "../components/fields";
+import { HeatCompareCard, hasHeatComparison } from "../components/heat/HeatCompareCard";
 import { Icon } from "../components/icons";
-import { Badge, Card, PageTitle, Row, TopBar } from "../components/kit";
+import { Badge, Card, PageTitle, Row, Segmented, TopBar } from "../components/kit";
 import { OtherNames } from "../components/OtherNames";
 import { PlantIcon } from "../components/PlantIcon";
 import { loadErrorText, SaveForm } from "../components/SaveForm";
@@ -146,6 +148,7 @@ export function SpeciesDetail() {
         </div>
       </header>
       <ProfileTable species={s} />
+      <SpeciesHeatCard speciesId={s.id} name={s.names.common} />
       <MarketPriceCard speciesId={s.id} name={s.names.common} />
       {editing && (
         <SpeciesForm
@@ -169,7 +172,20 @@ export function SpeciesDetail() {
   );
 }
 
+/** The plant kind's batches with and without heat; nothing while there is nothing to say. */
+function SpeciesHeatCard({ speciesId, name }: { speciesId: string; name: string }) {
+  const heat = useSpeciesHeat(speciesId);
+  if (heat.error && !heat.data)
+    return (
+      <p className="form-error" role="alert">
+        {loadErrorText(heat.error)}
+      </p>
+    );
+  return heat.data && hasHeatComparison(heat.data) ? <HeatCompareCard compare={heat.data} kind={name} /> : null;
+}
+
 const K = strings.costs.market;
+const A = strings.heat.after;
 const box = (v: number | null | undefined) => (v == null ? "" : unitPriceInput(v));
 const parse = (t: string) => (t.trim() === "" ? null : (parseUnitPrice(t) ?? undefined));
 const bad = (v: number | null | undefined) => v === undefined || (v !== null && v > 100000);
@@ -385,6 +401,22 @@ function SpeciesForm({
                 value={d.seedLife}
                 onChange={(seedLife) => set({ ...d, seedLife })}
               />
+            </div>
+            <div className="field">
+              <span>{A.label}</span>
+              <Segmented
+                label={A.label}
+                describedBy="after-sprouting-help"
+                value={d.afterSprouting}
+                options={[
+                  { value: "off_heat", label: A.off },
+                  { value: "keep_warm", label: A.keep },
+                ]}
+                onChange={(afterSprouting) => set({ ...d, afterSprouting })}
+              />
+              <small id="after-sprouting-help" className="muted">
+                {d.afterSprouting === "" ? `${A.help} ${A.unset}` : A.help}
+              </small>
             </div>
             <label className="gear-check">
               <input type="checkbox" checked={d.harvest} onChange={(e) => set({ ...d, harvest: e.target.checked })} />

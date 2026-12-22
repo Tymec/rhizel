@@ -306,7 +306,7 @@ export type TaskView = {
   hint: string | null;
   /** Top-ups: the suggested amount (the hint's number), to prefill the log. */
   litres: number | null;
-  source: "rule" | "reading" | "one_off";
+  source: "rule" | "reading" | "one_off" | "heat";
   /** Rule tasks: the day it was last done, so a task just done (and back for its next turn) can show as done. */
   last_done?: string | null;
   /** A pot or vessel with exactly one living plant: that plant's name, so the task reads plant-first. */

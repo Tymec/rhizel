@@ -9,6 +9,7 @@ import {
   careState,
   type DoneInput,
   daysBetween,
+  type HeaterWarms,
   localClock,
   measuredText,
   type OneOffInput,
@@ -30,12 +31,14 @@ import { type Db, type Executor, isUuid, type Tx } from "../db/client.js";
 import { activity, careRule, equipment, maintenance, plant, reservoir, system, task, vessel } from "../db/schema.js";
 import { deviceSoil, withDeviceWatch } from "../env/soilHooks.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
+import { lockTrayHeaters, takeTrayOff, warmsOfIds } from "../gear/heat.js";
 import { usesData } from "../gear/uses.js";
 import { checkPenMismatch } from "../nodes/calibration.js";
 import { watchedKinds } from "../nodes/watch.js";
 import { settlingByScope } from "../plants/recovery.js";
 import { effectiveLimits } from "../rules/targets.js";
 import { timezoneFor } from "../settings/service.js";
+import { heatHints, undoTakenOff } from "./heatTasks.js";
 import {
   addMaintenance,
   addReading,
@@ -172,6 +175,7 @@ async function collectTasks(db: Executor, config: Config, { days, now = clockNow
   }
 
   const live = new Set(scopes.map(key));
+  const hints = await heatHints(db, rows);
   for (const r of rows) {
     const s = { type: r.scopeType as UpkeepScope, id: r.scopeId };
     if (!live.has(key(s))) continue;
@@ -184,9 +188,9 @@ async function collectTasks(db: Executor, config: Config, { days, now = clockNow
         kind: r.kind as CareKind,
         text: reading ? null : r.text,
         due,
-        hint: reading ? r.text : null,
+        hint: reading ? r.text : (hints.get(r.id) ?? null),
         litres: null,
-        source: r.source as "reading" | "one_off",
+        source: r.source as "reading" | "one_off" | "heat",
       }),
     );
   }
@@ -194,7 +198,7 @@ async function collectTasks(db: Executor, config: Config, { days, now = clockNow
   return { tasks: out, scopes, homes };
 }
 
-/** Interval tasks derived from the rules plus open one-off and reading tasks, due by today + `days`. */
+/** Interval tasks derived from the rules plus open one-off, reading and heat tasks, due by today + `days`. */
 export async function listTasks(db: Executor, config: Config, opts: ListOpts): Promise<TaskView[]> {
   return (await collectTasks(db, config, opts)).tasks;
 }
@@ -321,20 +325,25 @@ function reminderText(src: { kind: string; text: string | null }): { text?: stri
   return src.kind === "custom" && src.text ? { text: src.text } : {};
 }
 
+/** The log a done task made; for "Take off heat" also what each heater it came off warms now. */
+type TaskDone = { maintenance_id?: string; reading_entry_id?: string; warms?: HeaterWarms[] };
+
 export async function completeTask(
   db: Db | Tx,
   config: Config,
   id: string,
   input: DoneInput,
   onDone?: (scope: ScopeRef) => void,
-): Promise<{ maintenance_id?: string; reading_entry_id?: string }> {
+): Promise<TaskDone> {
   return db.transaction(async (tx) => {
     const found = await findTask(tx, id);
     await assertNotDoneSince(tx, config, found, id, input.seen_at);
     assertOpen(found);
     const src = found.rule ?? found.row;
+    const heat = found.row?.source === "heat";
+    if (heat) await lockTrayHeaters(tx, src.scopeId);
     const scope = { scope_type: src.scopeType as UpkeepScope, scope_id: src.scopeId };
-    let result: { maintenance_id?: string; reading_entry_id?: string };
+    let result: TaskDone;
     let done: { scope: ScopeRef; entry: { type: string; id: string }; data: Record<string, unknown> };
     if (src.kind === "reading") {
       if (scope.scope_type === "equipment") throw new HttpError(400, "invalid_input", "Equipment has no readings");
@@ -381,14 +390,21 @@ export async function completeTask(
           state: "done",
           doneAt: clockNow(),
           maintenanceId: result.maintenance_id ?? null,
-          ...(found.row.source === "reading" && { closedBy: "grower" }),
+          ...(found.row.source !== "one_off" && { closedBy: "grower" }),
         })
         .where(eq(task.id, found.row.id));
+    // The task is about the heater: doing it takes the tray off. What changed is kept for Undo.
+    const off = heat ? await takeTrayOff(tx, src.scopeId) : [];
+    if (off.length)
+      result.warms = await warmsOfIds(
+        tx,
+        off.map((o) => o.equipment_id),
+      );
     await record(tx, {
       action: "task.done",
       ...(await scopeTarget(tx, done.scope)),
       entry: done.entry,
-      data: { kind: src.kind, ...reminderText(src), task_id: id, ...done.data },
+      data: { kind: src.kind, ...reminderText(src), task_id: id, ...done.data, ...(off.length && { off_heat: off }) },
     });
     // After the task.done entry, so the reading check's entries follow it in the group.
     if (src.kind === "reading") {
@@ -454,7 +470,7 @@ export async function skipTask(
       .update(task)
       .set({
         state: "skipped",
-        ...(found.row.source === "reading" && { closedBy: "grower" as const, doneAt: clockNow() }),
+        ...(found.row.source !== "one_off" && { closedBy: "grower" as const, doneAt: clockNow() }),
       })
       .where(eq(task.id, found.row.id));
   const src = found.rule ?? found.row;
@@ -488,7 +504,8 @@ export async function recheckReadings(db: Executor, config: Config, scope: Scope
 
 /**
  * Undo of a done one-off task: deleting its log entry opens it again. A reading-triggered task stays done
- * when a newer reading has already opened another one for the same scope and kind (only one may be open).
+ * when a newer reading has already opened another one for the same scope and kind (only one may be open). A heat
+ * task puts the tray back on its heaters first.
  */
 export async function reopenTaskFor(db: Executor, maintenanceId: string): Promise<void> {
   const [row] = await db.select().from(task).where(eq(task.maintenanceId, maintenanceId));
@@ -511,6 +528,7 @@ export async function reopenTaskFor(db: Executor, maintenanceId: string): Promis
       return;
     }
   }
+  if (row.source === "heat" && !(await undoTakenOff(db, row, maintenanceId))) return;
   await db.update(task).set({ state: "open", doneAt: null, maintenanceId: null }).where(eq(task.id, row.id));
   if (row.state !== "open") {
     await record(db, {

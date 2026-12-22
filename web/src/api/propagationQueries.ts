@@ -45,6 +45,8 @@ function useChange<I, O>(fn: (input: I) => Promise<O>, { uses = false } = {}) {
       void qc.invalidateQueries({ queryKey: ["batches"] });
       // Sowing and sown-count edits change their packet's count.
       void qc.invalidateQueries({ queryKey: ["packets"] });
+      // A count can open "Take off heat"; graduating or closing a batch can close it.
+      void qc.invalidateQueries({ queryKey: ["tasks"] });
       invalidatePlaces(qc);
       if (uses) invalidateUses(qc);
     },

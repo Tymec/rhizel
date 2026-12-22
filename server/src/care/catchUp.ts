@@ -7,6 +7,7 @@ import type { Config } from "../config.js";
 import { type Executor, isUuid } from "../db/client.js";
 import { activity, careRule, task } from "../db/schema.js";
 import { ConflictError, invalid, NotFoundError } from "../errors.js";
+import { otherHeatTask, settleHeatTasks } from "./heatTasks.js";
 import { scopeTarget } from "./logs.js";
 import { findTask, listTasks, type SkipUndo, skipTask } from "./tasks.js";
 
@@ -83,6 +84,7 @@ export async function undoCatchUp(tx: Executor, groupId: string): Promise<{ rest
         data: { kind: src.kind, ...(src.kind === "custom" && src.text && { text: src.text }) },
       });
     }
+    await settleHeatTasks(tx);
   });
   return { restored };
 }
@@ -101,6 +103,7 @@ async function restoreRule(tx: Executor, ruleId: string, was: Extract<SkipUndo, 
 async function restoreRow(tx: Executor, id: string, was: Extract<SkipUndo, { state: string }>) {
   const [row] = await tx.select().from(task).where(eq(task.id, id)).for("update");
   if (row?.state !== "skipped") return null;
+  if (row.source === "heat" && (await otherHeatTask(tx, row))) return null;
   if (row.source === "reading") {
     // Only one reading task may be open per scope and kind.
     const [newer] = await tx

@@ -30,6 +30,8 @@ export type Draft = {
   profiles: Record<string, ProfileDraft>;
   seedLife: string;
   harvest: boolean;
+  /** Empty: not answered, so the reminder to take it off the heat mat comes. */
+  afterSprouting: "" | NonNullable<Species["after_sprouting"]>;
   /** Other names ride beside the species data, not inside it: toSpecies leaves them out. */
   aliases: string[];
 };
@@ -75,6 +77,7 @@ export function toDraft(s?: Species | SpeciesView, common = ""): Draft {
     profiles: Object.fromEntries(keys.map((k) => [k, profileDraft(s?.profiles[k])])),
     seedLife: str(s?.seed_life_years),
     harvest: s?.harvest !== false,
+    afterSprouting: s?.after_sprouting ?? "",
     aliases: s && "aliases" in s ? s.aliases : [],
   };
 }
@@ -120,5 +123,6 @@ export function toSpecies(d: Draft, id: string) {
     seed_life_years: d.seedLife.trim() ? num(d.seedLife) : null,
     // Always sent: a missing key keeps the stored value, so a yes could never switch it back on.
     harvest: d.harvest,
+    after_sprouting: d.afterSprouting || null,
   });
 }

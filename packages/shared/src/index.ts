@@ -11,6 +11,7 @@ export * from "./errors.js";
 export * from "./external.js";
 export * from "./feedback.js";
 export * from "./gear.js";
+export * from "./heat.js";
 export * from "./inventory.js";
 export * from "./keys.js";
 export * from "./layout.js";

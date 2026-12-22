@@ -1131,6 +1131,32 @@ CASES["PATCH /api/equipment/:id"] = {
   body: () => ({ name: uniq("Renamed") }),
   expect: ["equipment.update"],
 };
+const heatMat = async (warm = false) => {
+  const place = await room();
+  const v = (
+    await api("POST", "/api/vessels", { location_id: place, name: uniq("Tray"), kind: "cube_tray", medium: "rockwool" })
+  ).id as string;
+  const serves = warm ? [{ type: "vessel", id: v }] : [];
+  const mat = await api("POST", "/api/equipment", { location_id: place, kind: "heater", name: uniq("Mat"), serves });
+  return { id: mat.id as string, vessel: v };
+};
+CASES["PUT /api/equipment/:id/warms"] = {
+  setup: () => heatMat(),
+  url: (i) => `/api/equipment/${i.id}/warms`,
+  body: (i) => ({ places: [{ type: "vessel", id: i.vessel }] }),
+  expect: ["equipment.update"],
+};
+CASES["POST /api/vessels/:id/heat"] = {
+  setup: () => heatMat(),
+  url: (i) => `/api/vessels/${i.vessel}/heat`,
+  body: (i) => ({ equipment_id: i.id }),
+  expect: ["equipment.update"],
+};
+CASES["DELETE /api/vessels/:id/heat"] = {
+  setup: () => heatMat(true),
+  url: (i) => `/api/vessels/${i.vessel}/heat`,
+  expect: ["equipment.update"],
+};
 CASES["POST /api/equipment/:id/retire"] = {
   setup: gear,
   url: (i) => `/api/equipment/${i.id}/retire`,

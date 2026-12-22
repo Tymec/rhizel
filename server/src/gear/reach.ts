@@ -13,6 +13,7 @@ import {
   type ServeTarget,
 } from "@rhizel/shared";
 import { and, count, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { settleHeatTasks } from "../care/heatTasks.js";
 import { clockNow } from "../clock.js";
 import type { Executor } from "../db/client.js";
 import {
@@ -174,8 +175,12 @@ export async function syncPeriods(tx: Executor, ids: string[]) {
       last.hoursPerDay === now.hoursPerDay &&
       sameUsed(last, now) &&
       sameServes(last.serves, now.serves);
-    if (!same) await tx.insert(equipmentPeriod).values({ equipmentId: id, ...now });
+    if (same) continue;
+    // Always after the last one: two at the very same moment would have no order.
+    const startsAt = new Date(Math.max(clockNow().getTime(), last ? last.startsAt.getTime() + 1 : 0));
+    await tx.insert(equipmentPeriod).values({ equipmentId: id, ...now, startsAt });
   }
+  await settleHeatTasks(tx);
 }
 
 /**

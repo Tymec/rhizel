@@ -21,6 +21,7 @@ import { NowCard } from "./equipment/NowCard";
 import { ReadingsCard } from "./equipment/ReadingsCard";
 import { ThisMonthCard } from "./equipment/ThisMonthCard";
 import { RuleSheet, UpkeepCard } from "./equipment/UpkeepCard";
+import { WarmsCard } from "./equipment/WarmsCard";
 import { WattsCard } from "./equipment/WattsCard";
 
 const P = strings.gear.page;
@@ -81,6 +82,8 @@ export function Equipment() {
   // The area it sits in (several: all of them), else the room.
   const where = e.reaches.areas.length ? e.reaches.areas.map((a) => a.name).join(", ") : room?.name;
   const stopped = e.status === "retired";
+  // A heater that can be moved says what it warms, with Move, where others say what they reach.
+  const warms = e.kind === "heater" && !e.reaches.whole_room && !stopped;
   const moreButton = (
     <button type="button" className="icon-button" aria-label={P.menu} onClick={() => setMenu(true)}>
       <Icon name="more" />
@@ -132,12 +135,13 @@ export function Equipment() {
             {strip}
             <ThisMonthCard e={e} />
             <WattsCard e={e} />
-            <ReachesCard e={e} />
+            {warms ? <WarmsCard e={e} roomName={room?.name} /> : <ReachesCard e={e} />}
           </div>
         </div>
       ) : (
         <div className="stack">
-          <NowCard e={e} withReach />
+          <NowCard e={e} withReach={!warms} />
+          {warms && <WarmsCard e={e} roomName={room?.name} />}
           {upkeep}
           <ReadingsCard e={e} />
           {strip}

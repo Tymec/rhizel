@@ -9,10 +9,12 @@ import {
   ProductInputSchema,
   ProductPatchSchema,
   ProductQuerySchema,
+  PutOnHeatSchema,
   todayIn,
   UseLogSchema,
   UseQuerySchema,
   UseSetSchema,
+  WarmsSchema,
 } from "@rhizel/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
@@ -27,6 +29,7 @@ import {
   restoreEquipment,
   retireEquipment,
 } from "./equipment.js";
+import { getWarms, moveHeat, putOnHeat, takeOffHeat, trayHeat } from "./heat.js";
 import {
   archiveProduct,
   createProduct,
@@ -89,6 +92,15 @@ export const gearRoutes: FastifyPluginAsyncZod = async (app) => {
   app.patch("/api/equipment/:id", { schema: { params: IdParams, body: EquipmentPatchSchema } }, async (req) =>
     patchEquipment(db, req.params.id, req.body),
   );
+  app.get("/api/equipment/:id/warms", { schema: { params: IdParams } }, async (req) => getWarms(db, req.params.id));
+  app.put("/api/equipment/:id/warms", { schema: { params: IdParams, body: WarmsSchema } }, async (req) =>
+    moveHeat(db, req.params.id, "only", req.body.places, req.body.was),
+  );
+  app.get("/api/vessels/:id/heat", { schema: { params: IdParams } }, async (req) => trayHeat(db, req.params.id));
+  app.post("/api/vessels/:id/heat", { schema: { params: IdParams, body: PutOnHeatSchema } }, async (req) =>
+    putOnHeat(db, req.params.id, req.body),
+  );
+  app.delete("/api/vessels/:id/heat", { schema: { params: IdParams } }, async (req) => takeOffHeat(db, req.params.id));
   app.post("/api/equipment/:id/retire", { schema: { params: IdParams } }, async (req) =>
     retireEquipment(db, req.params.id),
   );

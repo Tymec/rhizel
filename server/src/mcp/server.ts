@@ -54,6 +54,7 @@ A room can have areas (a shelf, a windowsill); systems and vessels stand in one,
 Equipment, hand tools included (kind tool: a pH pen, a meter), has care like plants: scope_type equipment in get_care, add_care_rule, log_care and add_reminder, with clean, check, calibrate or custom kinds.
 Things can have other names (aliases): find matches them and names the one it matched in matched; create and update tools take aliases (the whole list).
 Vessels, systems, batches and plants a heater in their room warms show heated (get_vessel, get_system, get_batch, get_plant, list_places).
+A heat mat moves from tray to tray with move_heat. get_batch says if a batch was on heat until it sprouted, get_species how its batches did with and without. Completing a Take off heat task takes its tray off the mat.
 Light readings (lux) and heater probe temperatures are logged with log_env_reading; get_plant says if a plant's light is in range.
 Money is in the app's currency; amounts you send are in minor units (grosze/cents).
 add_photo attaches a photo file from the grower's computer: run the curl command it gives in your shell; the image never goes through you.

@@ -673,7 +673,7 @@ export const careRule = pgTable(
   ],
 );
 
-/** One-off tasks: custom dated ones, and adjust tasks opened by an out-of-range reading. */
+/** One-off tasks: custom dated ones, adjust tasks opened by an out-of-range reading, and "Take off heat" on a tray. */
 export const task = pgTable(
   "task",
   {
@@ -689,9 +689,14 @@ export const task = pgTable(
     source: text("source").notNull(),
     metric: text("metric"),
     doneAt: ts("done_at"),
-    /** Reading tasks: who closed it. grower: done or skipped; reading: a hand reading in range; sensor: the node. */
+    /**
+     * Reading and heat tasks: who closed it. grower: done or skipped; reading: a hand reading in range; sensor: the
+     * node. Empty on a closed heat task = it closed by itself.
+     */
     closedBy: text("closed_by"),
     maintenanceId: uuid("maintenance_id"),
+    /** Heat tasks: the seed batch whose sprouts opened it. */
+    batchId: uuid("batch_id").references(() => seedBatch.id, { onDelete: "cascade" }),
     createdAt: createdAt(),
   },
   (t) => [
@@ -699,10 +704,13 @@ export const task = pgTable(
     check("task_closed_by_check", oneOf(t.closedBy, ["grower", "reading", "sensor"])),
     check("task_kind_check", oneOf(t.kind, CARE_KINDS)),
     check("task_state_check", oneOf(t.state, ["open", "done", "snoozed", "skipped"])),
-    check("task_source_check", oneOf(t.source, ["reading", "one_off"])),
+    check("task_source_check", oneOf(t.source, ["reading", "one_off", "heat"])),
     uniqueIndex("task_open_reading_uq")
       .on(t.scopeType, t.scopeId, t.kind)
       .where(sql`${t.state} = 'open' and ${t.source} = 'reading'`),
+    uniqueIndex("task_open_heat_uq")
+      .on(t.scopeType, t.scopeId)
+      .where(sql`${t.state} = 'open' and ${t.source} = 'heat'`),
     index("task_open_idx").on(t.state, t.due),
   ],
 );

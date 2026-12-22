@@ -46,8 +46,10 @@ describe("backup settings", () => {
     expect(SettingsPatchSchema.safeParse({ backup_keep: 91 }).success).toBe(false);
     expect(SettingsPatchSchema.safeParse({ backup_time: null }).success).toBe(true);
   });
-  it("a backup carries the grower's settings and the welcome guide's flag", () => {
-    expect([...BACKUP_SETTING_KEYS].sort()).toEqual([...Object.keys(SettingsSchema.shape), "welcome_done"].sort());
+  it("a backup carries the grower's settings, the welcome guide's flag and the day heat is recorded since", () => {
+    expect([...BACKUP_SETTING_KEYS].sort()).toEqual(
+      [...Object.keys(SettingsSchema.shape), "welcome_done", "heat_since"].sort(),
+    );
   });
   it("backups have activity actions", () => {
     expect(ACTIVITY_ACTIONS).toContain("backup.create");

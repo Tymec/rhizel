@@ -5,6 +5,7 @@ import { useLight } from "../../api/envQueries";
 import { useAffects } from "../../api/gearQueries";
 import { deviceSource, lightLine, luxText, readingAgo } from "../../lightLine";
 import { strings } from "../../strings";
+import { TrayHeatAction } from "../heat/TrayHeatAction";
 import { Icon } from "../icons";
 import { Card, Row } from "../kit";
 import { useLogLight } from "../light/useLogLight";
@@ -68,12 +69,15 @@ export function AffectsCard({
     <section id={AFFECTS_ID} tabIndex={-1} className="stack-tight affects" aria-label={S.title}>
       <div className="section-h">
         <h2>{S.title}</h2>
-        {canAdd && locationId && (
-          <button type="button" className="link-button settings-add" onClick={() => setSheetOpen(true)}>
-            <Icon name="plus" size={16} />
-            {E.add}
-          </button>
-        )}
+        <span className="section-h-links">
+          {type === "vessel" && canAdd && <TrayHeatAction vessel={{ id, name: name ?? "" }} />}
+          {canAdd && locationId && (
+            <button type="button" className="link-button settings-add" onClick={() => setSheetOpen(true)}>
+              <Icon name="plus" size={16} />
+              {E.add}
+            </button>
+          )}
+        </span>
       </div>
       <Card>
         {list.isError && (

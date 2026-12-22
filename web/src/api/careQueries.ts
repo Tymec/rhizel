@@ -4,6 +4,7 @@ import type {
   CareSummary,
   CatchUpResult,
   DoneInput,
+  HeaterWarms,
   LatestReadings,
   Logged,
   MaintenanceEntry,
@@ -271,11 +272,14 @@ type TaskAction = { task: TaskView } & (
 );
 
 /** Done / snooze / skip. Optimistic: the task leaves every task list at once and comes back if the server refuses. */
+/** What a done task made; "Take off heat" also says what each heater it came off warms now. */
+type TaskDone = { maintenance_id?: string; reading_entry_id?: string; warms?: HeaterWarms[] };
+
 export function useTaskAction() {
   const qc = useQueryClient();
   return useMutation({
     mutationKey: TASK_ACTION,
-    mutationFn: async (a: TaskAction): Promise<{ maintenance_id?: string; reading_entry_id?: string } | Queued> => {
+    mutationFn: async (a: TaskAction): Promise<TaskDone | Queued> => {
       // Task ids are "rule:<uuid>" or a uuid: URL-safe as they are.
       const path = `/api/tasks/${a.task.id}`;
       const seen = seenAt.get(a) ?? 0;
@@ -293,7 +297,7 @@ export function useTaskAction() {
           : a.action === "snooze"
             ? { path: `${path}/snooze`, body: { days: a.days, ...stamp }, label: `${what} · snoozed ${a.days} d` }
             : { path: `${path}/skip`, body: stamp, label: `${what} · skipped` };
-      const r = await sendOrQueue<{ maintenance_id?: string; reading_entry_id?: string } | undefined>({
+      const r = await sendOrQueue<TaskDone | undefined>({
         ...send,
         task,
         hides: a.task.id,

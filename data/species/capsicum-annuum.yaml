@@ -6,6 +6,7 @@ names:
 kind: hydro
 icon: pepper
 seed_life_years: 3
+after_sprouting: keep_warm
 stages: [germinating, rooting, seedling, vegetative, flowering, fruiting]
 profiles:
   default: { recovery_days: 10, lux: [20000, 35000], dli: [20, 30] }
