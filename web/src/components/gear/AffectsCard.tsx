@@ -36,6 +36,7 @@ export function AffectsCard({
   locationId,
   roomName,
   canAdd,
+  name,
 }: {
   type: ServeTarget;
   id: string;
@@ -53,12 +54,18 @@ export function AffectsCard({
   const plantLight = light.data && "light" in light.data ? light.data.light : null;
   // Adding opens the sheet; a row opens the equipment's own page.
   const [sheetOpen, setSheetOpen] = useState(false);
-  if (list.isPending) return <span className="skel skel-gear" aria-hidden="true" />;
+  // The same section while it loads, so a tap on the gear icons already has somewhere to go.
+  if (list.isPending)
+    return (
+      <section id={AFFECTS_ID} tabIndex={-1} className="stack-tight affects" aria-label={S.title}>
+        <span className="skel skel-gear" aria-hidden="true" />
+      </section>
+    );
   if (!list.data && !list.isError) return null;
   if (list.data?.length === 0 && !canAdd && !lux && !plantLight) return null;
   const entries = list.data ?? [];
   return (
-    <section id={AFFECTS_ID} className="stack-tight" aria-label={S.title}>
+    <section id={AFFECTS_ID} tabIndex={-1} className="stack-tight affects" aria-label={S.title}>
       <div className="section-h">
         <h2>{S.title}</h2>
         {canAdd && locationId && (

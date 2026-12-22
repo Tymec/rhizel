@@ -21,7 +21,7 @@ function useAreaChange<I, O>(fn: (input: I) => Promise<O>) {
   return useMutation({
     mutationFn: fn,
     onSettled: () => {
-      for (const k of ["areas", "systems", "vessels", "plants", "equipment", "affects", "costs"])
+      for (const k of ["areas", "systems", "vessels", "batches", "plants", "equipment", "affects", "costs"])
         void qc.invalidateQueries({ queryKey: [k] });
     },
   });

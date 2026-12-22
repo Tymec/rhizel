@@ -30,8 +30,10 @@ import { mockApi, renderAt } from "./render";
 afterEach(() => setWide(false));
 
 const BADGE = "Heater 27 °C";
+const OPENS = (words: string) => `${words}: see what affects it`;
 /** The icon row, a button on the pages that have "What affects it". */
-const row = (where: HTMLElement, as: "img" | "button" = "img") => within(where).getByRole(as, { name: BADGE });
+const row = (where: HTMLElement, as: "img" | "button" = "img") =>
+  within(where).getByRole(as, { name: as === "button" ? OPENS(BADGE) : BADGE });
 const roomApi = (extra: Record<string, unknown> = {}) =>
   mockApi({
     [`GET /api/locations/${ROOM.id}`]: ROOM,
@@ -93,7 +95,7 @@ describe("Gear icons, surface by surface", () => {
     expect(row(screen.getByRole("link", { name: /Cube tray/ }))).toBeInTheDocument();
   });
 
-  it("Propagate's vessel panel shows Heated · 27 °C", async () => {
+  it("Propagate's vessel panel shows the gear icons", async () => {
     mockApi({
       "GET /api/locations": [ROOM],
       "GET /api/areas": [],
@@ -107,7 +109,7 @@ describe("Gear icons, surface by surface", () => {
     expect(row(panel)).toBeInTheDocument();
   });
 
-  it("the system page shows Heated in its header", async () => {
+  it("the system page shows the gear icons in its header", async () => {
     mockApi({
       [`GET /api/systems/${SYS_ID}`]: system({ heated: HEATED }),
       [`GET /api/locations/${ROOM.id}`]: ROOM,
@@ -125,7 +127,7 @@ describe("Gear icons, surface by surface", () => {
     expect(title.contains(row(head, "button"))).toBe(false);
   });
 
-  it("the vessel page shows Heated · 27 °C", async () => {
+  it("the vessel page shows the gear icons", async () => {
     mockApi({
       [`GET /api/vessels/${VESSEL_ID}`]: vessel({ heated: HEATED }),
       "GET /api/seed-batches": [batch()],
@@ -140,7 +142,7 @@ describe("Gear icons, surface by surface", () => {
     expect(row(title.closest("header") as HTMLElement, "button")).toBeInTheDocument();
   });
 
-  it("the batch page shows its tray's Heated badge", async () => {
+  it("the batch page shows its tray's gear icons", async () => {
     mockApi({
       [`GET /api/seed-batches/${BATCH_ID}`]: batch({ heated: HEATED }),
       [`GET /api/vessels/${VESSEL_ID}`]: vessel(),
@@ -221,6 +223,6 @@ describe("Gear icons, surface by surface", () => {
     });
     renderAt(<Plant />, { path: "/plants/:id", url: `/plants/${p.id}` });
     await screen.findByRole("heading", { level: 1, name: p.name });
-    expect((await screen.findAllByRole("button", { name: "Light, heater 27 °C" })).length).toBeGreaterThan(0);
+    expect((await screen.findAllByRole("button", { name: OPENS("Light, heater 27 °C") })).length).toBeGreaterThan(0);
   });
 });

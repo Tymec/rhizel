@@ -33,6 +33,12 @@ describe("GearRow", () => {
     expect(screen.getByRole("img").getAttribute("aria-label")?.split(", ")).toHaveLength(5);
   });
 
+  it("a page shows every kind", () => {
+    const { container } = render(<GearRow thing={{ gear: BADGE_KINDS.map((k) => g(k)) }} scope="page" />);
+    expect(icons(container)).toEqual([...BADGE_KINDS]);
+    expect(screen.queryByText(/^\+/)).toBeNull();
+  });
+
   it("shows one heater with the nearest one's set point", () => {
     const gear = [
       g("light"),
@@ -78,11 +84,14 @@ describe("GearRow", () => {
       <>
         <GearRow thing={{ gear: [g("pump")] }} scope="page" opens />
         <details>
-          <section id={AFFECTS_ID}>What affects it</section>
+          <section id={AFFECTS_ID} tabIndex={-1}>
+            What affects it
+          </section>
         </details>
       </>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Pump" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pump: see what affects it" }));
     expect(document.querySelector("details")?.open).toBe(true);
+    expect(document.getElementById(AFFECTS_ID)).toHaveFocus();
   });
 });

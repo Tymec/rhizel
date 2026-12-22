@@ -9,7 +9,7 @@ const ICON: Record<BadgeKind, IconName> = {
   pump: "water",
   fan: "fan",
 };
-/** Past three kinds the rest become "+2". */
+/** On cards and rows, past three kinds the rest become "+2". A page shows them all. */
 const SHOWN = 3;
 /** The section a tappable row opens: "What affects it" (AffectsCard). */
 export const AFFECTS_ID = "what-affects";
@@ -45,6 +45,7 @@ function openAffects() {
   const fold = section.closest("details");
   if (fold) fold.open = true;
   section.scrollIntoView?.({ block: "start" });
+  section.focus({ preventScroll: true });
 }
 
 /**
@@ -70,6 +71,7 @@ export function GearRow({ thing, scope, opens }: { thing: Thing; scope: GearScop
     return [{ kind, setpoint, off, title }];
   });
   if (kinds.length === 0) return null;
+  const max = scope === "page" ? kinds.length : SHOWN;
   const words = kinds
     .map((k, i) => {
       const name = strings.gear.kinds[k.kind];
@@ -78,27 +80,32 @@ export function GearRow({ thing, scope, opens }: { thing: Thing; scope: GearScop
     .join(", ");
   const icons = (
     <>
-      {kinds.slice(0, SHOWN).map((k) => (
+      {kinds.slice(0, max).map((k) => (
         <span key={k.kind} className={k.off ? "gear-item gear-off" : "gear-item"} data-kind={k.kind} title={k.title}>
           <Icon name={ICON[k.kind]} size={15} />
           {k.setpoint !== null && <span>{strings.gearBadges.setpoint(k.setpoint)}</span>}
         </span>
       ))}
-      {kinds.length > SHOWN && (
+      {kinds.length > max && (
         <span
           className="gear-item"
           title={kinds
-            .slice(SHOWN)
+            .slice(max)
             .map((k) => k.title)
             .join(", ")}
         >
-          {strings.gearBadges.more(kinds.length - SHOWN)}
+          {strings.gearBadges.more(kinds.length - max)}
         </span>
       )}
     </>
   );
   return opens ? (
-    <button type="button" className="gear-row gear-row-open" aria-label={words} onClick={openAffects}>
+    <button
+      type="button"
+      className="gear-row gear-row-open"
+      aria-label={strings.gearBadges.opens(words)}
+      onClick={openAffects}
+    >
       {icons}
     </button>
   ) : (
