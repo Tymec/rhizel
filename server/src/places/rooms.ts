@@ -47,17 +47,17 @@ export async function createLocation(db: Db, input: LocationInput): Promise<Loca
 }
 
 /** The room with this name (ignoring case), or a new one; for the short add of a plant. Inside the caller's transaction. */
-export async function findOrCreateRoom(tx: Executor, name: string): Promise<string> {
+export async function findOrCreateRoom(tx: Executor, name: string): Promise<{ id: string; made: boolean }> {
   // Room names are unique in the app only: two adds naming a new room at once must not both create it.
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"room:" + name.toLowerCase()}))`);
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`room:${name.toLowerCase()}`}))`);
   const [found] = await tx
     .select({ id: location.id })
     .from(location)
     .where(sql`lower(${location.name}) = lower(${name})`);
-  if (found) return found.id;
+  if (found) return { id: found.id, made: false };
   const [row] = await tx.insert(location).values({ name }).returning();
   await record(tx, { action: "location.create", target: roomRef(row!), placeId: row!.id });
-  return row!.id;
+  return { id: row!.id, made: true };
 }
 
 export async function patchLocation(db: Db, id: string, input: Partial<LocationInput>): Promise<Location> {
@@ -84,17 +84,20 @@ const ROOM_NOT_EMPTY =
 
 /** Only an empty room can go; archived vessels and retired systems count, they keep their history. */
 export async function deleteLocation(db: Db, id: string): Promise<{ id: string; name: string }> {
-  return db.transaction(async (tx) => {
-    const [row] = await tx.select().from(location).where(eq(location.id, id)).for("update");
-    if (!row) throw new NotFoundError("No such room");
-    const [racks] = await tx.select({ n: count() }).from(rack).where(eq(rack.locationId, row.id));
-    const [systems] = await tx.select({ n: count() }).from(system).where(eq(system.locationId, row.id));
-    const [vessels] = await tx.select({ n: count() }).from(vessel).where(eq(vessel.locationId, row.id));
-    const [gear] = await tx.select({ n: count() }).from(equipment).where(eq(equipment.locationId, row.id));
-    if (racks!.n > 0 || systems!.n > 0 || vessels!.n > 0 || gear!.n > 0) throw new ConflictError(ROOM_NOT_EMPTY);
-    await deleteRoomAreas(tx, row.id);
-    await tx.delete(location).where(eq(location.id, row.id));
-    await record(tx, { action: "location.delete", target: roomRef(row), placeId: row.id });
-    return { id: row.id, name: row.name };
-  });
+  return db.transaction((tx) => deleteLocationIn(tx, id));
+}
+
+/** `deleteLocation` inside the caller's transaction. */
+export async function deleteLocationIn(tx: Executor, id: string): Promise<{ id: string; name: string }> {
+  const [row] = await tx.select().from(location).where(eq(location.id, id)).for("update");
+  if (!row) throw new NotFoundError("No such room");
+  const [racks] = await tx.select({ n: count() }).from(rack).where(eq(rack.locationId, row.id));
+  const [systems] = await tx.select({ n: count() }).from(system).where(eq(system.locationId, row.id));
+  const [vessels] = await tx.select({ n: count() }).from(vessel).where(eq(vessel.locationId, row.id));
+  const [gear] = await tx.select({ n: count() }).from(equipment).where(eq(equipment.locationId, row.id));
+  if (racks!.n > 0 || systems!.n > 0 || vessels!.n > 0 || gear!.n > 0) throw new ConflictError(ROOM_NOT_EMPTY);
+  await deleteRoomAreas(tx, row.id);
+  await tx.delete(location).where(eq(location.id, row.id));
+  await record(tx, { action: "location.delete", target: roomRef(row), placeId: row.id });
+  return { id: row.id, name: row.name };
 }

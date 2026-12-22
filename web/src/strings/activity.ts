@@ -32,6 +32,19 @@ export const activity = {
     plants: (n: number) => `Added ${count(n, "plant")}`,
     movedOn: (n: number) => `Moved on ${count(n, "plant")}`,
     putBack: (name: string) => (name ? `Put ${name} back in the batch` : "Put a plant back in the batch"),
+    /** An undo's own entry, by the change it took back: "Move undone, back in Window pot 2". */
+    undone: (action: string, { place, stage }: { place?: string; stage?: string }) => {
+      const what =
+        {
+          "plant.create": "Adding undone",
+          "plant.move": "Move undone",
+          "plant.stage": "Stage undone",
+          "batch.count": "Count undone",
+          "batch.graduate": "Moving on undone",
+        }[action] ?? "Undone";
+      if (place) return `${what}, back in ${place}`;
+      return stage ? `${what}, ${stage.toLowerCase()} again` : what;
+    },
     keptNote: (when: string, text: string) => `Note, ${when}: “${text}”`,
     keptRule: (what: string, every: number | null) =>
       every ? `Reminder: ${what} every ${every === 1 ? "day" : `${every} days`}` : `Reminder: ${what}`,

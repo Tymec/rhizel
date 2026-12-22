@@ -22,7 +22,7 @@ import {
 } from "@rhizel/shared";
 import { and, asc, count, desc, eq, inArray, isNull, max, ne, type SQL, sql } from "drizzle-orm";
 import { inGroupWhen } from "../activity/context.js";
-import { changes, placeOf, record } from "../activity/record.js";
+import { changes, placeOf, record, stamp } from "../activity/record.js";
 import { aliasPatch, assertAliases } from "../aliases.js";
 import { ensureTemplateRules } from "../care/rules.js";
 import { clockMs, clockNow } from "../clock.js";
@@ -52,7 +52,7 @@ import { insertSystem } from "../places/service.js";
 import { markGot } from "../wishes/got.js";
 import { dryLevelView, drySuggestion, soilMoistureView } from "./dryLevel.js";
 import { resolveEndedIssues } from "./logs.js";
-import { isActive, mediumOf, recoveriesOf, recoveryView, startRecovery } from "./recovery.js";
+import { isActive, mediumOf, type RecoveryEffect, recoveriesOf, recoveryView, startRecovery } from "./recovery.js";
 
 type PlantRow = typeof plant.$inferSelect;
 type EmptiedVessel = { id: string; name: string } | null;
@@ -84,11 +84,11 @@ export async function lockPlant(tx: Tx, id: string): Promise<PlantRow> {
   return row;
 }
 
-const assertAlive = (row: PlantRow) => {
+export const assertAlive = (row: PlantRow) => {
   if (row.status !== "alive") throw new ConflictError(PLANT_MESSAGES.ended);
 };
 
-async function currentStage(tx: Executor, plantId: string): Promise<SpeciesStage> {
+export async function currentStage(tx: Executor, plantId: string): Promise<SpeciesStage> {
   const [row] = await tx
     .select({ stage: plantStage.stage })
     .from(plantStage)
@@ -323,7 +323,7 @@ export async function listPlants(db: Db, q: PlantQuery): Promise<PlantView[]> {
 
 // ------------------------------------------------------------------------------------ placement
 
-async function openPlacement(tx: Executor, plantId: string) {
+export async function openPlacement(tx: Executor, plantId: string) {
   const [row] = await tx
     .select()
     .from(placement)
@@ -347,14 +347,19 @@ async function closePlacement(tx: Tx, plantId: string, at: Date): Promise<Emptie
   return v ?? null;
 }
 
-async function place(tx: Tx, plantId: string, target: PlacementTarget, at: Date) {
+/** Places the plant; returns the new placement's id. */
+async function place(tx: Tx, plantId: string, target: PlacementTarget, at: Date): Promise<string> {
   await assertPlaceable(tx, target);
-  await tx.insert(placement).values({
-    plantId,
-    siteId: target.type === "site" ? target.id : null,
-    vesselId: target.type === "vessel" ? target.id : null,
-    validFrom: at,
-  });
+  const [row] = await tx
+    .insert(placement)
+    .values({
+      plantId,
+      siteId: target.type === "site" ? target.id : null,
+      vesselId: target.type === "vessel" ? target.id : null,
+      validFrom: at,
+    })
+    .returning({ id: placement.id });
+  return row!.id;
 }
 
 // ------------------------------------------------------------------------------------ commands
@@ -380,15 +385,42 @@ function homeName(plantName: string, kind: NewHome["kind"]): string {
   return `${plantName.slice(0, 80 - suffix.length).trimEnd()}${suffix}`;
 }
 
+/** Kept with a `plant.create` entry (`data.undo`): the rows adding the plant made, so an undo removes only those. */
+export type AddUndo = {
+  stage: string;
+  placement: string | null;
+  note: string | null;
+  recovery: RecoveryEffect | null;
+  /** The pot or jar made for it, and that one's room when it was new too. */
+  system: string | null;
+  room: string | null;
+  wish: string | null;
+};
+/** Kept with a `plant.move` entry (`data.undo`): the placements it closed and opened and what came of it. */
+export type MoveUndo = {
+  from: string | null;
+  to: string | null;
+  /** Equipment that stopped serving the plant because it left the room. */
+  dropped: string[];
+  recovery: RecoveryEffect | null;
+};
+
 /** Makes the plant's own pot or jar (and its room, when named and new); returns the one site the plant goes on. */
-async function makeNewHome(tx: Tx, home: NewHome, plantName: string): Promise<string> {
+async function makeNewHome(
+  tx: Tx,
+  home: NewHome,
+  plantName: string,
+): Promise<{ site: string; system: string; room: string | null }> {
   let locationId: string;
+  let madeRoom: string | null = null;
   if (home.location_id) {
     const [room] = await tx.select({ id: location.id }).from(location).where(eq(location.id, home.location_id));
     if (!room) throw invalid(PLANT_MESSAGES.unknownRoom);
     locationId = room.id;
   } else {
-    locationId = await findOrCreateRoom(tx, home.room_name!);
+    const room = await findOrCreateRoom(tx, home.room_name!);
+    locationId = room.id;
+    if (room.made) madeRoom = room.id;
   }
   // Rules come after the plant is in, so a soil pot's watering interval follows its species.
   const systemId = await insertSystem(
@@ -397,7 +429,7 @@ async function makeNewHome(tx: Tx, home: NewHome, plantName: string): Promise<st
     { rules: false },
   );
   const [s] = await tx.select({ id: site.id }).from(site).where(eq(site.systemId, systemId)).limit(1);
-  return s!.id;
+  return { site: s!.id, system: systemId, room: madeRoom };
 }
 
 /** Creates a plant with its first stage, placement and journal entry. Call inside a transaction. */
@@ -413,7 +445,7 @@ export async function createPlant(tx: Tx, input: PlantInput, ctx: CreateCtx): Pr
   }
   const acquiredAt = input.acquired_at ?? ctx.today;
   const start = midnightUtc(acquiredAt);
-  const homeSite = input.new_home ? await makeNewHome(tx, input.new_home, input.name) : null;
+  const home = input.new_home ? await makeNewHome(tx, input.new_home, input.name) : null;
   const [row] = await tx
     .insert(plant)
     .values({
@@ -429,31 +461,56 @@ export async function createPlant(tx: Tx, input: PlantInput, ctx: CreateCtx): Pr
     })
     .returning({ id: plant.id });
   const id = row!.id;
-  await tx.insert(plantStage).values({ plantId: id, stage: startingStage(sp, input.origin, input.stage), time: start });
-  if (input.target) await place(tx, id, input.target, ctx.placedAt ?? start);
-  if (homeSite) {
-    await place(tx, id, { type: "site", id: homeSite }, ctx.placedAt ?? start);
-    const [home] = await tx.select({ systemId: site.systemId }).from(site).where(eq(site.id, homeSite));
-    await ensureTemplateRules(tx, { type: "system", id: home!.systemId });
+  const [firstStage] = await tx
+    .insert(plantStage)
+    .values({ plantId: id, stage: startingStage(sp, input.origin, input.stage), time: start })
+    .returning({ id: plantStage.id });
+  let placed: string | null = null;
+  if (input.target) placed = await place(tx, id, input.target, ctx.placedAt ?? start);
+  if (home) {
+    placed = await place(tx, id, { type: "site", id: home.site }, ctx.placedAt ?? start);
+    await ensureTemplateRules(tx, { type: "system", id: home.system });
   }
-  if (input.notes?.trim()) await tx.insert(journalEntry).values({ plantId: id, time: start, text: input.notes.trim() });
+  let note: string | null = null;
+  if (input.notes?.trim()) {
+    const [row] = await tx
+      .insert(journalEntry)
+      .values({ plantId: id, time: start, text: input.notes.trim() })
+      .returning({ id: journalEntry.id });
+    note = row!.id;
+  }
+  // The entry comes before what follows from it, but is written last: it keeps what the add made.
+  const time = await stamp(tx);
+  const placeId = await placeOf(tx, { type: "plant", id });
+  const display = (input.tracking ?? "full") === "display";
+  const recovery =
+    (input.settling_in ?? (input.origin === "division" && !display))
+      ? await startRecovery(tx, id, {
+          at: start,
+          reason: input.origin === "division" || input.origin === "cutting" ? input.origin : "manual",
+        })
+      : null;
+  if (input.wish_id) await markGot(tx, input.wish_id, { plantId: id, speciesId: input.species_id });
   await record(tx, {
     action: "plant.create",
     target: { type: "plant", id, label: input.name },
-    placeId: await placeOf(tx, { type: "plant", id }),
+    placeId,
+    time,
     data: {
       species_id: input.species_id,
       origin: input.origin,
       ...(input.origin_batch_id && { batch_id: input.origin_batch_id }),
+      undo: {
+        stage: firstStage!.id,
+        placement: placed,
+        note,
+        recovery,
+        system: home?.system ?? null,
+        room: home?.room ?? null,
+        wish: input.wish_id ?? null,
+      } satisfies AddUndo,
     },
   });
-  const display = (input.tracking ?? "full") === "display";
-  if (input.settling_in ?? (input.origin === "division" && !display))
-    await startRecovery(tx, id, {
-      at: start,
-      reason: input.origin === "division" || input.origin === "cutting" ? input.origin : "manual",
-    });
-  if (input.wish_id) await markGot(tx, input.wish_id, { plantId: id, speciesId: input.species_id });
   return id;
 }
 
@@ -575,27 +632,35 @@ export async function movePlant(db: Db, id: string, target: PlacementTarget | nu
     assertAlive(row);
     const when = at ? new Date(at) : clockNow();
     const before = await getPlantView(tx, id);
+    const left = await openPlacement(tx, id);
     const emptied = await closePlacement(tx, id, when);
-    if (target) await place(tx, id, target, when);
+    const placed = target ? await place(tx, id, target, when) : null;
     const after = await getPlantView(tx, id);
     // Placed in another room: equipment in any other room stops picking it. Unplacing keeps its picks (stale, like an
     // ended plant's, until the grower unticks them).
     const newRoom = after.placement?.location_id;
-    if (newRoom && before.placement?.location_id !== newRoom) await pruneServesOf(tx, "plant", [id], newRoom);
+    const dropped =
+      newRoom && before.placement?.location_id !== newRoom ? await pruneServesOf(tx, "plant", [id], newRoom) : [];
+    // The move comes before the settling in it starts, but is written last: it keeps what it did.
+    const time = await stamp(tx);
+    // A new medium (soil → LECA, water → soil, …) means settling in.
+    const from = await mediumOf(tx, homeOf(before.placement));
+    const to = await mediumOf(tx, homeOf(after.placement));
+    const settles = !!from && !!to && from !== to && row.tracking !== "display";
+    const recovery = settles ? await startRecovery(tx, id, { at: when, reason: "medium_change" }) : null;
     await record(tx, {
       action: "plant.move",
       target: plantRef(after),
       placeId: after.placement?.location_id ?? before.placement?.location_id ?? null,
-      data: { from: whereRef(before.placement), to: whereRef(after.placement), at: when.toISOString() },
+      time,
+      data: {
+        from: whereRef(before.placement),
+        to: whereRef(after.placement),
+        at: when.toISOString(),
+        undo: { from: left?.id ?? null, to: placed, dropped, recovery } satisfies MoveUndo,
+      },
     });
-    // A new medium (soil → LECA, water → soil, …) means settling in.
-    const from = await mediumOf(tx, homeOf(before.placement));
-    const to = await mediumOf(tx, homeOf(after.placement));
-    if (from && to && from !== to && row.tracking !== "display") {
-      await startRecovery(tx, id, { at: when, reason: "medium_change" });
-      return { plant: await getPlantView(tx, id), emptied_vessel: emptied };
-    }
-    return { plant: after, emptied_vessel: emptied };
+    return { plant: settles ? await getPlantView(tx, id) : after, emptied_vessel: emptied };
   });
 }
 

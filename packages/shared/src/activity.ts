@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { EntryUndo } from "./undo.js";
 
 /** How long an assistant's `reason` for a change may be. */
 export const ACTIVITY_REASON_MAX = 200;
@@ -164,6 +165,7 @@ export const ACTIVITY_ACTIONS = [
   "external_login.update",
   "external_login.password",
   "external_login.delete",
+  "change.undo",
 ] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 
@@ -190,6 +192,12 @@ export type ActivityEntry = {
   /** An automation's coded values, or `text`: an assistant's own words (at most ACTIVITY_REASON_MAX). */
   reason: Record<string, unknown> | null;
   group_id: string | null;
+  /** Null when this kind of change has no undo. Only a first look: the check (`…/undo`) looks at everything. */
+  undo: EntryUndo | null;
+  /** By which entry it was undone; `partly`: a graduation some of whose plants stay plants. */
+  undone: { entry_id: string; time: string; actor: { type: ActorType; label: string }; partly?: true } | null;
+  /** The entry this one undid. */
+  undoes: { id: string; action: ActivityAction } | null;
 };
 
 export const ActivityQuerySchema = z.object({

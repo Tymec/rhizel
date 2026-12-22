@@ -19,7 +19,16 @@ export type ActivityInput = {
   data?: Record<string, unknown>;
   reason?: Record<string, unknown>;
   groupId?: string;
+  /** From `stamp`: when the change was made, for an entry written after others that came of it. */
+  time?: string;
 };
+
+/** The time an entry written now would get, kept as text (a Date would cut the microseconds that order entries). */
+export async function stamp(ex: Executor): Promise<string> {
+  if (clockIsVirtual()) return clockNow().toISOString();
+  const [row] = (await ex.execute(sql`SELECT clock_timestamp()::text AS t`)) as unknown as { t: string }[];
+  return row!.t;
+}
 
 /** One activity entry for the current actor, on the caller's executor (same transaction as the change). */
 export async function record(ex: Executor, e: ActivityInput): Promise<string> {
@@ -33,7 +42,7 @@ export async function record(ex: Executor, e: ActivityInput): Promise<string> {
     .values({
       // clock_timestamp(), not now(): entries of one transaction keep the order they were written in.
       // The development clock's time instead while it's on (clock.ts).
-      time: clockIsVirtual() ? clockNow() : sql`clock_timestamp()`,
+      time: e.time ? sql`${e.time}::timestamptz` : clockIsVirtual() ? clockNow() : sql`clock_timestamp()`,
       actorType: actor.type,
       actorId: actor.id,
       actorLabel: actor.label,

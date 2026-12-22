@@ -133,6 +133,11 @@ const WHAT: Record<ActivityAction, (d: D, time: string) => string> = {
   "alert.close": (d) => `All clear: ${alertText(d)}`,
   "alert.ack": (d) => `Seen: ${alertText(d)}`,
   "batch.ungraduate": (d) => T.putBack(String((d.plant as { name?: string } | undefined)?.name ?? "")),
+  "change.undo": (d) => {
+    const undoes = (d.undoes as { action?: string } | undefined)?.action ?? "";
+    const place = (d.to as { label?: string } | null | undefined)?.label;
+    return T.undone(undoes, { place, stage: d.stage ? stage(d.stage) : undefined });
+  },
   "settings.update": (d, time) => {
     // Extras are logged as flat keys: "extras.costs": [false, true].
     const c = (d.changes ?? {}) as Record<string, [unknown, unknown]>;

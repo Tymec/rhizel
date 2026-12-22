@@ -361,6 +361,19 @@ function parentsFirst(rows: Record<string, unknown>[]): Record<string, unknown>[
 }
 
 const BATCH = 200;
+
+/**
+ * An Activity row already here is kept, but an undo it doesn't know of is added: the data restored is as it was after
+ * the undo. The other way round (undone here, not in the backup) the mark stays: it is part of this Rhizel's log.
+ */
+async function keepUndone(tx: Executor, rows: Record<string, unknown>[]): Promise<void> {
+  for (const r of rows)
+    if (r.undone_by)
+      await tx.execute(
+        sql`UPDATE activity SET undone_by = ${r.undone_by}::uuid WHERE id = ${r.id}::uuid AND undone_by IS NULL`,
+      );
+}
+
 const tableName = (t: PgTable) => getTableName(t);
 /** Tables restored over what this Rhizel already has (built-in species, its default settings): the backup wins. */
 const PK: Record<string, string> = { species: "id", settings: "key" };
@@ -383,6 +396,7 @@ async function insertAll(tx: Executor, data: BackupData): Promise<Record<string,
         : undefined;
     try {
       await insertRows(tx, name, tableName(src.table), rows, conflict);
+      if (name === "activity") await keepUndone(tx, rows);
     } catch (err) {
       if (err instanceof HttpError) throw err;
       // A constraint or type the row breaks (class 22 / 23): the backup's fault, not the server's.
@@ -492,11 +506,13 @@ export async function restoreBackup(db: Db, config: Config, lock: BackupLock, fi
           counts = await insertAll(tx, data);
           await applyMigrations(tx, manifest.migration + 1, current);
           // Feedback here replaces the backup's copy of the same id, as a same-migration restore keeps it.
-          for (const l of local)
+          for (const l of local) {
             await insertRows(tx, l.table, l.table, l.rows, {
               pk: l.pk,
               mode: l.table === tableName(s.feedback) ? "update" : "nothing",
             });
+            if (l.table === tableName(s.activity)) await keepUndone(tx, l.rows);
+          }
         }
         // A backup from before seed life (or with built-ins edited back then) gets it from the built-in files.
         await fillMissingKeys(tx, config.speciesDir);

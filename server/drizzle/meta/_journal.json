@@ -253,6 +253,13 @@
       "when": 1797963887205,
       "tag": "0035_level_fault_alert",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797966966721,
+      "tag": "0036_activity_undo",
+      "breakpoints": true
     }
   ]
 }

@@ -1,21 +1,34 @@
-import type {
-  ActivityAction,
-  ActivityEntry,
-  ActivityPage,
-  ActivityQuery,
-  ActorType,
-  TimelineEvent,
+import {
+  type ActivityAction,
+  type ActivityEntry,
+  type ActivityPage,
+  type ActivityQuery,
+  type ActorType,
+  type EntryUndo,
+  isUndoAction,
+  type TimelineEvent,
+  UNDO_ACTIONS,
+  UNDO_MESSAGES,
 } from "@rhizel/shared";
 import { and, count, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { Config } from "../config.js";
 import { type Executor, isUuid } from "../db/client.js";
 import { decodeCursor, encodeCursor } from "../db/cursor.js";
 import { activity, equipment, location, plant, seedBatch, species, system, vessel } from "../db/schema.js";
+import { NotFoundError } from "../errors.js";
 import { timezoneFor } from "../settings/service.js";
+import { cheapBlock, isUndoEntry, partsOf } from "./undoable.js";
+import type { ActivityRow as Row } from "./undone.js";
 
-type Row = typeof activity.$inferSelect;
+type UndoFields = Pick<ActivityEntry, "undo" | "undone" | "undoes">;
 
-const toEntry = (r: Row): ActivityEntry => ({
+/** The ids an undo works with stay here: `data.undo` of a change is for the server (a bring back's is a flag). */
+function publicData(data: unknown): Record<string, unknown> {
+  const { undo, ...rest } = data as Record<string, unknown>;
+  return typeof undo === "object" ? rest : (data as Record<string, unknown>);
+}
+
+const toEntry = (r: Row, undo: UndoFields): ActivityEntry => ({
   id: r.id,
   time: r.time.toISOString(),
   actor: { type: r.actorType as ActorType, id: r.actorId, label: r.actorLabel },
@@ -23,10 +36,76 @@ const toEntry = (r: Row): ActivityEntry => ({
   target: r.targetType && r.targetId ? { type: r.targetType, id: r.targetId, label: r.targetLabel ?? "" } : null,
   entry: r.entryType && r.entryId ? { type: r.entryType, id: r.entryId } : null,
   place_id: r.placeId,
-  data: r.data as Record<string, unknown>,
+  data: publicData(r.data),
   reason: (r.reason as Record<string, unknown> | null) ?? null,
   group_id: r.groupId,
+  ...undo,
 });
+
+/** What the entries say about undo, in two queries for a whole page. Cheap checks only: the check sheet has the rest. */
+async function undoFields(db: Executor, rows: Row[]): Promise<Map<string, UndoFields>> {
+  const groupIds = [...new Set(rows.map((r) => r.groupId).filter((g): g is string => g !== null))];
+  const by = [...new Set(rows.map((r) => r.undoneBy).filter((u): u is string => u !== null))];
+  const [mates, undoers] = await Promise.all([
+    groupIds.length
+      ? db
+          .select()
+          .from(activity)
+          .where(and(inArray(activity.groupId, groupIds), inArray(activity.action, [...UNDO_ACTIONS])))
+      : [],
+    by.length ? db.select().from(activity).where(inArray(activity.id, by)) : [],
+  ]);
+  const groups = new Map<string, Row[]>(groupIds.map((g) => [g, mates.filter((m) => m.groupId === g)]));
+  const undoer = new Map(undoers.map((u) => [u.id, u]));
+  const out = new Map<string, UndoFields>();
+  for (const r of rows) {
+    const group = (r.groupId && groups.get(r.groupId)) || [r];
+    const u = r.undoneBy ? undoer.get(r.undoneBy) : undefined;
+    // A graduation's own part can be back while a seedling stayed a plant.
+    const partly =
+      r.undoneBy !== null &&
+      r.action === "batch.graduate" &&
+      group.some((m) => m.action === "plant.create" && !m.undoneBy);
+    const undoes = (r.data as { undoes?: { id: string; action: ActivityAction } }).undoes;
+    out.set(r.id, {
+      undo: entryUndo(r, group, partly),
+      undone: u
+        ? {
+            entry_id: u.id,
+            time: u.time.toISOString(),
+            actor: { type: u.actorType as ActorType, label: u.actorLabel },
+            ...(partly && { partly: true as const }),
+          }
+        : null,
+      undoes: undoes ?? null,
+    });
+  }
+  return out;
+}
+
+function entryUndo(r: Row, group: Row[], partly: boolean): EntryUndo | null {
+  if (isUndoEntry(r)) return { can: false, why: UNDO_MESSAGES.isUndo };
+  if (!isUndoAction(r.action)) return null;
+  if (r.undoneBy && !partly) return { can: false, why: UNDO_MESSAGES.already };
+  const block = cheapBlock(r, group);
+  if (block) return { can: false, why: block.why };
+  return { can: true, together: partsOf(group).filter((m) => !cheapBlock(m, group)).length };
+}
+
+async function toEntries(db: Executor, rows: Row[]): Promise<ActivityEntry[]> {
+  const undo = await undoFields(db, rows);
+  return withLiveTargets(
+    db,
+    rows.map((r) => toEntry(r, undo.get(r.id)!)),
+  );
+}
+
+/** One entry, for the details panel and the links between a change and its undo. */
+export async function getActivityEntry(db: Executor, id: string): Promise<ActivityEntry> {
+  const [row] = isUuid(id) ? await db.select().from(activity).where(eq(activity.id, id)) : [];
+  if (!row) throw new NotFoundError(UNDO_MESSAGES.gone);
+  return (await toEntries(db, [row]))[0]!;
+}
 
 /** Newest first, filtered; `next` is the cursor for the page after this one. */
 export async function listActivity(db: Executor, config: Config, q: ActivityQuery): Promise<ActivityPage> {
@@ -68,9 +147,9 @@ export async function listActivity(db: Executor, config: Config, q: ActivityQuer
     groups[key][c.action as ActivityAction] = c.n;
   }
   return {
-    entries: await withLiveTargets(
+    entries: await toEntries(
       db,
-      page.map((r) => toEntry(r.row)),
+      page.map((r) => r.row),
     ),
     next: rows.length > q.limit && last ? encodeCursor(last.cursor, last.row.id) : null,
     groups,

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { chmod, mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -63,6 +64,10 @@ async function seedEverything() {
   const mother = await a.plant({ type: "site", id: sys.sites[0]!.id }, { name: "Mother" });
   const child = await a.plant(null, { name: "Cutting", origin: "cutting", parent_plant_id: mother.id });
   await post(`/api/plants/${mother.id}/stage`, { stage: "flowering" });
+  // A stage set by mistake and undone: the entry carries its mark.
+  await post(`/api/plants/${mother.id}/stage`, { stage: "fruiting" });
+  const [fruiting] = (await a.ok("GET", "/api/activity?limit=1")).entries;
+  await post(`/api/activity/${fruiting.id}/undo`, {});
   await post(`/api/plants/${mother.id}/recovery`, { action: "start" });
   await post(`/api/plants/${mother.id}/harvests`, { weight_g: 40 });
   const issue = await post(`/api/plants/${mother.id}/health-issues`, { kind: "pest", name: "Aphids", severity: "low" });
@@ -496,6 +501,14 @@ describe("restore", () => {
     // This Rhizel once had the same data (deleted since): its add-only log still has some of the backup's entries.
     const [old] = await src.db.select().from(activity).limit(1);
     await dst.db.insert(activity).values(old!);
+    // One of them was undone after this Rhizel's copy, one was undone here only.
+    const undone = (await src.db.select().from(activity)).find((r) => r.undoneBy)!;
+    const hereOnly = randomUUID();
+    const [plain] = (await src.db.select().from(activity)).filter((r) => r.id !== old!.id && !r.undoneBy);
+    await dst.db.insert(activity).values([
+      { ...undone, undoneBy: null },
+      { ...plain!, undoneBy: hereOnly },
+    ]);
     // Node values in Timescale hypertables (with their policies) are dropped and made again by the restore.
     await dst.db.execute(sql`INSERT INTO node (id, role) VALUES ('rz-unit-a1b2c3', 'unit')`);
     await dst.db.execute(
@@ -547,6 +560,9 @@ describe("restore", () => {
       if (name === "activity") {
         const ids = new Set(got.activity!.map((r) => r.id));
         expect(want.activity!.filter((r) => !ids.has(r.id))).toEqual([]);
+        const mark = (id: string) => got.activity!.find((r) => r.id === id)!.undone_by;
+        expect(mark(undone.id)).toBe(undone.undoneBy);
+        expect(mark(plain!.id)).toBe(hereOnly);
       } else if (name === "samples_hourly" || name === "ext_samples_hourly") {
         // The restore rolls the raw values up again, which can add hours the source hadn't rolled up yet.
         for (const row of want[name]!) expect(got[name]).toContainEqual(row);

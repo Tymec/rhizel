@@ -10,21 +10,11 @@ import {
 } from "@rhizel/shared";
 import { and, asc, desc, eq, gt, inArray, isNull, lt, ne, notInArray, or, type SQL } from "drizzle-orm";
 import { changes, record } from "../activity/record.js";
+import { type ActivityRow, markUndone, newestEntry, undoesRef } from "../activity/undone.js";
 import { ensureTemplateRules } from "../care/rules.js";
 import { clockNow } from "../clock.js";
 import type { Db, Executor, Tx } from "../db/client.js";
-import {
-  activity,
-  careRule,
-  healthIssue,
-  placement,
-  plant,
-  seedBatch,
-  site,
-  system,
-  task,
-  vessel,
-} from "../db/schema.js";
+import { careRule, healthIssue, placement, plant, seedBatch, site, system, task, vessel } from "../db/schema.js";
 import { ConflictError } from "../errors.js";
 import { pruneServesOf } from "../gear/equipment.js";
 import { reachChanged } from "../gear/reach.js";
@@ -44,7 +34,7 @@ const ENDED_NOTE = "plant ended";
 type PlantRow = typeof plant.$inferSelect;
 type PlacementRow = typeof placement.$inferSelect;
 
-type OldPlace = {
+export type OldPlace = {
   row: PlacementRow;
   target: PlacementTarget;
   /** The system or vessel it is in. */
@@ -55,17 +45,32 @@ type OldPlace = {
   revives: boolean;
 };
 
-/** The placement ending closed; null when the plant wasn't placed then. `lock` holds the place until commit. */
-async function oldPlaceOf(db: Executor, row: PlantRow, lock = false): Promise<OldPlace | null> {
+/**
+ * The placement that closed when the plant left it at `leftAt` (it ended, or moved on), and what became of the place
+ * since; null when it wasn't placed then. `lock` holds the place until commit.
+ */
+export async function oldPlaceOf(
+  db: Executor,
+  plantId: string,
+  leftAt: Date,
+  opts: { lock?: boolean; placementId?: string } = {},
+): Promise<OldPlace | null> {
+  const lock = !!opts.lock;
   const [closed] = await db
     .select()
     .from(placement)
-    .where(and(eq(placement.plantId, row.id), eq(placement.validTo, row.endedAt!)))
+    .where(
+      and(
+        eq(placement.plantId, plantId),
+        eq(placement.validTo, leftAt),
+        opts.placementId ? eq(placement.id, opts.placementId) : undefined,
+      ),
+    )
     .orderBy(desc(placement.validFrom))
     .limit(1);
   if (!closed) return null;
   // Plants that already shared the pot or vessel with this one. A start can be backdated to when the plant was bought,
-  // so one added after the ending is never among them.
+  // so one added after it left is never among them.
   const sharedWith = (home: SQL) =>
     db
       .select({ id: placement.plantId })
@@ -74,8 +79,8 @@ async function oldPlaceOf(db: Executor, row: PlantRow, lock = false): Promise<Ol
       .where(
         and(
           home,
-          lt(plant.createdAt, row.endedAt!),
-          lt(placement.validFrom, row.endedAt!),
+          lt(plant.createdAt, leftAt),
+          lt(placement.validFrom, leftAt),
           or(isNull(placement.validTo), gt(placement.validTo, closed.validFrom)),
         ),
       );
@@ -83,8 +88,8 @@ async function oldPlaceOf(db: Executor, row: PlantRow, lock = false): Promise<Ol
   const usedSince = (home: SQL) =>
     and(
       home,
-      ne(placement.plantId, row.id),
-      or(isNull(placement.validTo), gt(placement.validTo, row.endedAt!)),
+      ne(placement.plantId, plantId),
+      or(isNull(placement.validTo), gt(placement.validTo, leftAt)),
       notInArray(placement.plantId, sharedWith(home)),
     );
 
@@ -100,7 +105,7 @@ async function oldPlaceOf(db: Executor, row: PlantRow, lock = false): Promise<Ol
         .where(usedSince(eq(placement.vesselId, v.id)))
         .limit(1);
       const batches = await db.select().from(seedBatch).where(eq(seedBatch.vesselId, v.id));
-      const sown = batches.some((b) => b.status === "active" || (b.doneAt !== null && b.doneAt > row.endedAt!));
+      const sown = batches.some((b) => b.status === "active" || (b.doneAt !== null && b.doneAt > leftAt));
       revives = !plants && !sown;
       gone = !revives;
     }
@@ -134,7 +139,7 @@ async function oldPlaceOf(db: Executor, row: PlantRow, lock = false): Promise<Ol
     .innerJoin(plant, eq(plant.id, placement.plantId))
     .where(
       and(
-        ne(placement.plantId, row.id),
+        ne(placement.plantId, plantId),
         isNull(placement.validTo),
         grid ? eq(placement.siteId, spot.id) : usedSince(inPot),
       ),
@@ -164,7 +169,7 @@ export async function bringBackOptions(db: Db, id: string): Promise<BringBackOpt
   return db.transaction(async (tx) => {
     const row = await lockPlant(tx, id);
     if (row.status === "alive") throw new ConflictError(BRING_BACK_MESSAGES.alive);
-    const old = await oldPlaceOf(tx, row);
+    const old = await oldPlaceOf(tx, id, row.endedAt!);
     return {
       old_place: old && {
         target: old.target,
@@ -206,13 +211,7 @@ async function revive(tx: Tx, old: OldPlace): Promise<void> {
 }
 
 /** Reopens the issues that ending resolved, not ones resolved before it or noted afterwards. */
-async function reopenIssues(tx: Tx, row: PlantRow): Promise<number> {
-  const [end] = await tx
-    .select({ data: activity.data })
-    .from(activity)
-    .where(and(eq(activity.action, "plant.end"), eq(activity.targetId, row.id)))
-    .orderBy(desc(activity.time))
-    .limit(1);
+async function reopenIssues(tx: Tx, row: PlantRow, end: ActivityRow | null): Promise<number> {
   const ids = (end?.data as { resolved_issues?: string[] } | undefined)?.resolved_issues ?? [];
   if (ids.length === 0) return 0;
   const issues = await tx
@@ -268,75 +267,89 @@ async function restartCare(
 /** Undoes ending a plant (`undo`: exactly), or brings it back later. Never moves another plant. */
 export async function bringBackPlant(db: Db, id: string, input: BringBackInput, timeZone: string): Promise<MoveResult> {
   return db.transaction(async (tx) => {
-    const row = await lockPlant(tx, id);
-    if (row.status === "alive") throw new ConflictError(BRING_BACK_MESSAGES.alive);
-    const now = clockNow();
-    const endedAt = row.endedAt!;
-    const at = new Date(Math.max(now.getTime(), endedAt.getTime()));
-    const old = await oldPlaceOf(tx, row, true);
-    const target = input.undo ? (old?.target ?? null) : (input.target ?? null);
-    const back = old && target && target.type === old.target.type && target.id === old.target.id ? old : null;
-
-    if (back) {
-      if (back.gone) throw new ConflictError(BRING_BACK_MESSAGES.placeGone);
-      if (back.takenBy) throw new ConflictError(OCCUPANCY_MESSAGES.siteTaken(back.label, back.takenBy));
-      if (back.revives) await revive(tx, back);
-    }
-    let room: string | null = null;
-    if (target) room = (await assertPlaceable(tx, target)).location_id;
-
-    await tx.update(plant).set({ status: "alive", endedAt: null, endReason: null }).where(eq(plant.id, id));
-    if (input.undo) {
-      // The same placement opens again, so the history reads as if it never ended.
-      if (old) await tx.update(placement).set({ validTo: null }).where(eq(placement.id, old.row.id));
-    } else if (target) {
-      await tx.insert(placement).values({
-        plantId: id,
-        siteId: target.type === "site" ? target.id : null,
-        vesselId: target.type === "vessel" ? target.id : null,
-        validFrom: at,
-      });
-      await pruneServesOf(tx, "plant", [id], room!);
-    }
-    const reopened = input.undo ? await reopenIssues(tx, row) : 0;
-    const view = await getPlantView(tx, id);
-    if (!input.undo) {
-      const revived = back?.revives
-        ? [{ type: back.target.type === "vessel" ? ("vessel" as const) : ("system" as const), id: back.homeId }]
-        : [];
-      await restartCare(tx, [{ type: "plant", id }, ...revived], now, timeZone);
-    }
-    await record(tx, {
-      action: "plant.bring_back",
-      target: plantRef(view),
-      placeId: view.placement?.location_id ?? null,
-      data: {
-        changes: { status: [row.status, "alive"] },
-        undo: !!input.undo,
-        status: row.status,
-        reason: row.endReason,
-        ended_at: endedAt.toISOString(),
-        at: at.toISOString(),
-        to: whereRef(view.placement),
-        ...(reopened > 0 && { reopened }),
-      },
-    });
-    // Into another medium than it left (soil → LECA, …): it settles in, like after a move.
-    if (!input.undo && target && old && !back && row.tracking !== "display") {
-      const from = await mediumOf(
-        tx,
-        old.target.type === "vessel" ? { vessel_id: old.homeId } : { system_id: old.homeId },
-      );
-      const to = view.placement
-        ? await mediumOf(
-            tx,
-            view.placement.type === "vessel"
-              ? { vessel_id: view.placement.vessel_id }
-              : { system_id: view.placement.system_id },
-          )
-        : null;
-      if (from && to && from !== to) await startRecovery(tx, id, { at, reason: "medium_change" });
-    }
+    await bringBackIn(tx, id, input, timeZone);
     return { plant: await getPlantView(tx, id), emptied_vessel: null };
   });
+}
+
+/** `bringBackPlant` inside the caller's transaction. With `undo` the ending's entry is marked undone by the new one. */
+export async function bringBackIn(
+  tx: Tx,
+  id: string,
+  input: BringBackInput,
+  timeZone: string,
+): Promise<{ entryId: string; old: OldPlace | null; reopened: number }> {
+  const row = await lockPlant(tx, id);
+  if (row.status === "alive") throw new ConflictError(BRING_BACK_MESSAGES.alive);
+  const now = clockNow();
+  const endedAt = row.endedAt!;
+  const at = new Date(Math.max(now.getTime(), endedAt.getTime()));
+  const old = await oldPlaceOf(tx, id, endedAt, { lock: true });
+  const target = input.undo ? (old?.target ?? null) : (input.target ?? null);
+  const back = old && target && target.type === old.target.type && target.id === old.target.id ? old : null;
+
+  if (back) {
+    if (back.gone) throw new ConflictError(BRING_BACK_MESSAGES.placeGone);
+    if (back.takenBy) throw new ConflictError(OCCUPANCY_MESSAGES.siteTaken(back.label, back.takenBy));
+    if (back.revives) await revive(tx, back);
+  }
+  let room: string | null = null;
+  if (target) room = (await assertPlaceable(tx, target)).location_id;
+
+  await tx.update(plant).set({ status: "alive", endedAt: null, endReason: null }).where(eq(plant.id, id));
+  if (input.undo) {
+    // The same placement opens again, so the history reads as if it never ended.
+    if (old) await tx.update(placement).set({ validTo: null }).where(eq(placement.id, old.row.id));
+  } else if (target) {
+    await tx.insert(placement).values({
+      plantId: id,
+      siteId: target.type === "site" ? target.id : null,
+      vesselId: target.type === "vessel" ? target.id : null,
+      validFrom: at,
+    });
+    await pruneServesOf(tx, "plant", [id], room!);
+  }
+  const ending = input.undo ? await newestEntry(tx, "plant.end", id) : null;
+  const reopened = input.undo ? await reopenIssues(tx, row, ending) : 0;
+  const view = await getPlantView(tx, id);
+  if (!input.undo) {
+    const revived = back?.revives
+      ? [{ type: back.target.type === "vessel" ? ("vessel" as const) : ("system" as const), id: back.homeId }]
+      : [];
+    await restartCare(tx, [{ type: "plant", id }, ...revived], now, timeZone);
+  }
+  const entryId = await record(tx, {
+    action: "plant.bring_back",
+    target: plantRef(view),
+    placeId: view.placement?.location_id ?? null,
+    data: {
+      changes: { status: [row.status, "alive"] },
+      undo: !!input.undo,
+      status: row.status,
+      reason: row.endReason,
+      ended_at: endedAt.toISOString(),
+      at: at.toISOString(),
+      to: whereRef(view.placement),
+      ...(reopened > 0 && { reopened }),
+      ...undoesRef(ending),
+    },
+  });
+  if (ending) await markUndone(tx, ending.id, entryId);
+  // Into another medium than it left (soil → LECA, …): it settles in, like after a move.
+  if (!input.undo && target && old && !back && row.tracking !== "display") {
+    const from = await mediumOf(
+      tx,
+      old.target.type === "vessel" ? { vessel_id: old.homeId } : { system_id: old.homeId },
+    );
+    const to = view.placement
+      ? await mediumOf(
+          tx,
+          view.placement.type === "vessel"
+            ? { vessel_id: view.placement.vessel_id }
+            : { system_id: view.placement.system_id },
+        )
+      : null;
+    if (from && to && from !== to) await startRecovery(tx, id, { at, reason: "medium_change" });
+  }
+  return { entryId, old, reopened };
 }

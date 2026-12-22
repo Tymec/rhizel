@@ -409,10 +409,16 @@ async function roomsOf(tx: Executor, serves: Serve[]): Promise<Map<string, strin
 
 /**
  * A system, vessel or plant moved rooms: equipment left in another room stops serving it. A system or vessel takes the
- * plants placed in it along, so their picks by equipment left behind go too (a pick never crosses rooms).
+ * plants placed in it along, so their picks by equipment left behind go too (a pick never crosses rooms). Returns the
+ * equipment that lost a pick, so a move can be undone.
  */
-export async function pruneServesOf(tx: Executor, type: "system" | "vessel" | "plant", ids: string[], roomId: string) {
-  if (ids.length === 0) return;
+export async function pruneServesOf(
+  tx: Executor,
+  type: "system" | "vessel" | "plant",
+  ids: string[],
+  roomId: string,
+): Promise<string[]> {
+  if (ids.length === 0) return [];
   const elsewhere = tx.select({ id: equipment.id }).from(equipment).where(ne(equipment.locationId, roomId));
   const drop = async (t: ServeTarget, targets: string[]) =>
     targets.length === 0
@@ -447,10 +453,9 @@ export async function pruneServesOf(tx: Executor, type: "system" | "vessel" | "p
       inside.map((p) => p.id),
     )),
   ];
-  await syncPeriods(
-    tx,
-    dropped.map((d) => d.id),
-  );
+  const lost = [...new Set(dropped.map((d) => d.id))];
+  await syncPeriods(tx, lost);
+  return lost;
 }
 
 /**
