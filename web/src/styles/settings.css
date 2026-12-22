@@ -1517,13 +1517,14 @@ button.offline-line {
 }
 
 /* "Did it show up?" and its help in a device's sheet, and the Samsung Internet setup steps (style guide §6). */
-fieldset.kit-card {
+.showed-up,
+.showed-up-help {
   margin: 0;
   padding: 0;
   border: 0;
   min-width: 0;
 }
-fieldset.showed-up {
+.showed-up {
   display: grid;
   gap: 8px;
   padding: 14px;
