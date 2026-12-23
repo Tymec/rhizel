@@ -1,3 +1,4 @@
+import { NODE_ID_RE } from "@rhizel/protocol";
 import { z } from "zod";
 
 export const PHOTO_OWNER_TYPES = [
@@ -10,6 +11,8 @@ export const PHOTO_OWNER_TYPES = [
   "packet",
   "purchase",
   "equipment",
+  "node",
+  "product",
 ] as const;
 export type PhotoOwnerType = (typeof PHOTO_OWNER_TYPES)[number];
 
@@ -20,7 +23,14 @@ export const PHOTO_LIMITS = {
   types: ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"],
 } as const;
 
-export const PhotoQuerySchema = z.object({ owner_type: z.enum(PHOTO_OWNER_TYPES), owner_id: z.uuid() });
+/** A node's id is its own text ("rz-unit-a1b2c3"); everything else that owns photos has a uuid. */
+export const isPhotoOwnerId = (type: PhotoOwnerType, id: string) =>
+  type === "node" ? NODE_ID_RE.test(id) : z.uuid().safeParse(id).success;
+export const PHOTO_OWNER_ID_MESSAGE = "That isn't an id of this kind of thing";
+
+export const PhotoQuerySchema = z
+  .object({ owner_type: z.enum(PHOTO_OWNER_TYPES), owner_id: z.string().max(100) })
+  .refine((q) => isPhotoOwnerId(q.owner_type, q.owner_id), { path: ["owner_id"], message: PHOTO_OWNER_ID_MESSAGE });
 export const PhotoPatchSchema = z.object({ caption: z.string().trim().max(500).nullable() });
 
 export type Photo = {

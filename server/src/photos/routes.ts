@@ -3,7 +3,9 @@ import { join } from "node:path";
 import multipart from "@fastify/multipart";
 import {
   GalleryQuerySchema,
+  isPhotoOwnerId,
   PHOTO_LIMITS,
+  PHOTO_OWNER_ID_MESSAGE,
   PHOTO_OWNER_TYPES,
   type PhotoOwnerType,
   PhotoPatchSchema,
@@ -46,11 +48,12 @@ export const photoRoutes: FastifyPluginAsyncZod = async (app) => {
     const parsed = z
       .object({
         owner_type: z.enum(PHOTO_OWNER_TYPES),
-        owner_id: z.uuid(),
+        owner_id: z.string().max(100),
         caption: z.string().trim().max(500).optional(),
         /** When it was taken, for a photo queued offline; the file's own date wins. */
         taken_at: z.iso.datetime({ offset: true }).optional(),
       })
+      .refine((f) => isPhotoOwnerId(f.owner_type, f.owner_id), { path: ["owner_id"], message: PHOTO_OWNER_ID_MESSAGE })
       .safeParse(fields);
     if (!parsed.success)
       throw new HttpError(400, "invalid_input", "Say what the photo belongs to", parsed.error.issues);

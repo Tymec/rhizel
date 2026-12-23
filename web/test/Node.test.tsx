@@ -529,3 +529,70 @@ describe("pot group", () => {
     expect(screen.queryByRole("region", { name: PG.group })).not.toBeInTheDocument();
   });
 });
+
+describe("node photos", () => {
+  const photo = {
+    id: "p1",
+    owner_type: "node",
+    owner_id: potView.id,
+    thumb_url: "/api/photos/p1/thumb",
+    full_url: "/api/photos/p1/full",
+    caption: "Wiring",
+    taken_at: "2026-11-24T10:00:00Z",
+    moved_from: null,
+  };
+  const routes = (view: unknown, list: unknown, extra: Record<string, unknown> = {}) => {
+    const searches: string[] = [];
+    mockApi({
+      [`GET /api/nodes/${potView.id}`]: view,
+      "GET /api/settings": { timezone: "UTC" },
+      "GET /api/photos": (_b: unknown, url: URL) => {
+        searches.push(url.search);
+        return list;
+      },
+      ...extra,
+    });
+    open();
+    return searches;
+  };
+
+  it("the strip is there before the first photo, with a way to add one", async () => {
+    const searches = routes(potView, []);
+    const section = await screen.findByRole("region", { name: strings.photos.title });
+    expect(await within(section).findByText(strings.photos.empty)).toBeInTheDocument();
+    expect(within(section).getByRole("button", { name: strings.photos.add })).toBeInTheDocument();
+    expect(searches[0]).toBe(`?owner_type=node&owner_id=${potView.id}`);
+  });
+
+  it("shows the node's photos with no See all", async () => {
+    routes(potView, [photo]);
+    const section = await screen.findByRole("region", { name: strings.photos.title });
+    expect(await within(section).findByRole("button", { name: "Wiring" })).toBeInTheDocument();
+    expect(within(section).queryByRole("link")).toBeNull();
+  });
+
+  it("adding one uploads it for this node", async () => {
+    const user = userEvent.setup();
+    routes(potView, [], { "POST /api/photos": { id: "new" } });
+    const section = await screen.findByRole("region", { name: strings.photos.title });
+    await user.click(within(section).getByRole("button", { name: strings.photos.add }));
+    const sheet = await screen.findByRole("dialog", { name: strings.photo.title });
+    await user.upload(
+      within(sheet).getByLabelText(strings.photo.choose),
+      new File(["x"], "node.jpg", { type: "image/jpeg" }),
+    );
+    await user.click(within(sheet).getByRole("button", { name: strings.photo.upload }));
+    const posted = () =>
+      vi.mocked(fetch).mock.calls.find(([u, init]) => String(u).endsWith("/api/photos") && init?.method === "POST");
+    await waitFor(() => expect(posted()).toBeDefined());
+    const form = posted()![1]!.body as FormData;
+    expect(form.get("owner_type")).toBe("node");
+    expect(form.get("owner_id")).toBe(potView.id);
+  });
+
+  it("a removed node has no strip", async () => {
+    routes({ ...potView, status: "removed" }, [photo]);
+    await screen.findByRole("heading", { name: "Monstera pot" });
+    expect(screen.queryByRole("region", { name: strings.photos.title })).toBeNull();
+  });
+});

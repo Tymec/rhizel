@@ -584,7 +584,8 @@ export const photo = pgTable(
   {
     id: id(),
     ownerType: text("owner_type").notNull(),
-    ownerId: uuid("owner_id").notNull(),
+    /** A uuid, except a node's photos: its id is text. */
+    ownerId: text("owner_id").notNull(),
     takenAt: ts("taken_at").notNull(),
     file: text("file").notNull(),
     thumb: text("thumb").notNull(),

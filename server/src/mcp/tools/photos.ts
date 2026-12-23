@@ -1,9 +1,9 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { GALLERY_KINDS, type PhotoOwnerType } from "@rhizel/shared";
+import { GALLERY_KINDS, NodeIdSchema, type PhotoOwnerType } from "@rhizel/shared";
 import { z } from "zod";
 import { currentActor } from "../../activity/context.js";
 import { invalid } from "../../errors.js";
-import { listGallery } from "../../photos/gallery.js";
+import { listGallery, listOwnPhotos } from "../../photos/gallery.js";
 import { ownerExists } from "../../photos/service.js";
 import type { McpDeps } from "../server.js";
 import { run } from "./result.js";
@@ -26,7 +26,7 @@ export function registerPhotoTools(server: McpServer, { db, config, photoTickets
     {
       title: "Add photo",
       description:
-        "Attach a photo file from the grower's computer to a plant, a seed batch, a system, a vessel or a piece of equipment (exactly one id). The file isn't sent through this tool: the answer has a one-time upload link (10 minutes, one photo) and a ready curl command for that path. Run the command in sh, bash or zsh on the computer where the file is (Linux or macOS); it prints the stored photo, and running it again prints the same photo. Only works for an assistant that can run commands there, with curl 7.76 or later. The server keeps the full photo as the app does and stores no location or other metadata. Changing and deleting photos stay in the app.",
+        "Attach a photo file from the grower's computer to a plant, a seed batch, a system, a vessel, a piece of equipment, a node or a shelf product (exactly one id). The file isn't sent through this tool: the answer has a one-time upload link (10 minutes, one photo) and a ready curl command for that path. Run the command in sh, bash or zsh on the computer where the file is (Linux or macOS); it prints the stored photo, and running it again prints the same photo. Only works for an assistant that can run commands there, with curl 7.76 or later. The server keeps the full photo as the app does and stores no location or other metadata. Changing and deleting photos stay in the app.",
       inputSchema: {
         path: z
           .string()
@@ -38,11 +38,13 @@ export function registerPhotoTools(server: McpServer, { db, config, photoTickets
         system_id: z.uuid().optional(),
         vessel_id: z.uuid().optional(),
         equipment_id: z.uuid().optional(),
+        node_id: NodeIdSchema.optional(),
+        product_id: z.uuid().optional(),
         caption: z.string().trim().max(500).optional(),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
-    ({ path, plant_id, batch_id, system_id, vessel_id, equipment_id, caption }) =>
+    ({ path, plant_id, batch_id, system_id, vessel_id, equipment_id, node_id, product_id, caption }) =>
       run(async () => {
         const owners = (
           [
@@ -51,10 +53,14 @@ export function registerPhotoTools(server: McpServer, { db, config, photoTickets
             ["system", system_id],
             ["vessel", vessel_id],
             ["equipment", equipment_id],
+            ["node", node_id],
+            ["product", product_id],
           ] as [PhotoOwnerType, string | undefined][]
         ).filter(([, id]) => id);
         if (owners.length !== 1)
-          throw invalid("Give exactly one of plant_id, batch_id, system_id, vessel_id or equipment_id");
+          throw invalid(
+            "Give exactly one of plant_id, batch_id, system_id, vessel_id, equipment_id, node_id or product_id",
+          );
         const [owner_type, owner_id] = owners[0] as [PhotoOwnerType, string];
         if (!ABSOLUTE.test(path))
           throw invalid("Give the file's full path, starting with / (Linux or macOS), not a relative one");
@@ -84,20 +90,30 @@ export function registerPhotoTools(server: McpServer, { db, config, photoTickets
     {
       title: "List photos",
       description:
-        "Photos newest first, at most one filter: a kind, or one plant, seed batch, system or vessel (a plant's photos include its notes' and health issues' photos). Each has its caption, when it was taken, what it belongs to, and moved_from. Page with before = the answer's next. Only lists: adding is add_photo; captions and deleting stay in the app.",
+        "Photos newest first, at most one filter: a kind, or one plant, seed batch, system, vessel, node or shelf product (a plant's photos include its notes' and health issues' photos). Node and product photos come only by their id: they aren't in the unfiltered list, as in the app's Gallery. Each has its caption, when it was taken, what it belongs to, and moved_from. Page with before = the answer's next. Only lists: adding is add_photo; captions and deleting stay in the app.",
       inputSchema: {
         plant_id: z.uuid().optional(),
         batch_id: z.uuid().optional(),
         system_id: z.uuid().optional(),
         vessel_id: z.uuid().optional(),
+        node_id: NodeIdSchema.optional(),
+        product_id: z.uuid().optional(),
         kind: z.enum(GALLERY_KINDS).optional().describe("All photos of one kind of thing"),
         before: z.string().max(200).optional().describe("The previous answer's next, for the following page"),
         limit: z.number().int().min(1).max(100).default(30),
       },
       annotations: READ,
     },
-    ({ plant_id, batch_id, system_id, vessel_id, kind, before, limit }) =>
+    ({ plant_id, batch_id, system_id, vessel_id, node_id, product_id, kind, before, limit }) =>
       run(async () => {
+        if (node_id || product_id) {
+          if ([plant_id, batch_id, system_id, vessel_id, node_id, product_id, kind].filter(Boolean).length > 1)
+            throw invalid("Pick one filter");
+          return listOwnPhotos(db, node_id ? { type: "node", id: node_id } : { type: "product", id: product_id! }, {
+            before,
+            limit,
+          });
+        }
         const page = await listGallery(db, config, {
           ...(kind ? { kind } : {}),
           ...(plant_id ? { plant: plant_id } : {}),

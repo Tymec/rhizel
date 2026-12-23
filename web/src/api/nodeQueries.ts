@@ -10,6 +10,7 @@ import type {
   NodePotPatch,
   NodeUpdate,
   NodeView,
+  Photo,
   SystemNodeCard,
   TemplateInput,
   TemplatePatch,
@@ -34,6 +35,13 @@ export const useNodes = (removed = false) =>
   });
 export const useNode = (id: string, enabled = true) =>
   useQuery({ queryKey: ["nodes", id], queryFn: () => apiFetch<NodeView>(`/api/nodes/${id}`), enabled, ...LIVE });
+
+/** A node's photos, newest first (not under the node keys: live updates would refetch them all the time). */
+export const useNodePhotos = (id: string) =>
+  useQuery({
+    queryKey: ["node-photos", id] as const,
+    queryFn: () => apiFetch<Photo[]>(`/api/photos?${new URLSearchParams({ owner_type: "node", owner_id: id })}`),
+  });
 export const useSystemNodes = (systemId: string) =>
   useQuery({
     queryKey: ["nodes", "system", systemId],

@@ -87,7 +87,11 @@ export async function withHeldPublishes<T>(
    * "ignore": a publish failing after the commit isn't thrown, for a change whose result must reach the caller (a
    * new password): the broker coming back resends every config.
    */
-  opts: { afterCommit?: "throw" | "ignore" } = {},
+  opts: {
+    afterCommit?: "throw" | "ignore";
+    /** Runs once the transaction committed, before anything is published: a failing publish can't skip it. */
+    committed?: (out: T) => Promise<unknown>;
+  } = {},
 ): Promise<T> {
   const held: Parameters<NodesRuntime["publish"]>[] = [];
   const holding: NodesRuntime = {
@@ -98,6 +102,7 @@ export async function withHeldPublishes<T>(
     },
   };
   const out = await db.transaction((tx) => work(tx, holding));
+  await opts.committed?.(out);
   let failed: unknown;
   for (const args of held) {
     try {

@@ -817,7 +817,7 @@ async function removeRoom(tx: Tx, id: string): Promise<{ name: string; removed: 
       OR EXISTS (SELECT 1 FROM vessel WHERE location_id = ${id}::uuid)
       OR EXISTS (SELECT 1 FROM equipment WHERE location_id = ${id}::uuid)
       OR EXISTS (SELECT 1 FROM purchase_share WHERE target_type = 'room' AND target_id = ${id}::uuid)
-      OR EXISTS (SELECT 1 FROM photo WHERE owner_id = ${id}::uuid) AS used`)) as unknown as { used: boolean }[];
+      OR EXISTS (SELECT 1 FROM photo WHERE owner_id = ${id}) AS used`)) as unknown as { used: boolean }[];
   if (used!.used) return { name: room.name, removed: false };
   await deleteLocationIn(tx, id);
   return { name: room.name, removed: true };

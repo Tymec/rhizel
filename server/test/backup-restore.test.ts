@@ -146,6 +146,7 @@ async function seedEverything() {
     },
   });
   // Gear: a product with a container, used on a care log; equipment serving the system.
+  await addPhoto(src, "rz-unit-5eed01", "wiring", "node");
   const nutrient = await post("/api/products", {
     name: "Grow A",
     product_role: "nutrient",
@@ -153,6 +154,7 @@ async function seedEverything() {
     size: 1000,
     dose_per_l: 2,
   });
+  await addPhoto(src, nutrient.id, "label", "product");
   await post("/api/maintenance", {
     scope_type: "system",
     scope_id: sys.id,
@@ -580,6 +582,9 @@ describe("restore", () => {
     expect(got.tasks!.filter((r) => r.scope_id === pen.id).map((r) => r.kind)).toEqual(["check"]);
     expect(got.photos!.filter((r) => r.owner_id === pen.id).map((r) => r.owner_type)).toEqual(["equipment"]);
     expect(pen.aliases).toEqual(["alpha", "beta"]);
+    const grow = got.products!.find((r) => r.name === "Grow A")!;
+    expect(got.photos!.filter((r) => r.owner_id === "rz-unit-5eed01").map((r) => r.owner_type)).toEqual(["node"]);
+    expect(got.photos!.filter((r) => r.owner_id === grow.id).map((r) => r.owner_type)).toEqual(["product"]);
     expect(got.species!.every((r) => r.aliases?.toString() === "alpha,beta")).toBe(true);
     expect(await photoFiles(dst.photoDir)).toEqual(await photoFiles(src.photoDir));
     for (const f of await photoFiles(src.photoDir))

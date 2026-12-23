@@ -2,6 +2,7 @@
 
 ## Coming next
 
+- Nodes and shelf products can have photos, for example how a node is wired or the dosing table on a label. Assistants can add and list them.
 - Opening Rhizel pages one after another in the same tab over plain HTTP no longer stalls for up to a minute now and then: a page you left lets go of its live connection.
 
 ## 0.7.0 — 2026-12-23

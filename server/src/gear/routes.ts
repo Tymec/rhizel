@@ -77,7 +77,9 @@ export const gearRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post("/api/products/:id/restore", { schema: { params: IdParams } }, async (req) =>
     restoreProduct(db, req.params.id, await today()),
   );
-  app.delete("/api/products/:id", { schema: { params: IdParams } }, async (req) => deleteProduct(db, req.params.id));
+  app.delete("/api/products/:id", { schema: { params: IdParams } }, async (req) =>
+    deleteProduct(db, app.config.photoDir, req.params.id),
+  );
 
   app.get("/api/affects", { schema: { querystring: AffectsQuerySchema } }, async (req) => affectsOf(db, req.query));
   app.get("/api/equipment/:id", { schema: { params: IdParams } }, async (req) =>

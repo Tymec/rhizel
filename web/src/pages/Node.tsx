@@ -19,6 +19,7 @@ import {
   useDetachNode,
   useIdentifyNode,
   useNode,
+  useNodePhotos,
   useRemoveNode,
   useTestLight,
   useUpdateNode,
@@ -43,6 +44,7 @@ import {
 import { PotGroup } from "../components/nodes/PotGroup";
 import { WakeEvery } from "../components/nodes/WakeEvery";
 import { OtherNames } from "../components/OtherNames";
+import { PhotoStrip } from "../components/photos/PhotoStrip";
 import { errorText, loadErrorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
@@ -120,6 +122,7 @@ function NodeDetail({ n, tz, wide = false }: { n: NodeView; tz: string; wide?: b
   const [calEntity, setCalEntity] = useState<EntityView | null>(null);
   const [chart, setChart] = useState<ChartSource | null>(null);
   const [showAllCal, setShowAllCal] = useState(false);
+  const photos = useNodePhotos(n.id);
   const detach = useDetachNode(n.id);
   const identify = useIdentifyNode(n.id);
   const settings = useSettings().data;
@@ -261,6 +264,15 @@ function NodeDetail({ n, tz, wide = false }: { n: NodeView; tz: string; wide?: b
       </section>
       <ChartSheet source={chart} sub={nodeName(n)} onClose={() => setChart(null)} />
     </>
+  );
+  // Always there, with Photo in its heading (the page has no menu). Removing a node deletes its photos.
+  const photosBlock = n.status !== "removed" && (
+    <PhotoStrip
+      photos={photos.data}
+      error={photos.error}
+      ownerName={nodeName(n)}
+      add={{ ownerType: "node", ownerId: n.id }}
+    />
   );
   const potBlock = (
     <>
@@ -482,6 +494,7 @@ function NodeDetail({ n, tz, wide = false }: { n: NodeView; tz: string; wide?: b
         <div className="node-cols">
           <div className="node-col stack">
             {sensorsBlock}
+            {photosBlock}
             {settingsBlock}
             {eventsBlock}
           </div>
@@ -495,6 +508,7 @@ function NodeDetail({ n, tz, wide = false }: { n: NodeView; tz: string; wide?: b
       ) : (
         <>
           {sensorsBlock}
+          {photosBlock}
           {potBlock}
           {settingsBlock}
           {calibrationsBlock}

@@ -267,6 +267,13 @@
       "when": 1797969861904,
       "tag": "0037_heat",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798034321211,
+      "tag": "0038_photo_node_product",
+      "breakpoints": true
     }
   ]
 }

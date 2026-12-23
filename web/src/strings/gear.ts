@@ -111,7 +111,8 @@ export const gear = {
       finish: "Finished, none left",
       restore: "Back on the shelf",
       delete: "Delete product",
-      deleteAsk: (name: string) => `Delete ${name}? This can't be undone.`,
+      deleteAsk: (name: string, photos = 0) =>
+        `Delete ${name}?${photos ? ` Its ${photos === 1 ? "photo goes" : "photos go"} too.` : ""} This can't be undone.`,
       deleteConfirm: "Delete",
       finishedNote: "Finished",
     },

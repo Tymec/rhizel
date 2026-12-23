@@ -19,6 +19,7 @@ import { clockNow } from "../clock.js";
 import { node } from "../db/schema.js";
 import { ConflictError, NotFoundError } from "../errors.js";
 import { notifyAlert } from "../notify/alerts.js";
+import { removePhotoFiles } from "../photos/store.js";
 import { scopeInfo } from "../rules/alerts.js";
 import { timezoneFor } from "../settings/service.js";
 import { adoptNode, updateNodeBindings, verifyBindings } from "./adopt.js";
@@ -177,7 +178,9 @@ export const nodeRoutes: FastifyPluginAsyncZod = async (app) => {
   app.delete("/api/nodes/:id", { schema: { params: Params } }, async (req, reply) => {
     const rt = requireRuntime(app.nodes);
     const tz = await timezoneFor(app.db, app.config);
-    await withHeldPublishes(app.db, rt, (tx, held) => removeNode(tx, held, req.params.id, tz));
+    await withHeldPublishes(app.db, rt, (tx, held) => removeNode(tx, held, req.params.id, tz), {
+      committed: (files) => removePhotoFiles(app.config.photoDir, files),
+    });
     return reply.code(204).send();
   });
 };
