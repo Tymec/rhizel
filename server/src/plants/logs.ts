@@ -7,20 +7,23 @@ import {
   type HealthScorePatch,
   harvestStats,
   recordHarvestIds,
+  type TimelineEvent,
   todayIn,
   type UseLine,
 } from "@rhizel/shared";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { JOURNAL_PURGE, withActor } from "../activity/context.js";
+import { withVia } from "../activity/query.js";
 import { type ActivityInput, changes, placeOf, record } from "../activity/record.js";
 import { when } from "../care/logs.js";
 import { clockMs, clockNow } from "../clock.js";
 import { harvestValueMinor, marketPricesBySpecies, priceOn } from "../costs/prices.js";
 import type { Db, Executor, Tx } from "../db/client.js";
-import { harvest, healthIssue, healthScore, journalEntry, plant, treatment } from "../db/schema.js";
-import { ConflictError, HttpError, isUniqueViolation, NotFoundError } from "../errors.js";
+import { harvest, healthIssue, healthScore, journalEntry, plant, seedBatch, treatment } from "../db/schema.js";
+import { ConflictError, HttpError, invalid, isUniqueViolation, NotFoundError } from "../errors.js";
 import { usesData, writeUses } from "../gear/uses.js";
 import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
+import { batchTarget } from "../propagation/batches.js";
 
 /** Logs go on any plant, ended ones included: a dead plant's last note is still history. */
 async function assertPlant(tx: Executor, id: string): Promise<void> {
@@ -474,13 +477,49 @@ export async function listHealthScores(db: Db, plantId: string) {
 
 // ----------------------------------------------------------------------------------------- journal
 
+/** What a note is about: a plant (its id) or a seed batch. */
+export type NoteOwner = string | { batchId: string };
+
+/** The owner an assistant named: a plant id or a batch id, never both. */
+export function noteOwner({ plant_id, batch_id }: { plant_id?: string; batch_id?: string }): NoteOwner {
+  if (plant_id && !batch_id) return plant_id;
+  if (batch_id && !plant_id) return { batchId: batch_id };
+  throw invalid("Give plant_id or batch_id, one of the two");
+}
+
+/** The note's owner as an activity target; throws when there's no such plant or batch. */
+export async function noteTarget(tx: Executor, owner: NoteOwner) {
+  if (typeof owner === "string") return plantTarget(tx, owner);
+  const [row] = await tx.select().from(seedBatch).where(eq(seedBatch.id, owner.batchId));
+  if (!row) throw new NotFoundError("No such seed batch");
+  return batchTarget(tx, row);
+}
+
+const notesOf = (owner: NoteOwner) =>
+  typeof owner === "string" ? eq(journalEntry.plantId, owner) : eq(journalEntry.batchId, owner.batchId);
+
+/** A batch's notes, newest first, shaped as the History shows a plant's. */
+export async function listBatchNotes(db: Db, batchId: string): Promise<TimelineEvent[]> {
+  const [row] = await db.select({ id: seedBatch.id }).from(seedBatch).where(eq(seedBatch.id, batchId));
+  if (!row) throw new NotFoundError("No such seed batch");
+  const rows = await db
+    .select()
+    .from(journalEntry)
+    .where(and(eq(journalEntry.batchId, batchId), isNull(journalEntry.deletedAt)))
+    .orderBy(desc(journalEntry.time), desc(journalEntry.id));
+  return withVia(
+    db,
+    rows.map((r) => ({ id: `journal:${r.id}`, kind: "journal", time: r.time.toISOString(), data: { text: r.text } })),
+  );
+}
+
 export async function addJournal(
   db: Db | Tx,
-  plantId: string,
+  owner: NoteOwner,
   input: { id?: string; at?: string; text: string },
 ): Promise<{ id: string }> {
   return db.transaction(async (tx) => {
-    const at = await plantTarget(tx, plantId);
+    const at = await noteTarget(tx, owner);
     // A note made offline brings its own id; a resend with the same key never gets here (offline/idempotency).
     if (
       input.id &&
@@ -489,7 +528,12 @@ export async function addJournal(
       throw new ConflictError("That note already exists");
     const [row] = await tx
       .insert(journalEntry)
-      .values({ ...(input.id ? { id: input.id } : {}), plantId, time: when(input.at), text: input.text })
+      .values({
+        ...(input.id ? { id: input.id } : {}),
+        ...(typeof owner === "string" ? { plantId: owner } : { batchId: owner.batchId }),
+        time: when(input.at),
+        text: input.text,
+      })
       .returning({ id: journalEntry.id })
       .catch((err: unknown) => {
         // Two notes racing for one client id: the second is told, not a server error.
@@ -506,11 +550,11 @@ export async function addJournal(
   });
 }
 
-export async function patchJournal(db: Db, plantId: string, entryId: string, input: { text?: string; at?: string }) {
+export async function patchJournal(db: Db, owner: NoteOwner, entryId: string, input: { text?: string; at?: string }) {
   const set: Partial<typeof journalEntry.$inferInsert> = {};
   if (input.text !== undefined) set.text = input.text;
   if (input.at !== undefined) set.time = new Date(input.at);
-  const where = and(eq(journalEntry.id, entryId), eq(journalEntry.plantId, plantId), isNull(journalEntry.deletedAt));
+  const where = and(eq(journalEntry.id, entryId), notesOf(owner), isNull(journalEntry.deletedAt));
   return db.transaction(async (tx) => {
     const [old] = await tx.select().from(journalEntry).where(where).for("update");
     if (!old) throw new NotFoundError("No such journal entry");
@@ -520,7 +564,7 @@ export async function patchJournal(db: Db, plantId: string, entryId: string, inp
     if (diff)
       await record(tx, {
         action: "journal.update",
-        ...(await plantTarget(tx, plantId)),
+        ...(await noteTarget(tx, owner)),
         entry: { type: "journal", id: old.id },
         data: { changes: diff },
       });
@@ -532,17 +576,17 @@ export async function patchJournal(db: Db, plantId: string, entryId: string, inp
 const JOURNAL_UNDO_MS = 86_400_000;
 
 /** Hides the entry so Undo can restore it with its photos; entries deleted over a day ago are purged. */
-export async function deleteJournal(db: Db, photoDir: string, plantId: string, entryId: string): Promise<void> {
+export async function deleteJournal(db: Db, photoDir: string, owner: NoteOwner, entryId: string): Promise<void> {
   await db.transaction(async (tx) => {
     const rows = await tx
       .update(journalEntry)
       .set({ deletedAt: clockNow() })
-      .where(and(eq(journalEntry.id, entryId), eq(journalEntry.plantId, plantId), isNull(journalEntry.deletedAt)))
+      .where(and(eq(journalEntry.id, entryId), notesOf(owner), isNull(journalEntry.deletedAt)))
       .returning();
     if (!rows.length) throw new NotFoundError("No such journal entry");
     await record(tx, {
       action: "journal.delete",
-      ...(await plantTarget(tx, plantId)),
+      ...(await noteTarget(tx, owner)),
       entry: { type: "journal", id: rows[0]!.id },
       data: { text: snippet(rows[0]!.text) },
     });
@@ -550,17 +594,17 @@ export async function deleteJournal(db: Db, photoDir: string, plantId: string, e
   await withActor(JOURNAL_PURGE, () => purgeDeletedJournal(db, photoDir, new Date(clockMs() - JOURNAL_UNDO_MS)));
 }
 
-export async function restoreJournal(db: Db, plantId: string, entryId: string): Promise<void> {
+export async function restoreJournal(db: Db, owner: NoteOwner, entryId: string): Promise<void> {
   await db.transaction(async (tx) => {
     const rows = await tx
       .update(journalEntry)
       .set({ deletedAt: null })
-      .where(and(eq(journalEntry.id, entryId), eq(journalEntry.plantId, plantId), isNotNull(journalEntry.deletedAt)))
+      .where(and(eq(journalEntry.id, entryId), notesOf(owner), isNotNull(journalEntry.deletedAt)))
       .returning();
     if (!rows.length) throw new NotFoundError("No such deleted journal entry");
     await record(tx, {
       action: "journal.restore",
-      ...(await plantTarget(tx, plantId)),
+      ...(await noteTarget(tx, owner)),
       entry: { type: "journal", id: rows[0]!.id },
       data: { text: snippet(rows[0]!.text) },
     });

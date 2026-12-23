@@ -795,7 +795,7 @@ describe("Harvest value", () => {
       time: "2026-11-20T10:00:00Z",
       data: { weight_g: 50, count: null, fruits_g: null, quality: null, note: null, record: false, value_minor: 350 },
     };
-    renderAt(<EntrySheet plantId={pid} event={event as never} onClose={() => {}} />, { path: "/", url: "/" });
+    renderAt(<EntrySheet owner={pid} event={event as never} onClose={() => {}} />, { path: "/", url: "/" });
     await user.click(await screen.findByRole("button", { name: strings.history.edit }));
     expect(screen.queryByTestId("harvest-value")).toBeNull();
     expect(screen.queryByRole("button", { name: strings.harvest.save })).toBeNull();
@@ -814,7 +814,7 @@ describe("Harvest value", () => {
     };
     onlineManager.setOnline(false);
     try {
-      renderAt(<EntrySheet plantId={pid} event={event as never} onClose={() => {}} />, { path: "/", url: "/" });
+      renderAt(<EntrySheet owner={pid} event={event as never} onClose={() => {}} />, { path: "/", url: "/" });
       await user.click(await screen.findByRole("button", { name: strings.history.edit }));
       expect(plain((await screen.findByTestId("harvest-value")).textContent)).toContain("3,50 zł");
       expect(screen.getByRole("button", { name: strings.harvest.save })).toBeInTheDocument();
@@ -838,7 +838,7 @@ describe("Harvest value", () => {
       time: "2026-11-20T10:00:00Z",
       data: { weight_g: 50, count: null, fruits_g: null, quality: null, note: null, record: false, value_minor: 350 },
     };
-    renderAt(<EntrySheet plantId={pid} event={event as never} onClose={() => {}} />, { path: "/", url: "/" });
+    renderAt(<EntrySheet owner={pid} event={event as never} onClose={() => {}} />, { path: "/", url: "/" });
     await user.click(await screen.findByRole("button", { name: strings.history.edit }));
     const value = await screen.findByTestId("harvest-value");
     await waitFor(() => expect(plain(value.textContent)).toContain(C.harvests.ownFigure));

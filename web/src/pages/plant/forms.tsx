@@ -19,6 +19,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useUndoCare } from "../../api/careQueries";
 import {
+  type NoteOwner,
   useAddHealthIssue,
   useAddJournal,
   useAddTreatment,
@@ -162,10 +163,10 @@ export function Failed({ error }: { error: unknown }) {
   ) : null;
 }
 
-export function NoteForm({ plantId, onDone }: { plantId: string; onDone: () => void }) {
-  const add = useSingleFlight(useAddJournal(plantId));
+export function NoteForm({ owner, onDone }: { owner: NoteOwner; onDone: () => void }) {
+  const add = useSingleFlight(useAddJournal(owner));
   const toast = useToast();
-  const undo = useUndoEntry(plantId);
+  const undo = useUndoEntry(owner);
   const undoQueued = useUndoCare();
   const [text, setText] = useState("");
   return (

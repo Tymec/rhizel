@@ -471,6 +471,8 @@ export const TIMELINE_KINDS = [
   "reading",
   "recovery_start",
   "recovery_end",
+  /** A seedling's graduation, shown when its seed batch has notes to point at. */
+  "graduated",
 ] as const;
 export type TimelineEvent = {
   id: string;

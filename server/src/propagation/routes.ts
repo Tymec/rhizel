@@ -1,6 +1,8 @@
 import {
   BatchCountSchema,
   GraduateSchema,
+  JournalInputSchema,
+  JournalPatchSchema,
   PacketInputSchema,
   PacketPatchSchema,
   PacketQuerySchema,
@@ -16,6 +18,8 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { scopeTimeline } from "../care/timeline.js";
 import { batchHeat } from "../gear/heatRecord.js";
+import { withIdempotency } from "../offline/idempotency.js";
+import { addJournal, deleteJournal, listBatchNotes, patchJournal, restoreJournal } from "../plants/logs.js";
 import { timezoneFor } from "../settings/service.js";
 import { addCount, createBatch, getBatchView, graduate, listBatches, patchBatch, ungraduate } from "./batches.js";
 import {
@@ -30,6 +34,7 @@ import {
 import { createVessel, getVesselView, listVessels, patchVessel } from "./vessels.js";
 
 const IdParams = z.object({ id: z.uuid() });
+const NoteParams = z.object({ id: z.uuid(), entryId: z.uuid() });
 
 export const propagationRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
@@ -53,6 +58,29 @@ export const propagationRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get("/api/seed-batches/:id", { schema: { params: IdParams } }, async (req) =>
     getBatchView(db, req.params.id, await tz()),
   );
+  // A batch's notes: the same entries as a plant's, owned by the batch.
+  app.get("/api/seed-batches/:id/journal", { schema: { params: IdParams } }, async (req) =>
+    listBatchNotes(db, req.params.id),
+  );
+  app.post(
+    "/api/seed-batches/:id/journal",
+    { schema: { params: IdParams, body: JournalInputSchema } },
+    async (req, reply) =>
+      withIdempotency(db, req, reply, 201, (ex) => addJournal(ex, { batchId: req.params.id }, req.body)),
+  );
+  app.patch(
+    "/api/seed-batches/:id/journal/:entryId",
+    { schema: { params: NoteParams, body: JournalPatchSchema } },
+    async (req) => patchJournal(db, { batchId: req.params.id }, req.params.entryId, req.body),
+  );
+  app.delete("/api/seed-batches/:id/journal/:entryId", { schema: { params: NoteParams } }, async (req, reply) => {
+    await deleteJournal(db, app.config.photoDir, { batchId: req.params.id }, req.params.entryId);
+    return reply.code(204).send();
+  });
+  app.post("/api/seed-batches/:id/journal/:entryId/restore", { schema: { params: NoteParams } }, async (req, reply) => {
+    await restoreJournal(db, { batchId: req.params.id }, req.params.entryId);
+    return reply.code(204).send();
+  });
   app.get("/api/seed-batches/:id/heat", { schema: { params: IdParams } }, async (req) =>
     batchHeat(db, req.params.id, await tz()),
   );

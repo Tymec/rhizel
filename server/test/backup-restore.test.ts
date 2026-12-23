@@ -52,6 +52,8 @@ async function seedEverything() {
   const annuum = await post("/api/packets", { species_id: "capsicum-annuum", count_kind: "unknown" });
   const batch = await post("/api/seed-batches", { vessel_id: vessel.id, packet_id: annuum.id, sown_count: 6 });
   await post(`/api/seed-batches/${batch.id}/counts`, { sprouted: 4, alive: 4 });
+  const batchNote = await post(`/api/seed-batches/${batch.id}/journal`, { text: "Lid off" });
+  await addPhoto(src, batchNote.id, "lid", "journal");
   const packet = await post("/api/packets", {
     species_id: "capsicum-chinense",
     cultivar: "Habanada",

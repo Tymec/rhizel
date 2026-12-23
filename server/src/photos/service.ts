@@ -23,7 +23,7 @@ import {
 } from "../db/schema.js";
 import { invalid } from "../errors.js";
 import { nodeRef } from "../nodes/service.js";
-import { plantTarget } from "../plants/logs.js";
+import { noteTarget, plantTarget } from "../plants/logs.js";
 import type { ProcessedImage } from "./process.js";
 import { removePhotoFiles } from "./store.js";
 
@@ -83,9 +83,16 @@ async function writeAtomic(path: string, data: Buffer) {
 /** What a photo belongs to, as an activity target: journal and health photos count for their plant. */
 export async function ownerTarget(tx: Executor, type: PhotoOwnerType, id: string) {
   if (type === "plant") return plantTarget(tx, id);
-  if (type === "journal" || type === "health_issue") {
-    const t = type === "journal" ? journalEntry : healthIssue;
-    const [r] = await tx.select({ plantId: t.plantId }).from(t).where(eq(t.id, id));
+  if (type === "journal") {
+    const [r] = await tx
+      .select({ plantId: journalEntry.plantId, batchId: journalEntry.batchId })
+      .from(journalEntry)
+      .where(eq(journalEntry.id, id));
+    if (r?.batchId) return noteTarget(tx, { batchId: r.batchId });
+    return r?.plantId ? plantTarget(tx, r.plantId) : { target: undefined, placeId: null };
+  }
+  if (type === "health_issue") {
+    const [r] = await tx.select({ plantId: healthIssue.plantId }).from(healthIssue).where(eq(healthIssue.id, id));
     return r ? plantTarget(tx, r.plantId) : { target: undefined, placeId: null };
   }
   if (type === "node") {

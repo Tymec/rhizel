@@ -243,6 +243,7 @@ export function useUndoCare() {
         else throw new Error(strings.offline.undoTooLate);
         invalidateCare(qc);
         void qc.invalidateQueries({ queryKey: ["plants"] });
+        if (note) void qc.invalidateQueries({ queryKey: ["batches"] });
         return;
       }
       const t = queuedTasks.get(ref.queued_id);

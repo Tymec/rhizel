@@ -154,7 +154,7 @@ describe("offline-only rules", () => {
   it("Undo on a note made offline takes it back out of the queue", async () => {
     mockApi({});
     onlineManager.setOnline(false);
-    renderAt(<NoteForm plantId={PLANT} onDone={() => {}} />, { path: "/", url: "/", client: client() });
+    renderAt(<NoteForm owner={PLANT} onDone={() => {}} />, { path: "/", url: "/", client: client() });
     await userEvent.type(screen.getByRole("textbox"), "Rooting");
     await userEvent.click(screen.getByRole("button", { name: strings.plant.noteSave }));
     await waitFor(async () => expect(await list()).toHaveLength(1));

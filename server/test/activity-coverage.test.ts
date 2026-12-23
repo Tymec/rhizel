@@ -128,6 +128,10 @@ const packetIn = async () =>
 const batchIn = async () =>
   (await api("POST", "/api/seed-batches", { vessel_id: await vesselIn(), packet_id: await packetIn(), sown_count: 10 }))
     .id as string;
+const withBatchNote = async () => {
+  const id = await batchIn();
+  return { id, entry: (await api("POST", `/api/seed-batches/${id}/journal`, { text: "Sown thin" })).id as string };
+};
 const customRule = async () => {
   const sys = await bucket();
   return {
@@ -571,6 +575,32 @@ const CASES: Record<string, Case> = {
     url: "/api/seed-batches",
     body: (i) => ({ vessel_id: i.v, packet_id: i.p, sown_count: 6 }),
     expect: ["batch.create"],
+  },
+  "POST /api/seed-batches/:id/journal": {
+    setup: async () => ({ id: await batchIn() }),
+    url: (i) => `/api/seed-batches/${i.id}/journal`,
+    body: { text: "First sprouts" },
+    expect: ["journal.add"],
+  },
+  "PATCH /api/seed-batches/:id/journal/:entryId": {
+    setup: withBatchNote,
+    url: (i) => `/api/seed-batches/${i.id}/journal/${i.entry}`,
+    body: { text: "Second tray" },
+    expect: ["journal.update"],
+  },
+  "DELETE /api/seed-batches/:id/journal/:entryId": {
+    setup: withBatchNote,
+    url: (i) => `/api/seed-batches/${i.id}/journal/${i.entry}`,
+    expect: ["journal.delete"],
+  },
+  "POST /api/seed-batches/:id/journal/:entryId/restore": {
+    setup: async () => {
+      const w = await withBatchNote();
+      await api("DELETE", `/api/seed-batches/${w.id}/journal/${w.entry}`);
+      return w;
+    },
+    url: (i) => `/api/seed-batches/${i.id}/journal/${i.entry}/restore`,
+    expect: ["journal.restore"],
   },
   "POST /api/packets": {
     url: "/api/packets",

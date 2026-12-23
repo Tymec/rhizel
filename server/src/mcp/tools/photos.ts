@@ -90,7 +90,7 @@ export function registerPhotoTools(server: McpServer, { db, config, photoTickets
     {
       title: "List photos",
       description:
-        "Photos newest first, at most one filter: a kind, or one plant, seed batch, system, vessel, node or shelf product (a plant's photos include its notes' and health issues' photos). Node and product photos come only by their id: they aren't in the unfiltered list, as in the app's Gallery. Each has its caption, when it was taken, what it belongs to, and moved_from. Page with before = the answer's next. Only lists: adding is add_photo; captions and deleting stay in the app.",
+        "Photos newest first, at most one filter: a kind, or one plant, seed batch, system, vessel, node or shelf product (a plant's photos include its notes' and health issues' photos, a batch's its notes'). Node and product photos come only by their id: they aren't in the unfiltered list, as in the app's Gallery. Each has its caption, when it was taken, what it belongs to, and moved_from. Page with before = the answer's next. Only lists: adding is add_photo; captions and deleting stay in the app.",
       inputSchema: {
         plant_id: z.uuid().optional(),
         batch_id: z.uuid().optional(),

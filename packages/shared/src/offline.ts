@@ -9,6 +9,7 @@ const QUEUED: [string, RegExp][] = [
   ["POST", /^\/api\/readings$/],
   ["POST", /^\/api\/tasks\/[^/]+\/(done|snooze|skip)$/],
   ["POST", /^\/api\/plants\/[^/]+\/journal$/],
+  ["POST", /^\/api\/seed-batches\/[^/]+\/journal$/],
   ["POST", /^\/api\/photos$/],
   ["POST", /^\/api\/env-readings$/],
 ];

@@ -554,7 +554,7 @@ describe("history", () => {
       "PUT /api/uses": [],
     });
     const e = ev({ data: { ...ev().data, kind: "clean", uses: [], scope_name: "DWC tote A" } });
-    renderAt(<EntrySheet plantId={PLANT} event={e} onClose={() => {}} />, { path: "/", url: "/" });
+    renderAt(<EntrySheet owner={PLANT} event={e} onClose={() => {}} />, { path: "/", url: "/" });
     await userEvent.click(await screen.findByRole("button", { name: U.title }));
     const dialog = await screen.findByRole("dialog", { name: U.title });
     expect(await within(dialog).findByRole("group", { name: "HOCl" })).toHaveTextContent("20 ml");
@@ -576,7 +576,7 @@ describe("history", () => {
     const own = ev({
       data: { maintenance_id: "m9", kind: "clean", litres: null, note: null, uses: [] },
     });
-    renderAt(<EntrySheet plantId={PLANT} event={own} onClose={() => {}} />, { path: "/", url: "/" });
+    renderAt(<EntrySheet owner={PLANT} event={own} onClose={() => {}} />, { path: "/", url: "/" });
     await userEvent.click(await screen.findByRole("button", { name: U.title }));
     const dialog = await screen.findByRole("dialog", { name: U.title });
     expect(await within(dialog).findByText(/Basil/)).toBeInTheDocument();
@@ -633,7 +633,7 @@ describe("treatment delete and undo", () => {
         uses: [{ product_id: N, product_name: "Neem", amount: 5, unit: "ml" }],
       },
     };
-    renderAt(<EntrySheet plantId={PLANT} event={e} onClose={() => {}} />, { path: "/", url: "/", client: qc });
+    renderAt(<EntrySheet owner={PLANT} event={e} onClose={() => {}} />, { path: "/", url: "/", client: qc });
     await userEvent.click(await screen.findByRole("button", { name: strings.history.delete }));
     await waitFor(() => expect(qc.getQueryState(["products", "list", true])?.isInvalidated).toBe(true));
     qc.setQueryData(["products", "list", true], shelf);
@@ -675,7 +675,7 @@ describe("treatment undo with a finished product", () => {
       ["products", "list", true],
       shelf.map((p) => (p.id === H ? { ...p, archived_at: "2026-11-25T10:00:00Z" } : p)),
     );
-    renderAt(<EntrySheet plantId={PLANT} event={e} onClose={() => {}} />, { path: "/", url: "/", client: qc });
+    renderAt(<EntrySheet owner={PLANT} event={e} onClose={() => {}} />, { path: "/", url: "/", client: qc });
     await userEvent.click(await screen.findByRole("button", { name: strings.history.delete }));
     await userEvent.click(await screen.findByRole("button", { name: strings.actions.undo }));
     return calls;

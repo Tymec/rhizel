@@ -61,6 +61,7 @@ type Kept = { kind: CareKind; text?: string | null };
 function putBackFacts(d: Record<string, unknown>, tz?: string): string[] {
   const list = <T,>(k: string) => (Array.isArray(d[k]) ? (d[k] as T[]) : []);
   return [
+    ...(typeof d.notes_moved === "number" ? [T.movedNotes(d.notes_moved)] : []),
     ...list<{ time: string; text: string }>("notes").map((n) => T.keptNote(formatDateTime(n.time, tz), n.text)),
     ...list<Kept & { every_days: number | null }>("care_rules").map((r) =>
       T.keptRule(kindLabel(r.kind, r.text), r.every_days),

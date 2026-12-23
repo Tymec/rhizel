@@ -568,15 +568,19 @@ export const journalEntry = pgTable(
   "journal_entry",
   {
     id: id(),
-    plantId: uuid("plant_id")
-      .notNull()
-      .references(() => plant.id),
+    /** A note is about one plant or one seed batch: exactly one of the two is set. */
+    plantId: uuid("plant_id").references(() => plant.id),
+    batchId: uuid("batch_id").references(() => seedBatch.id),
     time: ts("time").notNull(),
     text: text("text").notNull(),
     /** Set on delete; the entry can be restored (Undo) until it's purged a day later, photos included. */
     deletedAt: ts("deleted_at"),
   },
-  (t) => [index("journal_entry_plant_idx").on(t.plantId, t.time)],
+  (t) => [
+    check("journal_entry_owner_check", sql`num_nonnulls(${t.plantId}, ${t.batchId}) = 1`),
+    index("journal_entry_plant_idx").on(t.plantId, t.time),
+    index("journal_entry_batch_idx").on(t.batchId, t.time),
+  ],
 );
 
 /** No foreign key on owner_id: it points into the table named by owner_type. */

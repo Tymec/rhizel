@@ -1,19 +1,21 @@
 import { type ProductView, relTime, type TimelineEvent, todayIn } from "@rhizel/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { useSettings } from "../api/careQueries";
 import {
   entryRef,
   type Harvest,
+  type NoteOwner,
   recreateEntry,
+  refreshOwner,
   useDeleteEntry,
   useHarvests,
   usePatchJournal,
   usePlant,
   useTimeline,
 } from "../api/plantQueries";
-import { invalidateUses, keys } from "../api/queries";
+import { invalidateUses } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
 import { TextArea } from "../components/fields";
 import { UsageSheet, usageOf } from "../components/gear/UsageSheet";
@@ -23,7 +25,7 @@ import { PhotoViewer } from "../components/PhotoViewer";
 import { errorText, loadErrorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
-import { eventText, TIMELINE_FILTERS, type TimelineFilter, TimelineList } from "../components/Timeline";
+import { eventText, graduatedFrom, TIMELINE_FILTERS, type TimelineFilter, TimelineList } from "../components/Timeline";
 import { useToast } from "../components/Toast";
 import { strings } from "../strings";
 import { LooksEditForm } from "./plant/looks";
@@ -44,6 +46,12 @@ export function History() {
   const tz = useSettings().data?.timezone;
   const [filter, setFilter] = useState<TimelineFilter>("all");
   const [open, setOpen] = useState<TimelineEvent | null>(null);
+  const navigate = useNavigate();
+  const openEntry = (e: TimelineEvent) => {
+    const batch = graduatedFrom(e);
+    if (batch) void navigate(`/batches/${batch}`);
+    else setOpen(e);
+  };
   const shown = (timeline.data ?? []).filter(TIMELINE_FILTERS[filter]);
   const months = new Map<string, TimelineEvent[]>();
   for (const e of shown) {
@@ -87,11 +95,11 @@ export function History() {
         <div key={month} className="stack-tight">
           <div className="month-h">{month}</div>
           <Card pad>
-            <TimelineList events={events} onOpen={setOpen} plant />
+            <TimelineList events={events} onOpen={openEntry} plant />
           </Card>
         </div>
       ))}
-      <EntrySheet plantId={id} event={open} onClose={() => setOpen(null)} />
+      <EntrySheet owner={id} event={open} onClose={() => setOpen(null)} />
     </section>
   );
 }
@@ -116,15 +124,17 @@ const asHarvest = (e: TimelineEvent): Harvest => {
 
 /** One entry: its details, Edit (harvests and notes) and Delete entry with Undo. */
 export function EntrySheet({
-  plantId,
+  owner,
   event,
   onClose,
 }: {
-  plantId: string;
+  /** The plant, or the seed batch whose note this is (a batch has only notes). */
+  owner: NoteOwner;
   event: TimelineEvent | null;
   onClose: () => void;
 }) {
-  const del = useSingleFlight(useDeleteEntry(plantId));
+  const plantId = typeof owner === "string" ? owner : "";
+  const del = useSingleFlight(useDeleteEntry(owner));
   // Cached by the page: the plant's own logs say its name.
   const plant = usePlant(plantId);
   const qc = useQueryClient();
@@ -152,8 +162,8 @@ export function EntrySheet({
             const p = shelf.find((x) => x.id === pid);
             return !p || p.archived_at === null;
           };
-          const result = await recreateEntry(plantId, gone, onShelf);
-          void qc.invalidateQueries({ queryKey: keys.plant(plantId) });
+          const result = await recreateEntry(owner, gone, onShelf);
+          refreshOwner(qc, owner);
           if (gone.kind === "treatment") invalidateUses(qc);
           const dropped = (result as { usesDropped?: boolean } | undefined)?.usesDropped;
           toast.show(dropped ? strings.plant.toasts.restoredWithoutUses : strings.plant.toasts.restored);
@@ -250,7 +260,7 @@ export function EntrySheet({
           onDone={close}
         />
       )}
-      {event && editing === "journal" && <JournalEdit plantId={plantId} event={event} onDone={close} />}
+      {event && editing === "journal" && <JournalEdit owner={owner} event={event} onDone={close} />}
       {event && editing === null && (
         <>
           {event.kind === "journal" && typeof (event.data as { text?: unknown }).text === "string" && (
@@ -315,8 +325,8 @@ export function EntrySheet({
   );
 }
 
-function JournalEdit({ plantId, event, onDone }: { plantId: string; event: TimelineEvent; onDone: () => void }) {
-  const patch = usePatchJournal(plantId, event.id.split(":")[1]!);
+function JournalEdit({ owner, event, onDone }: { owner: NoteOwner; event: TimelineEvent; onDone: () => void }) {
+  const patch = usePatchJournal(owner, event.id.split(":")[1]!);
   const [text, setText] = useState((event.data as { text: string }).text);
   return (
     <>

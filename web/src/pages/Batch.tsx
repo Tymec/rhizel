@@ -19,6 +19,7 @@ import { useToast } from "../components/Toast";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
 import { BatchEditForm } from "./BatchEdit";
+import { BatchNotes } from "./BatchNotes";
 import { GraduateSheet } from "./Graduate";
 
 export function Batch() {
@@ -74,6 +75,8 @@ export function Batch() {
   const compareCard = heat.data && comparable && own?.class !== "not_known" && (
     <HeatCompareCard compare={heat.data.compare} kind={common} link={wide} />
   );
+
+  const notes = <BatchNotes batchId={b.id} sub={strings.batch.noteSub(heading, relTime(`${b.sown_at}T12:00:00`))} />;
 
   return (
     <section className="page page-narrow stack">
@@ -144,19 +147,23 @@ export function Batch() {
       {!wide && b.days_to_first_sprout !== null && (
         <p className="muted small">{strings.batch.firstSprout(b.days_to_first_sprout)}</p>
       )}
-      {wide && compareCard ? (
+      {wide && (counts || heatCard || compareCard) ? (
         <div className="equipment-cols">
           <div className="stack">
             {counts}
             {heatCard}
           </div>
-          {compareCard}
+          <div className="stack">
+            {compareCard}
+            {notes}
+          </div>
         </div>
       ) : (
         <>
           {counts}
           {heatCard}
           {compareCard}
+          {notes}
         </>
       )}
       <PhotoStrip

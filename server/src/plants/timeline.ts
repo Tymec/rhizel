@@ -1,5 +1,5 @@
 import { type PlantPlacement, recordHarvestIds, type TimelineEvent } from "@rhizel/shared";
-import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, count, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { withVia } from "../activity/query.js";
 import { type CareWindow, careEvents, newestFirst, photoEvent } from "../care/timeline.js";
 import { clockNow } from "../clock.js";
@@ -144,6 +144,14 @@ export async function plantTimeline(db: Db, plantId: string, tz: string): Promis
     if (x.to && !starts.has(x.to.getTime()) && !endedHere) push(`unplaced:${x.id}`, x.to, "placement", { to: null });
   }
   for (const j of journal) push(`journal:${j.id}`, j.time, "journal", { journal_id: j.id, text: j.text });
+  // A graduated seedling points at what was written about its batch; the notes themselves stay there.
+  if (p.originBatchId) {
+    const [{ n } = { n: 0 }] = await db
+      .select({ n: count() })
+      .from(journalEntry)
+      .where(and(eq(journalEntry.batchId, p.originBatchId), isNull(journalEntry.deletedAt)));
+    if (n) push(`graduated:${p.id}`, p.createdAt, "graduated", { batch_id: p.originBatchId, batch_notes: n });
+  }
   for (const i of issues) {
     push(`health_issue:${i.id}`, i.startedAt, "health_issue", {
       issue_id: i.id,

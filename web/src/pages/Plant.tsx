@@ -1,6 +1,6 @@
 import { type EndStatus, type PlantView, relTime, type TimelineEvent } from "@rhizel/shared";
 import { useMemo, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { useHarvests, useHealthIssues, usePlant, useTimeline } from "../api/plantQueries";
 import { type SpeciesView, useLocations, usePlants, useSpecies, useSpeciesIcons, useSystem } from "../api/queries";
 import { useCareLogger } from "../components/care/CareTiles";
@@ -22,7 +22,7 @@ import { loadErrorText } from "../components/SaveForm";
 import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { Tile } from "../components/Tile";
-import { TimelineList } from "../components/Timeline";
+import { graduatedFrom, TimelineList } from "../components/Timeline";
 import { useToast } from "../components/Toast";
 import { useExtras } from "../extras";
 import { strings } from "../strings";
@@ -102,6 +102,12 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
   // The vessel ending emptied: no longer empty once Undo puts the plant back.
   const [endEmptied, setEndEmptied] = useState<{ id: string; name: string } | null>(null);
   const [entry, setEntry] = useState<TimelineEvent | null>(null);
+  const navigate = useNavigate();
+  const openEntry = (e: TimelineEvent) => {
+    const batch = graduatedFrom(e);
+    if (batch) void navigate(`/batches/${batch}`);
+    else setEntry(e);
+  };
   const alive = p.status === "alive";
   const emptied = archiveAsk ?? (alive ? null : endEmptied);
   const archiveAnswered = () => {
@@ -268,7 +274,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
         {events.length > 5 && <Link to={`/plants/${p.id}/history`}>{strings.plant.seeAll(events.length)}</Link>}
       </div>
       <Card pad>
-        <TimelineList events={events.slice(0, 5)} onOpen={setEntry} plant />
+        <TimelineList events={events.slice(0, 5)} onOpen={openEntry} plant />
       </Card>
     </section>
   );
@@ -337,7 +343,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
             <div className="stack">
               {moneyCard}
               {photoStrip}
-              <HistoryCard plantId={p.id} events={events} onOpen={setEntry} />
+              <HistoryCard plantId={p.id} events={events} onOpen={openEntry} />
             </div>
           </div>
         </>
@@ -394,7 +400,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
 
       <HarvestSheet open={sheet === "harvest"} plantId={p.id} plantName={p.name} onClose={close} />
       <Sheet open={sheet === "note"} title={strings.plant.noteTitle} sub={p.name} onClose={close}>
-        <NoteForm plantId={p.id} onDone={close} />
+        <NoteForm owner={p.id} onDone={close} />
       </Sheet>
       <PhotoSheet
         open={sheet === "photo"}
@@ -548,7 +554,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
           />
         )}
       </Sheet>
-      <EntrySheet plantId={p.id} event={entry} onClose={() => setEntry(null)} />
+      <EntrySheet owner={p.id} event={entry} onClose={() => setEntry(null)} />
     </section>
   );
 }

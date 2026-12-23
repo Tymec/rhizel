@@ -160,7 +160,7 @@ export const plants = {
     },
     putBack: "Put back in batch",
     putBackHint: (name: string, species: string) =>
-      `${name} goes back into its ${species} batch as a seedling, so one more is left there. Its photos move to the batch; its notes and its own reminders stay in Activity. The plant is removed, not ended.`,
+      `${name} goes back into its ${species} batch as a seedling, so one more is left there. Its photos and notes move to the batch; its own reminders stay in Activity. The plant is removed, not ended.`,
     moveTitle: "Move",
     moveTitleOf: (name: string) => `Move ${name}`,
     nowIn: (place: string) => `Now in ${place}`,
@@ -324,6 +324,8 @@ export const plants = {
     broughtBack: "Brought back",
     recoveryStart: (reason: string, days: number) => `Settling in · ${reason} (${days} days)`,
     recoveryEnd: (early: boolean) => (early ? "Settled in (ended early)" : "Settled in"),
+    graduated: "Graduated from its seed batch",
+    batchNotes: (n: number) => (n === 1 ? "1 note on the batch ›" : `${n} notes on the batch ›`),
     recoveryReasons: {
       repot: "after repot",
       division: "after the split",

@@ -14,7 +14,7 @@ export const TIMELINE_FILTERS = {
   health: (e: TimelineEvent) => ["health_issue", "treatment", "health_resolved", "health_score"].includes(e.kind),
   notes: (e: TimelineEvent) => e.kind === "journal",
   photos: (e: TimelineEvent) => e.kind === "photo",
-  stages: (e: TimelineEvent) => ["stage", "placement", "ended", "brought_back"].includes(e.kind),
+  stages: (e: TimelineEvent) => ["stage", "placement", "ended", "brought_back", "graduated"].includes(e.kind),
 } as const;
 export type TimelineFilter = keyof typeof TIMELINE_FILTERS;
 
@@ -37,6 +37,7 @@ const ICONS: Record<TimelineEvent["kind"], IconName> = {
   reading: "reading",
   recovery_start: "repot",
   recovery_end: "check",
+  graduated: "stage",
 };
 
 type D = Record<string, unknown>;
@@ -93,8 +94,14 @@ export function eventText(e: TimelineEvent): string {
       );
     case "recovery_end":
       return strings.timeline.recoveryEnd(d.early === true);
+    case "graduated":
+      return strings.timeline.graduated;
   }
 }
+
+/** The seed batch a graduation row links to, null for any other event. */
+export const graduatedFrom = (e: TimelineEvent): string | null =>
+  e.kind === "graduated" ? (e.data as { batch_id: string }).batch_id : null;
 
 /** "Part A 40 ml · Part B 40 ml" on care entries and treatments; a placeholder waiting to sync has no names yet. */
 function usesText(e: TimelineEvent): string | null {
@@ -103,6 +110,13 @@ function usesText(e: TimelineEvent): string | null {
   const named = (uses as TimelineUse[]).filter((u) => typeof u?.product_name === "string");
   return named.length ? strings.gear.used.usedLine(named) : null;
 }
+
+const TWO_LINES: CSSProperties = {
+  display: "-webkit-box",
+  WebkitBoxOrient: "vertical",
+  WebkitLineClamp: 2,
+  overflow: "hidden",
+};
 
 /**
  * Events as tappable rows: icon, words, when; harvests that set a record carry a badge. `canOpen` limits which open.
@@ -113,11 +127,14 @@ export function TimelineList({
   onOpen,
   canOpen = () => true,
   plant = false,
+  clamp = false,
 }: {
   events: TimelineEvent[];
   onOpen?: (e: TimelineEvent) => void;
   canOpen?: (e: TimelineEvent) => boolean;
   plant?: boolean;
+  /** Cut each row's words off after two lines. */
+  clamp?: boolean;
 }) {
   const isToday = useIsToday();
   const currency = useShownCurrency();
@@ -152,7 +169,10 @@ export function TimelineList({
               />
             </span>
             <span className="timeline-text">
-              <span>{eventText(e)}</span>
+              <span style={clamp ? TWO_LINES : undefined}>{eventText(e)}</span>
+              {e.kind === "graduated" && (
+                <span className="timeline-uses">{strings.timeline.batchNotes(num(d.batch_notes) ?? 0)}</span>
+              )}
               {usedLine && <span className="timeline-uses">{usedLine}</span>}
               {typeof via?.label === "string" && (
                 <span className="timeline-via">{strings.activity.via(via.label)}</span>
