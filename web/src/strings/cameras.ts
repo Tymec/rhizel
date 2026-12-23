@@ -125,6 +125,7 @@ export const cameras = {
     settings: "Camera settings",
     menu: "More",
     looksLine: (names: string) => (names ? `Sees ${names}. ` : ""),
+    pinch: "Pinch to zoom.",
     footer: "Pictures stay on your server. A camera is for looking: it never controls anything.",
 
     now: "Now",

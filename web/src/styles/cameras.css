@@ -260,3 +260,10 @@
 .cam-full-actions .button-main {
   flex: 1;
 }
+
+/* The browser's own zoom: a mouse has none to offer. */
+@media not (pointer: coarse) {
+  .cam-pinch {
+    display: none;
+  }
+}

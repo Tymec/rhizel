@@ -61,6 +61,7 @@ function Full({ camera, sees, target, onClose }: Props) {
           </p>
         )}
         {about && <p className="muted small">{about}</p>}
+        {picture.src && <p className="muted small cam-pinch">{S.pinch}</p>}
         <div className="cam-full-actions">
           {sees.length > 0 && (
             <button
