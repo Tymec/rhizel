@@ -1,6 +1,6 @@
-import type { CameraLive, CameraSeen, EquipmentView } from "@rhizel/shared";
+import type { CameraLive, CameraSeen, EquipmentView, Photo } from "@rhizel/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { useFrame, useSavePicture, useTryNow } from "../../api/cameraQueries";
 import { ApiRequestError, apiFetch } from "../../api/client";
 import { invalidatePhotoViews } from "../../api/plantQueries";
@@ -18,22 +18,31 @@ type Held = NonNullable<CameraLive["frame"]>;
 
 const keyOf = (t: { type: string; id: string }) => `${t.type}:${t.id}`;
 
-/** Saves the picture that was on screen at the tap as an ordinary photo of one thing the camera sees. */
-export function SaveSheet({
-  camera,
+/** The sheet itself: the picture, what to save it on and a caption. `picked` starts on the page it was opened from. */
+export function SavePictureSheet({
+  name,
+  sub,
+  src,
   sees,
   target,
-  frame: tapped,
+  saving,
+  blocked = false,
+  onSave,
   onClose,
+  children,
 }: {
-  camera: EquipmentView;
+  name: string;
+  sub: string;
+  src: string | undefined;
   sees: CameraSeen[];
   target?: Target;
-  frame: Held;
+  saving: boolean;
+  blocked?: boolean;
+  onSave: (to: CameraSeen, caption: string | undefined) => void;
   onClose: () => void;
+  /** The error, under the form. */
+  children?: ReactNode;
 }) {
-  const [frame, setFrame] = useState(tapped);
-  const picture = useFrame(camera.id, frame);
   const [picked, setPicked] = useState(() => {
     const here = sees.find((s) => target && keyOf(s) === keyOf(target));
     return keyOf(here ?? sees[0]!);
@@ -41,44 +50,23 @@ export function SaveSheet({
   const [caption, setCaption] = useState("");
   const captionId = useId();
   const online = useOnline();
-  const save = useSingleFlight(useSavePicture(camera.id));
-  const newest = useTryNow(camera.id);
-  const toast = useToast();
-  const qc = useQueryClient();
-  const gone = save.error instanceof ApiRequestError && save.error.status === 410;
   const submit = () => {
     const to = sees.find((s) => keyOf(s) === picked);
-    if (!to) return;
-    save.mutate(
-      {
-        frame: frame.id,
-        target: { type: to.type, id: to.id },
-        ...(caption.trim() ? { caption: caption.trim() } : {}),
-      },
-      {
-        onSuccess: (photo) => {
-          onClose();
-          toast.show(S.saved, async () => {
-            await apiFetch(`/api/photos/${photo.id}`, { method: "DELETE" });
-            invalidatePhotoViews(qc);
-          });
-        },
-      },
-    );
+    if (to) onSave(to, caption.trim() || undefined);
   };
   return (
     <Sheet
       open
       title={S.savePicture}
-      sub={`${camera.name} · ${S.time(frame.at)}`}
+      sub={sub}
       onClose={onClose}
       footer={
-        <button type="button" className="button-main" disabled={!online || gone || save.isPending} onClick={submit}>
-          {save.isPending ? strings.actions.saving : S.save}
+        <button type="button" className="button-main" disabled={!online || blocked || saving} onClick={submit}>
+          {saving ? strings.actions.saving : S.save}
         </button>
       }
     >
-      <div className="cam-test">{picture.src && <img src={picture.src} alt={S.pictureAlt(camera.name)} />}</div>
+      <div className="cam-test">{src && <img src={src} alt={S.pictureAlt(name)} />}</div>
       <div className="field">
         <span className="field-label">{S.saveTo}</span>
         <div className="gear-chips cam-targets" role="group" aria-label={S.saveTo}>
@@ -99,6 +87,64 @@ export function SaveSheet({
         <label htmlFor={captionId}>{S.caption}</label>
         <input id={captionId} value={caption} maxLength={500} onChange={(e) => setCaption(e.target.value)} />
       </div>
+      {children}
+    </Sheet>
+  );
+}
+
+/** "Photo added" with Undo, after a save. */
+export function useSavedToast() {
+  const toast = useToast();
+  const qc = useQueryClient();
+  return (photo: Photo) =>
+    toast.show(S.saved, async () => {
+      await apiFetch(`/api/photos/${photo.id}`, { method: "DELETE" });
+      invalidatePhotoViews(qc);
+    });
+}
+
+/** Saves the picture that was on screen at the tap as an ordinary photo of one thing the camera sees. */
+export function SaveSheet({
+  camera,
+  sees,
+  target,
+  frame: tapped,
+  onClose,
+}: {
+  camera: EquipmentView;
+  sees: CameraSeen[];
+  target?: Target;
+  frame: Held;
+  onClose: () => void;
+}) {
+  const [frame, setFrame] = useState(tapped);
+  const picture = useFrame(camera.id, frame);
+  const save = useSingleFlight(useSavePicture(camera.id));
+  const newest = useTryNow(camera.id);
+  const saved = useSavedToast();
+  const gone = save.error instanceof ApiRequestError && save.error.status === 410;
+  return (
+    <SavePictureSheet
+      name={camera.name}
+      sub={`${camera.name} · ${S.time(frame.at)}`}
+      src={picture.src}
+      sees={sees}
+      target={target}
+      saving={save.isPending}
+      blocked={gone}
+      onClose={onClose}
+      onSave={(to, caption) =>
+        save.mutate(
+          { frame: frame.id, target: { type: to.type, id: to.id }, ...(caption ? { caption } : {}) },
+          {
+            onSuccess: (photo) => {
+              onClose();
+              saved(photo);
+            },
+          },
+        )
+      }
+    >
       {gone ? (
         <div className="stack-tight">
           <p className="form-error" role="alert">
@@ -134,6 +180,6 @@ export function SaveSheet({
           </p>
         )
       )}
-    </Sheet>
+    </SavePictureSheet>
   );
 }

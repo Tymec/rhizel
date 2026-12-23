@@ -1,7 +1,7 @@
 import type { CameraSeen, EquipmentView } from "@rhizel/shared";
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { useCameraLive, useFrame } from "../../api/cameraQueries";
+import { useCameraLive, useFrame, useTimelapse } from "../../api/cameraQueries";
 import { useOnline } from "../../offline/online";
 import { strings } from "../../strings";
 import { ActionMenu } from "../ActionMenu";
@@ -25,6 +25,8 @@ function Full({ camera, sees, target, onClose }: Props) {
   const live = useCameraLive(camera.id, visible && online && !saving);
   const picture = useFrame(camera.id, live.data?.frame ?? null);
   const state = live.data?.state;
+  const timelapse = useTimelapse(camera.id);
+  const hasTimelapse = Boolean(timelapse.data && (timelapse.data.on || timelapse.data.count > 0));
   const stale = !online || live.isError || (state !== undefined && state !== "ok");
   const note = !online
     ? S.offline
@@ -79,6 +81,18 @@ function Full({ camera, sees, target, onClose }: Props) {
               onClick={() => setSaving(picture.frame!)}
             >
               {S.savePicture}
+            </button>
+          )}
+          {hasTimelapse && (
+            <button
+              type="button"
+              className="button-soft"
+              onClick={() => {
+                onClose();
+                navigate(`/equipment/${camera.id}/timelapse`);
+              }}
+            >
+              {S.timelapse.title}
             </button>
           )}
           <button type="button" className="icon-button" aria-label={S.menu} onClick={() => setMenu(true)}>

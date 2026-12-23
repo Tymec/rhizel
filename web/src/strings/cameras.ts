@@ -2,6 +2,11 @@ import type { CameraErrorReason } from "@rhizel/shared";
 import { count } from "./count";
 
 const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
+const dayMonth = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+const dayMonthYear = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+/** "9 Dec", with the year once it isn't this one. */
+const day = (d: Date) => (d.getFullYear() === new Date().getFullYear() ? dayMonth : dayMonthYear).format(d);
+const isToday = (d: Date) => d.toDateString() === new Date().toDateString();
 const full = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
@@ -12,10 +17,14 @@ const full = new Intl.DateTimeFormat("en-GB", {
 /** "today 14:02", or "23 Dec 14:02" for an older day. */
 const when = (iso: string) => {
   const d = new Date(iso);
-  return d.toDateString() === new Date().toDateString()
-    ? `today ${time.format(d)}`
-    : `${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(d)} ${time.format(d)}`;
+  return isToday(d) ? `today ${time.format(d)}` : `${day(d)} ${time.format(d)}`;
 };
+
+const lightList = (lights: { name: string; on_at: string; off_at: string }[]) => {
+  const all = lights.map((l) => `${l.name} is on (${l.on_at} to ${l.off_at})`);
+  return all.length < 2 ? all.join("") : `${all.slice(0, -1).join(", ")} or ${all.at(-1)}`;
+};
+const noLight = "No light on a schedule reaches what it sees, so pictures are taken on the hour from 08:00 to 20:00.";
 
 /** What to do about a reason there's no picture, where CAMERA_ERROR_MESSAGES doesn't already say it. */
 const ADVICE: Partial<Record<CameraErrorReason, string>> = {
@@ -142,5 +151,51 @@ export const cameras = {
     change: "Change",
     connection: "Connection",
     addressRow: "Picture address",
+
+    timelapse: {
+      title: "Timelapse",
+      many: "Timelapses",
+      keep: "Keep a timelapse",
+      line: "One picture each hour the light is on",
+      since: (n: number, iso: string) => `${count(n, "picture")} since ${day(new Date(iso))}`,
+      kept: (n: number) => `Off. The ${n === 1 ? "picture is" : `${n} pictures are`} kept.`,
+      unused: (n: number) => `Not in use. The ${n === 1 ? "picture is" : `${n} pictures are`} kept.`,
+      watch: "Watch the timelapse",
+      hours: (lights: { name: string; on_at: string; off_at: string }[]) =>
+        lights.length ? `Pictures are taken on the hour while ${lightList(lights)}.` : noLight,
+      noLightToo: "With no light on a schedule: 08:00 to 20:00.",
+      next: (iso: string) => {
+        const d = new Date(iso);
+        if (d.getTime() <= Date.now()) return "A picture is being taken now.";
+        return `Next picture ${isToday(d) ? "" : `${day(d)} `}at ${time.format(d)}.`;
+      },
+      sub: (name: string, first: string, last: string, n: number) => {
+        const a = new Date(first);
+        const b = new Date(last);
+        const range = isToday(a) ? "today" : `${day(a)} to ${isToday(b) ? "today" : day(b)}`;
+        return `${name} · ${range} · ${count(n, "picture")}`;
+      },
+      end: (iso: string) => (isToday(new Date(iso)) ? "Today" : day(new Date(iso))),
+      time: (iso: string) => `${day(new Date(iso))} ${time.format(new Date(iso))}`,
+      alt: (name: string, iso: string) => `${name}, ${day(new Date(iso))} ${time.format(new Date(iso))}`,
+      slider: "Picture",
+      play: "Play",
+      pause: "Pause",
+      modes: "Which pictures",
+      day: "One a day",
+      hour: "Every hour",
+      empty: "No pictures yet",
+      first: (iso: string) => {
+        const d = new Date(iso);
+        if (d.getTime() <= Date.now()) return "The first picture is being taken now.";
+        return `The first picture is taken ${isToday(d) ? "" : `on ${day(d)} `}at ${time.format(d)}.`;
+      },
+      off: "Keep a timelapse is off.",
+      noneComing: "No pictures are being taken.",
+      offlineSub: "The timelapse needs a connection.",
+      broken: "Couldn't load this picture",
+      retry: "Try again",
+      partial: "Couldn't load all the pictures",
+    },
   },
 };
