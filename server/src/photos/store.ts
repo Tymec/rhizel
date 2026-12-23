@@ -22,8 +22,14 @@ export async function deleteOwnedPhotos(
 export async function writeAtomic(path: string, data: Buffer): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   const tmp = `${path}.${process.pid}.tmp`;
-  await writeFile(tmp, data);
-  await rename(tmp, path);
+  try {
+    await writeFile(tmp, data);
+    await rename(tmp, path);
+  } catch (err) {
+    // A full disk must not also collect the half-written files. The first error is the one to report.
+    await rm(tmp, { force: true }).catch(() => {});
+    throw err;
+  }
 }
 
 export async function removePhotoFiles(root: string, files: string[]): Promise<void> {

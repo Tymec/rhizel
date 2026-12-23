@@ -6,7 +6,7 @@ import {
   type TimelapsePicture,
   type TimelapseSummary,
 } from "@rhizel/shared";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { useCameraDetail, useSaveStill, useTimelapse, useTimelapsePictures } from "../api/cameraQueries";
 import { useEquipmentDetail } from "../api/envQueries";
@@ -106,10 +106,18 @@ function Pictures({ camera, summary, sees }: { camera: EquipmentView; summary: T
   useEffect(() => {
     if (online && hasNextPage && !isFetching && !isFetchNextPageError && !isPlaceholderData) void fetchNextPage();
   }, [online, hasNextPage, isFetching, isFetchNextPageError, isPlaceholderData, fetchNextPage]);
-  const list = useMemo(() => pictures.data?.pages.flatMap((p) => p.pictures) ?? [], [pictures.data]);
+  const loaded = useMemo(() => pictures.data?.pages.flatMap((p) => p.pictures) ?? [], [pictures.data]);
+  const more = Boolean(hasNextPage) && !isFetchNextPageError;
+  // The list comes oldest first: until it reaches the moment on screen, the one before it stays up.
+  const reached = loaded.at(-1)?.hour_at;
+  const waiting = more && (at === null || reached === undefined || Date.parse(at) > Date.parse(reached));
+  const before = useRef<TimelapsePicture[]>([]);
+  useEffect(() => {
+    if (!waiting) before.current = loaded;
+  }, [waiting, loaded]);
+  const list = waiting ? before.current : loaded;
   const index = indexOf(list, at);
   const shown = list[index];
-  const more = Boolean(hasNextPage) && !isFetchNextPageError;
   const { playing, setPlaying } = useFlipbook(list, index, more, (p) => setAt(p.hour_at));
   useEffect(() => {
     if (!visible || !online) setPlaying(false);
@@ -219,14 +227,14 @@ function Pictures({ camera, summary, sees }: { camera: EquipmentView; summary: T
         </Card>
         {isFetchNextPageError && <Failed text={S.partial} onRetry={() => void fetchNextPage()} />}
         <div className="cam-tl-actions">
-          <button type="button" className="button-main" disabled={!online || list.length < 2} onClick={play}>
+          <button type="button" className="button-main" disabled={!online || waiting || list.length < 2} onClick={play}>
             {playing ? S.pause : S.play}
           </button>
           {sees.length > 0 && (
             <button
               type="button"
               className="button-soft"
-              disabled={!online || failed}
+              disabled={!online || waiting || failed}
               onClick={() => {
                 setPlaying(false);
                 setAt(shown.hour_at);

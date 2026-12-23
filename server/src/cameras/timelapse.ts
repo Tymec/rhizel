@@ -158,7 +158,8 @@ export class Timelapse {
   private async thin(now: Date, tz: string): Promise<void> {
     const { db, config, lock } = this.deps;
     const { date } = localClock(now, tz);
-    if (this.thinnedOn === date || lock.busy() === "restore") return;
+    // A backup being made reads the files it listed at its start: the next tick thins.
+    if (this.thinnedOn === date || lock.busy()) return;
     const done = lock.enterWrite();
     try {
       const before = new Date(Date.parse(date) - FULL_DAYS * 24 * HOUR_MS).toISOString().slice(0, 10);

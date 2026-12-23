@@ -100,7 +100,7 @@ function withModes(routes: Record<string, unknown>) {
     if (url.pathname !== PICTURES) return real(input, init);
     asked.push(url.search);
     const handler = routes[`GET ${PICTURES}`];
-    const body = typeof handler === "function" ? handler(undefined, url) : handler;
+    const body = await (typeof handler === "function" ? handler(undefined, url) : handler);
     if (body !== undefined) return new Response(JSON.stringify(body), { status: 200 });
     return new Response(JSON.stringify(list(url.searchParams.get("mode") === "hour" ? HOURS : DAYS)), { status: 200 });
   });
@@ -201,6 +201,30 @@ describe("The timelapse page", () => {
     expect(value()).toBe(at(DAYS[2]!));
     expect(asked).toHaveLength(2);
     expect(asked[1]).toContain("after=2025-12-10T11");
+  });
+
+  it("keeps the picture on screen until the longer list has reached it", async () => {
+    let send: (v: unknown) => void = () => {};
+    open({
+      [`GET ${PICTURES}`]: (_: unknown, url: URL) => {
+        if (url.searchParams.get("mode") === "day") return list(DAYS);
+        if (!url.searchParams.get("after")) return list(HOURS.slice(0, 3), HOURS[2]!.hour_at);
+        return new Promise((resolve) => {
+          send = resolve;
+        });
+      },
+    });
+    await screen.findByRole("slider", { name: S.slider });
+    expect(value()).toBe(at(DAYS[2]!));
+    await userEvent.click(button(S.hour));
+    await waitFor(() => expect(button(S.play)).toBeDisabled());
+    expect(button(C.savePicture)).toBeDisabled();
+    expect(value()).toBe(at(DAYS[2]!));
+    await act(async () => send(list(HOURS.slice(3))));
+    await waitFor(() => expect(slider()).toHaveAttribute("max", "5"));
+    expect(value()).toBe(at(HOURS[5]!));
+    expect(button(S.play)).toBeEnabled();
+    expect(button(C.savePicture)).toBeEnabled();
   });
 
   it("says when the first picture comes while there is none", async () => {

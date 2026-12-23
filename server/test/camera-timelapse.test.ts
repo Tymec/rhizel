@@ -367,6 +367,9 @@ describe("old days", () => {
     // 90 days back from 1 August is 3 May.
     const { db, config, backupLock: lock } = t.app;
     const fresh = new Timelapse({ db, config, lock, cameras: t.app.cameras });
+    // Not while a backup reads the files; the next tick does it.
+    await tick("2026-08-01T10:29:00Z", fresh).finally(lock.take("backup"));
+    expect(await stills(id)).toHaveLength(8);
     await tick("2026-08-01T10:30:00Z", fresh);
     expect((await stills(id)).map((r) => r.id)).toEqual([noon, early, ...recent].map((r) => r.id));
     expect(gone.map((r) => onDisk(r.file))).toEqual([false, false, false, false]);
