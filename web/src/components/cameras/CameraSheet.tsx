@@ -132,7 +132,8 @@ function AddForm({
   const form = useRef<HTMLFormElement>(null);
   const pick = (c: CameraFound) => {
     setPicked(c);
-    setName(c.name);
+    // A name the grower typed stays.
+    setName((n) => (n.trim() ? n : c.name));
     setDraft({ ...draftOf(), url: c.url });
     // Its button goes away with the list: stay in the dialog, without opening a keyboard.
     form.current?.focus();

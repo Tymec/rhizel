@@ -66,6 +66,8 @@ function entityOf(configTopic: string, payload: Buffer): Entity | null {
   }
   const topic = urlTopic as string;
   if (validateExtTopic(topic) !== null) return null;
+  // The broker hangs up on a topic with one of these, which would lose every camera's address.
+  if (/[\p{Cc}\p{Noncharacter_Code_Point}]/u.test(topic)) return null;
   const device = object(doc.device ?? doc.dev);
   const name = [doc.name, device?.name, id].map((n) => (typeof n === "string" ? cleanName(n) : "")).find(Boolean);
   return name ? { name, urlTopic: topic } : null;

@@ -57,7 +57,7 @@ send cameras/tent/url 'http://192.168.1.60:1984/api/frame.jpeg?src=tent'
 send homeassistant/image/tent/config '{"name": "Tent camera", "url_topic": "cameras/tent/url"}'
 ```
 
-3. Run it, and have it run at every start, for example with the line `@reboot sleep 30; sh /home/pi/announce-camera.sh` in `crontab -e`.
+3. Keep the password in it to yourself with `chmod 700 announce-camera.sh`. Run it, and have it run at every start, for example with the line `@reboot sleep 30; sh /home/pi/announce-camera.sh` in `crontab -e`.
 
 The broker keeps both messages. To take a camera off the list, run `mosquitto_pub` with the same login once for each of the two topics, with `-r -n` (an empty retained message).
 

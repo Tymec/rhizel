@@ -246,6 +246,15 @@ describe("Cameras found on the network", () => {
     expect(screen.queryByText(S.foundSub(TENT.name))).toBeNull();
   });
 
+  it("keeps a name the grower typed before Add", async () => {
+    open({ cameras: [TENT] });
+    await screen.findByText(S.foundTitle);
+    await type(S.name, "My cam");
+    await userEvent.click(button(S.foundAddName(TENT.name)));
+    expect(screen.getByLabelText(S.name)).toHaveValue("My cam");
+    expect(screen.getByLabelText(S.address)).toHaveValue(TENT.url);
+  });
+
   it.each([
     ["nothing was found", { cameras: [] }],
     ["the request fails", undefined],

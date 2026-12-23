@@ -132,7 +132,16 @@ describe("found cameras", () => {
     await announce("ftp", "ftp://192.168.1.74/a.jpg");
     await announce("text", "hello");
     await keep(configTopic("no-address"), { name: "No address", url_topic: urlTopic("nothing") });
-    for (const [i, bad] of ["rhizel/x/url", "exttest/+/url", "exttest/#", "$SYS/url", "/x"].entries())
+    for (const [i, bad] of [
+      "rhizel/x/url",
+      "exttest/+/url",
+      "exttest/#",
+      "$SYS/url",
+      "/x",
+      "a\u0001b",
+      "a\u007fb",
+      "a\uffffb",
+    ].entries())
       await keep(configTopic(`topic-${i}`), { name: bad, url_topic: bad });
     await announce("good", "http://192.168.1.75/a.jpg", { name: "Good" });
     expect(await found()).toEqual([{ name: "Good", url: "http://192.168.1.75/a.jpg" }]);
