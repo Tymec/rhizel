@@ -77,7 +77,8 @@ export function CameraCard({
       ]
         .filter(Boolean)
         .join(" "),
-      action: "try",
+      // Without a login, trying again can't help.
+      action: live.data?.error === "login_needed" ? "login" : "try",
     };
   else if (live.isError) problem = { title: S.failed, sub: S.retryingSoon };
   else if (state === "waiting" || !picture.src) problem = { title: S.waiting, sub: S.waitingSub };

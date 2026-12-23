@@ -25,22 +25,30 @@ function Full({ camera, sees, target, onClose }: Props) {
   const live = useCameraLive(camera.id, visible && online && !saving);
   const picture = useFrame(camera.id, live.data?.frame ?? null);
   const state = live.data?.state;
-  const stale = !online || (state !== undefined && state !== "ok");
-  const note = !online ? S.offline : stale && live.data?.message ? `${live.data.message}.` : null;
+  const stale = !online || live.isError || (state !== undefined && state !== "ok");
+  const note = !online
+    ? S.offline
+    : live.isError
+      ? S.failed
+      : stale && live.data?.message
+        ? `${live.data.message}.`
+        : null;
   // Only true while pictures are coming. Offline, or with nothing yet to show, the note or the picture's place
   // already says so.
   const pace = !online
     ? null
-    : state === "ok"
-      ? S.every
-      : state === "login_refused" || state === "login_missing"
-        ? S.notRetrying
-        : state === "unreachable" || state === "not_a_picture"
-          ? S.retrying
-          : picture.src
-            ? S.connecting
-            : null;
-  const about = `${S.looksLine(sees.map((s) => s.name).join(", "))}${pace ? `${pace}${pace.endsWith("…") ? "" : "."}` : ""}`;
+    : live.isError
+      ? S.retryingSoon
+      : state === "ok"
+        ? S.every
+        : state === "login_refused" || state === "login_missing"
+          ? S.notRetrying
+          : state === "unreachable" || state === "not_a_picture"
+            ? S.retrying
+            : picture.src
+              ? S.connecting
+              : null;
+  const about = `${S.looksLine(sees.map((s) => s.name).join(", "))}${pace ? `${pace}${/[….]$/.test(pace) ? "" : "."}` : ""}`;
   return (
     <>
       <Sheet

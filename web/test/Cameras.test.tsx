@@ -313,6 +313,12 @@ describe("The camera card", () => {
     expect(screen.queryByText(S.every)).toBeNull();
   });
 
+  it("offers the login when the camera starts asking for one", async () => {
+    card({ [`GET ${BASE}/camera/live`]: live({ state: "not_a_picture", error: "login_needed" }) });
+    expect(await screen.findByRole("button", { name: S.enterLogin })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: S.tryNow })).toBeNull();
+  });
+
   it("reads what it sees again after an equipment change", async () => {
     const calls = api({ [`GET ${BASE}/camera`]: detail(), [`GET ${BASE}/camera/live`]: live() });
     renderAt(
@@ -335,6 +341,19 @@ describe("The camera card", () => {
     act(() => reportUnreachable());
     expect(screen.queryByText(S.every)).toBeNull();
     expect(screen.queryByRole("button", { name: S.open("Shelf camera") })).toBeNull();
+  });
+
+  it("says in the full picture when Rhizel gives no answer", async () => {
+    card();
+    const open = await screen.findByRole("button", { name: S.open("Shelf camera") });
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: string, init?: RequestInit) =>
+      input.endsWith("/camera/live") ? new Response("{}", { status: 500 }) : real(input, init),
+    );
+    await userEvent.click(open);
+    const full = screen.getByRole("dialog", { name: "Shelf camera" });
+    expect(await within(full).findByText(S.failed)).toBeInTheDocument();
+    expect(within(full).queryByText(new RegExp(S.every))).toBeNull();
   });
 
   it("says in the full picture that it is trying again", async () => {
