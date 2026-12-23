@@ -254,14 +254,15 @@ describe("Equipment on the room page", () => {
     expect(more).not.toHaveTextContent(S.moreSummaryLight);
   });
 
-  it("Equipment sheet offers Tool as the seventh kind", async () => {
+  it("Equipment sheet offers Camera and Tool among the kinds", async () => {
     const user = userEvent.setup();
     roomApi();
     room();
     await user.click(await screen.findByRole("button", { name: S.add }));
     const options = within(within(screen.getByRole("dialog")).getByLabelText(S.kind)).getAllByRole("option");
-    expect(options).toHaveLength(7);
-    expect(options[5]).toHaveTextContent("Tool");
+    expect(options).toHaveLength(8);
+    expect(options[5]).toHaveTextContent("Camera");
+    expect(options[6]).toHaveTextContent("Tool");
   });
 
   it("choosing Tool hides power, level and schedule and what it reaches", async () => {

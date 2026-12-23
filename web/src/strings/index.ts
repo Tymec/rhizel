@@ -5,6 +5,7 @@ import { activity } from "./activity";
 import { aliases } from "./aliases";
 import { areas } from "./areas";
 import { assistants } from "./assistants";
+import { cameras } from "./cameras";
 import { care } from "./care";
 import { common } from "./common";
 import { costs } from "./costs";
@@ -34,6 +35,7 @@ export const strings = {
   ...common,
   ...plants,
   ...care,
+  ...cameras,
   ...propagation,
   ...packets,
   ...places,

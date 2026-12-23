@@ -1,0 +1,130 @@
+import type {
+  CameraConnection,
+  CameraCreate,
+  CameraDetail,
+  CameraLive,
+  CameraSave,
+  CameraTest,
+  EquipmentView,
+  Photo,
+} from "@rhizel/shared";
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { apiFetch } from "./client";
+import { useChangeEquipment, useEquipment } from "./gearQueries";
+import { invalidatePhotoViews } from "./plantQueries";
+
+export const POLL_MS = 5000;
+/** A test or a save asks the camera while the grower waits; the server gives up sooner than this. */
+const SLOW_MS = 30_000;
+
+const detailKey = (id: string) => ["camera", id] as const;
+/** Live pictures: never written to the phone (see NOT_KEPT in App). */
+export const liveKey = (id: string) => ["camera-live", id] as const;
+
+const detailQuery = (id: string) => ({
+  queryKey: detailKey(id),
+  queryFn: () => apiFetch<CameraDetail>(`/api/equipment/${id}/camera`),
+});
+
+export const useCameraDetail = (id: string, enabled = true) => useQuery({ ...detailQuery(id), enabled });
+
+/** Every camera in use, in one room or anywhere. */
+export function useCameras(locationId?: string): EquipmentView[] {
+  const list = useEquipment(locationId ? { location_id: locationId } : {});
+  return (list.data ?? []).filter((e) => e.kind === "camera" && e.status === "active");
+}
+
+/** The cameras that look at one thing now. */
+export function useCamerasSeeing(type: CameraSave["target"]["type"], id: string): EquipmentView[] {
+  const connected = useCameras().filter((c) => c.camera);
+  const details = useQueries({ queries: connected.map((c) => detailQuery(c.id)) });
+  return connected.filter((_, i) => details[i]?.data?.sees.some((s) => s.type === type && s.id === id));
+}
+
+/**
+ * The newest picture, asked every 5 s while `active` (the card on screen, the page visible). One query per camera,
+ * whoever shows it. A refused or missing login isn't asked about again.
+ */
+export function useCameraLive(id: string, active: boolean) {
+  return useQuery({
+    queryKey: liveKey(id),
+    queryFn: () => apiFetch<CameraLive>(`/api/equipment/${id}/camera/live`, { timeoutMs: SLOW_MS }),
+    enabled: active,
+    retry: false,
+    staleTime: 0,
+    refetchInterval: (q) => {
+      const state = q.state.data?.state;
+      return !active || state === "login_refused" || state === "login_missing" ? false : POLL_MS;
+    },
+  });
+}
+
+/**
+ * The bytes of one held picture. The one before stays until the new one has arrived (no flicker), and nothing is kept
+ * once no one shows it.
+ */
+export function useFrame(id: string, frame: CameraLive["frame"]) {
+  const q = useQuery({
+    queryKey: [...liveKey(id), "frame", frame?.id ?? ""],
+    queryFn: async () => ({ ...frame!, blob: await apiFetch<Blob>(frame!.url, { as: "blob" }) }),
+    enabled: frame !== null,
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: 0,
+    retry: false,
+    placeholderData: keepPreviousData,
+  });
+  const src = useObjectUrl(q.data?.blob);
+  return { src, frame: q.data, error: q.error };
+}
+
+/** A URL for bytes in memory, let go when they change or the picture leaves the screen. */
+export function useObjectUrl(blob: Blob | undefined): string | undefined {
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    if (!blob) return setUrl(undefined);
+    const made = URL.createObjectURL(blob);
+    setUrl(made);
+    return () => URL.revokeObjectURL(made);
+  }, [blob]);
+  return url;
+}
+
+export function useTryNow(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiFetch<CameraLive>(`/api/equipment/${id}/camera/try`, { method: "POST", timeoutMs: SLOW_MS }),
+    onSuccess: (live) => qc.setQueryData(liveKey(id), live),
+  });
+}
+
+export const testCamera = (body: CameraTest) =>
+  apiFetch<Blob>("/api/cameras/test", { method: "POST", json: body, timeoutMs: SLOW_MS, as: "blob" });
+
+export const useCreateCamera = () =>
+  useChangeEquipment((body: CameraCreate) =>
+    apiFetch<EquipmentView>("/api/cameras", { method: "POST", json: body, timeoutMs: SLOW_MS }),
+  );
+
+export function useConnectCamera(id: string) {
+  const qc = useQueryClient();
+  const connect = useChangeEquipment((body: CameraConnection) =>
+    apiFetch<EquipmentView>(`/api/equipment/${id}/camera`, { method: "PUT", json: body, timeoutMs: SLOW_MS }),
+  );
+  return useMutation({
+    mutationFn: (body: CameraConnection) => connect.mutateAsync(body),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: detailKey(id) });
+      void qc.resetQueries({ queryKey: liveKey(id) });
+    },
+  });
+}
+
+export function useSavePicture(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CameraSave) =>
+      apiFetch<Photo>(`/api/equipment/${id}/camera/save`, { method: "POST", json: body, timeoutMs: SLOW_MS }),
+    onSuccess: () => invalidatePhotoViews(qc),
+  });
+}

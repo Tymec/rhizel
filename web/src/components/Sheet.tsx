@@ -59,6 +59,8 @@ type Props = {
    * and closing any other way cancels.
    */
   onDone?: () => void;
+  /** An extra class on the dialog, for a sheet with its own look (the camera's full picture). */
+  className?: string;
 };
 
 const FOCUSABLE =
@@ -81,6 +83,7 @@ export function Sheet({
   lead,
   back,
   onDone,
+  className,
 }: Props) {
   const wide = useWide();
   const panel = useRef<HTMLDivElement>(null);
@@ -165,7 +168,9 @@ export function Sheet({
       {sub && <div className="sheet-sub">{sub}</div>}
     </div>
   );
-  const cls = ["sheet", wide && "dialog", wide && size === "wide" && "dialog-wide"].filter(Boolean).join(" ");
+  const cls = ["sheet", wide && "dialog", wide && size === "wide" && "dialog-wide", className]
+    .filter(Boolean)
+    .join(" ");
   return createPortal(
     <div className={wide ? "sheet-layer sheet-layer-wide" : "sheet-layer"}>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the backdrop is a mouse shortcut; Escape and the close button cover keyboards */}

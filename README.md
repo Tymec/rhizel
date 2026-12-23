@@ -135,6 +135,7 @@ Run `pnpm lint`, `pnpm -r typecheck`, and `pnpm -r test` before committing (serv
 
 - [Deploying](deploy/README.md): Docker Compose, the published image, reverse proxy, notifications, nodes (MQTT), backups, upgrades
 - [Grow guides](docs/grow/README.md): germination, DWC setup, maintenance, light & crop basics
+- [Cameras](docs/cameras.md): Home Assistant, go2rtc with a USB camera, ESP32-CAM
 - [Build template](docs/build-template.md): worksheet for planning your space, containers, plants, and lights
 - [Pinout & circuit blocks](hardware/pinout.md): node pinouts and safety-bus wiring
 

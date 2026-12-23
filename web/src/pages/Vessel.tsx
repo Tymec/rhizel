@@ -8,6 +8,7 @@ import { areaHref, areaPatch } from "../areas";
 import { ActionMenu } from "../components/ActionMenu";
 import { AreaSelect } from "../components/areas/AreaSelect";
 import { BatchRow, BatchSheet } from "../components/BatchParts";
+import { ThingCameras } from "../components/cameras/ThingCameras";
 import { CareTiles } from "../components/care/CareTiles";
 import { RemindersList } from "../components/care/RemindersList";
 import { ScopeHistory } from "../components/care/ScopeHistory";
@@ -55,13 +56,16 @@ export function Vessel() {
   const common = (sid: string) => species.data?.find((s) => s.id === sid)?.names.common ?? sid;
   const active = v.status === "active";
   const photoStrip = (
-    <PhotoStrip
-      photos={photosOfTimeline(timeline.data)}
-      ownerName={v.name}
-      gallery={`vessel=${v.id}`}
-      add={active ? { ownerType: "vessel", ownerId: v.id, label: strings.photos.addPhoto } : undefined}
-      hideWhenEmpty
-    />
+    <>
+      <ThingCameras type="vessel" id={v.id} />
+      <PhotoStrip
+        photos={photosOfTimeline(timeline.data)}
+        ownerName={v.name}
+        gallery={`vessel=${v.id}`}
+        add={active ? { ownerType: "vessel", ownerId: v.id, label: strings.photos.addPhoto } : undefined}
+        hideWhenEmpty
+      />
+    </>
   );
 
   const batchList = batches.data ?? [];

@@ -56,6 +56,11 @@ function Line({
   dim?: boolean;
 }) {
   const to = `/equipment/${e.id}`;
+  // A camera that isn't answering says so quietly: no alert, no notification.
+  const noPicture =
+    e.camera && e.camera.state !== "ok" && e.camera.state !== "waiting" ? (
+      <span className="badge badge-plain">{strings.cameras.noPicture}</span>
+    ) : undefined;
   const state = stateText(e);
   const rack = e.rack_name ? S.onRack(e.rack_name) : null;
   const lead = <EquipmentLead kind={e.kind} name={e.name} photoUrl={e.photo_thumb} />;
@@ -63,12 +68,24 @@ function Line({
     const sub = [strings.gear.kinds[e.kind], powerText(e), ...state, e.kind === "tool" ? null : reachText(e), rack]
       .filter(Boolean)
       .join(" · ");
-    return <Row to={to} lead={lead} title={e.name} sub={sub} side={M.thisMonthSuffix(month)} chevron dim={dim} />;
+    return (
+      <Row
+        to={to}
+        lead={lead}
+        title={e.name}
+        sub={sub}
+        badges={noPicture}
+        side={M.thisMonthSuffix(month)}
+        chevron
+        dim={dim}
+      />
+    );
   }
   const sub = [strings.gear.kinds[e.kind], ...state, e.kind === "tool" ? null : reachText(e), rack]
     .filter(Boolean)
     .join(" · ");
-  return <Row to={to} lead={lead} title={e.name} sub={sub} side={powerText(e) || undefined} chevron dim={dim} />;
+  const side = powerText(e) || undefined;
+  return <Row to={to} lead={lead} title={e.name} sub={sub} badges={noPicture} side={side} chevron dim={dim} />;
 }
 
 /** Equipment on a room: everything in it, with a total. */

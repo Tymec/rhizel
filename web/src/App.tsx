@@ -39,7 +39,7 @@ const queryClient = new QueryClient({
  */
 const CACHE_VERSION = "2";
 /** Not kept on the phone: big, or only useful live. */
-const NOT_KEPT = new Set(["activity", "search", "backups", "gallery"]);
+const NOT_KEPT = new Set(["activity", "search", "backups", "gallery", "camera-live"]);
 
 export function App() {
   // Changes made offline go out once there's a connection (design: offline queue).
