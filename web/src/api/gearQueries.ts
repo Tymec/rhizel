@@ -103,6 +103,14 @@ export const useAffects = (type: "plant" | "system" | "vessel", id: string, enab
     enabled: enabled && id !== "",
   });
 
+/** One product's photos, newest first: on its own page only, like equipment's. */
+export const useProductPhotos = (id: string) =>
+  useQuery({
+    queryKey: ["product-photos", id] as const,
+    queryFn: () => apiFetch<Photo[]>(`/api/photos${qs({ owner_type: "product", owner_id: id })}`),
+    enabled: id !== "",
+  });
+
 /** One piece of equipment's own photos, newest first (under its detail key: every equipment change refreshes it). */
 export const useEquipmentPhotos = (id: string) =>
   useQuery({

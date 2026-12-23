@@ -1,13 +1,22 @@
 import { containerWord, type ProductDetail, smallUnit, type UseView } from "@rhizel/shared";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { useArchiveProduct, useDeleteProduct, useDeleteUse, useProduct, useRestoreProduct } from "../api/gearQueries";
+import {
+  useArchiveProduct,
+  useDeleteProduct,
+  useDeleteUse,
+  useProduct,
+  useProductPhotos,
+  useRestoreProduct,
+} from "../api/gearQueries";
 import { useSingleFlight } from "../api/singleFlight";
 import { kindLabel, shortDay } from "../components/care/careWords";
 import { ContainerPriceSheet, OpenContainerSheet } from "../components/gear/OpenContainerSheet";
 import { ProductForm } from "../components/gear/ProductForm";
 import { Icon } from "../components/icons";
 import { Card, TopBar } from "../components/kit";
+import { PhotoSheet } from "../components/PhotoInput";
+import { PhotoStrip } from "../components/photos/PhotoStrip";
 import { errorText, loadErrorText } from "../components/SaveForm";
 import { Sheet, SheetFooter } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
@@ -19,7 +28,7 @@ import { useWide } from "../useWide";
 const S = strings.gear;
 const P = S.product;
 
-type Panel = "menu" | "edit" | "open" | "price" | "delete";
+type Panel = "menu" | "edit" | "photo" | "open" | "price" | "delete";
 const C = strings.costs.price;
 
 /** "Reservoir change", "Treatment", "New system": which log a use belongs to. */
@@ -147,6 +156,7 @@ function Bottles({ p }: { p: ProductDetail }) {
 export function Product() {
   const { id = "" } = useParams();
   const product = useProduct(id);
+  const photos = useProductPhotos(id);
   const wide = useWide();
   const online = useOnline();
   const navigate = useNavigate();
@@ -179,6 +189,9 @@ export function Product() {
       <button type="button" className={btnClass} onClick={() => setPanel("edit")}>
         {P.menuEdit}
       </button>
+      <button type="button" className={btnClass} onClick={() => setPanel("photo")}>
+        {S.upkeep.addPhoto}
+      </button>
       <button type="button" className={btnClass} disabled={!online} onClick={toggleFinished}>
         {finished ? P.restore : P.finish}
       </button>
@@ -189,6 +202,9 @@ export function Product() {
       )}
     </>
   );
+
+  // Product photos stay out of the Gallery: no See all, every photo is in the strip. Hidden until the first one.
+  const strip = <PhotoStrip photos={photos.data} error={photos.error} ownerName={p.name} hideWhenEmpty />;
 
   const bottlesSection = (
     <section className="stack-tight" aria-label={P.bottles}>
@@ -240,48 +256,56 @@ export function Product() {
       {wide ? (
         <div className="stack">
           <div className="product-grid">
-            <section className="stack-tight" aria-label={P.back}>
-              <div className="section-h">
-                <h2>{P.back}</h2>
-              </div>
-              <Card className="prod-card left-card">
-                {finished ? <b>{P.finishedNote}</b> : p.container && <b className="left-big">{S.left.text(p)}</b>}
-                {!finished && p.left_pct !== null && (
-                  <span className="bar gear-bar-big" aria-hidden="true">
-                    <span style={{ width: `${p.left_pct}%` }} />
-                  </span>
-                )}
-                {p.container && (
-                  <span className="muted small">
-                    {P.bottleLine(P.size(p.container.size, p.unit), shortDay(p.container.opened_on))}
-                  </span>
-                )}
-                {p.container && (
-                  <span className="small left-price" data-testid="shelf-price">
-                    <span className="muted">{C.its}</span>{" "}
-                    <b className="tabular">
-                      {p.container.price
-                        ? C.onShelf(
-                            formatMoney(p.container.price.unit_minor, currency),
-                            C.fromLine(p.container.price.shop, shortDay(p.container.price.bought_on)),
-                          )
-                        : C.none}
-                    </b>{" "}
-                    <button type="button" className="link-button" disabled={!online} onClick={() => setPanel("price")}>
-                      {strings.costs.purchases.change}
-                    </button>
-                  </span>
-                )}
-                {!finished && (
-                  <div className="left-open-wrap">
-                    <button type="button" className="button-outline left-open-btn" onClick={() => setPanel("open")}>
-                      <Icon name="plus" size={16} />
-                      {P.openedNew}
-                    </button>
-                  </div>
-                )}
-              </Card>
-            </section>
+            <div className="stack">
+              <section className="stack-tight" aria-label={P.back}>
+                <div className="section-h">
+                  <h2>{P.back}</h2>
+                </div>
+                <Card className="prod-card left-card">
+                  {finished ? <b>{P.finishedNote}</b> : p.container && <b className="left-big">{S.left.text(p)}</b>}
+                  {!finished && p.left_pct !== null && (
+                    <span className="bar gear-bar-big" aria-hidden="true">
+                      <span style={{ width: `${p.left_pct}%` }} />
+                    </span>
+                  )}
+                  {p.container && (
+                    <span className="muted small">
+                      {P.bottleLine(P.size(p.container.size, p.unit), shortDay(p.container.opened_on))}
+                    </span>
+                  )}
+                  {p.container && (
+                    <span className="small left-price" data-testid="shelf-price">
+                      <span className="muted">{C.its}</span>{" "}
+                      <b className="tabular">
+                        {p.container.price
+                          ? C.onShelf(
+                              formatMoney(p.container.price.unit_minor, currency),
+                              C.fromLine(p.container.price.shop, shortDay(p.container.price.bought_on)),
+                            )
+                          : C.none}
+                      </b>{" "}
+                      <button
+                        type="button"
+                        className="link-button"
+                        disabled={!online}
+                        onClick={() => setPanel("price")}
+                      >
+                        {strings.costs.purchases.change}
+                      </button>
+                    </span>
+                  )}
+                  {!finished && (
+                    <div className="left-open-wrap">
+                      <button type="button" className="button-outline left-open-btn" onClick={() => setPanel("open")}>
+                        <Icon name="plus" size={16} />
+                        {P.openedNew}
+                      </button>
+                    </div>
+                  )}
+                </Card>
+              </section>
+              {strip}
+            </div>
             <RecentUses uses={p.recent_uses} />
           </div>
           {hasDose ? (
@@ -342,6 +366,7 @@ export function Product() {
               )}
             </Card>
           </section>
+          {strip}
           <Card className="bottle-disclosure">
             <button
               type="button"
@@ -385,6 +410,7 @@ export function Product() {
           />
         )}
       </Sheet>
+      <PhotoSheet open={panel === "photo"} sub={p.name} ownerType="product" ownerId={p.id} onClose={close} />
       <Sheet open={panel === "open"} title={P.openedNew} sub={p.name} onClose={close}>
         {panel === "open" && (
           <OpenContainerSheet
@@ -436,7 +462,7 @@ export function Product() {
         }
       >
         <div className="stack-tight">
-          <p>{P.deleteAsk(p.name)}</p>
+          <p>{P.deleteAsk(p.name, photos.data?.length)}</p>
           {del.error && (
             <p className="form-error" role="alert">
               {errorText(del.error)}

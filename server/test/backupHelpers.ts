@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { PassThrough } from "node:stream";
 import { gunzipSync } from "node:zlib";
+import type { PhotoOwnerType } from "@rhizel/shared";
 import { eq } from "drizzle-orm";
 import * as tar from "tar-stream";
 import { accessKey, photo, pushDevice, setting } from "../src/db/schema.js";
@@ -46,12 +47,7 @@ export function sink(): { stream: PassThrough; bytes: () => Buffer } {
 }
 
 /** A photo row with real files on disk. */
-export async function addPhoto(
-  t: TestApp,
-  ownerId: string,
-  name: string,
-  ownerType: "plant" | "packet" | "purchase" | "journal" | "equipment" = "plant",
-) {
+export async function addPhoto(t: TestApp, ownerId: string, name: string, ownerType: PhotoOwnerType = "plant") {
   const file = `2026/11/${name}.jpg`;
   const thumb = `2026/11/${name}.thumb.jpg`;
   for (const [f, body] of [

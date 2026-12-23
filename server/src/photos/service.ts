@@ -1,7 +1,7 @@
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Photo, PhotoOwnerType } from "@rhizel/shared";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
 import { placeOf, record } from "../activity/record.js";
 import { scopeTarget } from "../care/logs.js";
 import { clockNow } from "../clock.js";
@@ -11,8 +11,10 @@ import {
   equipment,
   healthIssue,
   journalEntry,
+  node,
   photo,
   plant,
+  product,
   purchase,
   seedBatch,
   seedPacket,
@@ -20,6 +22,7 @@ import {
   vessel,
 } from "../db/schema.js";
 import { invalid } from "../errors.js";
+import { nodeRef } from "../nodes/service.js";
 import { plantTarget } from "../plants/logs.js";
 import type { ProcessedImage } from "./process.js";
 import { removePhotoFiles } from "./store.js";
@@ -48,16 +51,23 @@ const OWNER_TABLES = {
   packet: seedPacket,
   purchase: purchase,
   equipment: equipment,
+  node: node,
+  product: product,
 } as const satisfies Record<PhotoOwnerType, unknown>;
 
 /**
  * Whether the owner is there. With `lock`, the row stays share-locked until the caller's transaction ends: a request
  * removing the owner at the same moment (a plant put back in its batch) waits for the photo, or the photo waits for
- * it and then finds the owner gone, instead of leaving a photo that points at nothing.
+ * it and then finds the owner gone, instead of leaving a photo that points at nothing. A removed node keeps its photos but takes no new ones, so it counts as gone.
  */
 export async function ownerExists(db: Executor, type: PhotoOwnerType, id: string, lock = false): Promise<boolean> {
   const table = OWNER_TABLES[type];
-  const where = type === "journal" ? and(eq(journalEntry.id, id), isNull(journalEntry.deletedAt)) : eq(table.id, id);
+  const where =
+    type === "journal"
+      ? and(eq(journalEntry.id, id), isNull(journalEntry.deletedAt))
+      : type === "node"
+        ? and(eq(node.id, id), ne(node.status, "removed"))
+        : eq(table.id, id);
   const query = db.select({ id: table.id }).from(table).where(where);
   const [row] = await (lock ? query.for("share") : query);
   return !!row;
@@ -77,6 +87,14 @@ export async function ownerTarget(tx: Executor, type: PhotoOwnerType, id: string
     const t = type === "journal" ? journalEntry : healthIssue;
     const [r] = await tx.select({ plantId: t.plantId }).from(t).where(eq(t.id, id));
     return r ? plantTarget(tx, r.plantId) : { target: undefined, placeId: null };
+  }
+  if (type === "node") {
+    const [r] = await tx.select({ id: node.id, name: node.name }).from(node).where(eq(node.id, id));
+    return { target: r ? nodeRef(r) : undefined, placeId: null };
+  }
+  if (type === "product") {
+    const [r] = await tx.select({ name: product.name }).from(product).where(eq(product.id, id));
+    return { target: r ? { type: "product", id, label: r.name } : undefined, placeId: null };
   }
   if (type === "purchase") return { ...(await purchaseTarget(tx, id)), placeId: null };
   if (type === "system" || type === "vessel" || type === "equipment") return scopeTarget(tx, { type, id });

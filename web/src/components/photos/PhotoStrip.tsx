@@ -11,7 +11,7 @@ import { PhotoViewerSheet, type StripPhoto } from "./PhotoViewerSheet";
 const SHOWN = 8;
 
 /**
- * The newest photos of one thing (plant, seed batch, system, vessel or equipment), See all above 8 (when it has a
+ * The newest photos of one thing (plant, seed batch, system, vessel, equipment, node or product), See all above 8 (when it has a
  * Gallery search), and Photo (or the label given) where the page wants an add link in the strip. A tapped tile opens the viewer here. The heading counts the photos until See all
  * does. A strip that is always there keeps its heading (and Photo) while the photos load or when they can't; one
  * that hides when empty shows up with its first photo.
@@ -31,7 +31,7 @@ export function PhotoStrip({
   ownerName: string;
   /** The Gallery's search for this thing, "batch=<id>". Without one there is no See all and every photo shows. */
   gallery?: string;
-  add?: { ownerType: "batch" | "system" | "vessel" | "equipment"; ownerId: string; label?: string };
+  add?: { ownerType: "batch" | "system" | "vessel" | "equipment" | "node"; ownerId: string; label?: string };
   hideWhenEmpty?: boolean;
 }) {
   const [adding, setAdding] = useState(false);

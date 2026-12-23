@@ -40,6 +40,7 @@ import {
 import type { Db, Executor } from "../db/client.js";
 import { maintenance, product, productContainer, productUse, purchase, purchaseLine } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
+import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
 import { timezoneFor } from "../settings/service.js";
 
 type ProductRow = typeof product.$inferSelect;
@@ -535,8 +536,8 @@ async function setArchived(db: Db, id: string, today: string, archived: boolean)
 export const archiveProduct = (db: Db, id: string, today: string) => setArchived(db, id, today, true);
 export const restoreProduct = (db: Db, id: string, today: string) => setArchived(db, id, today, false);
 
-export async function deleteProduct(db: Db, id: string): Promise<{ deleted: true }> {
-  return db.transaction(async (tx) => {
+export async function deleteProduct(db: Db, photoDir: string, id: string): Promise<{ deleted: true }> {
+  const files = await db.transaction(async (tx) => {
     const row = await lockProduct(tx, id);
     if (await hasUses(tx, id)) throw new ConflictError(PRODUCT_MESSAGES.hasUses);
     const [bought] = await tx
@@ -545,8 +546,12 @@ export async function deleteProduct(db: Db, id: string): Promise<{ deleted: true
       .where(and(eq(purchaseLine.linkType, "product"), eq(purchaseLine.linkId, id)))
       .limit(1);
     if (bought) throw new ConflictError(PRODUCT_MESSAGES.hasPurchases);
+    // Its row is locked, so a photo being added waits and then finds no product.
+    const photoFiles = await deleteOwnedPhotos(tx, "product", [id]);
     await tx.delete(product).where(eq(product.id, id));
     await record(tx, { action: "product.delete", ...target(row) });
-    return { deleted: true };
+    return photoFiles;
   });
+  await removePhotoFiles(photoDir, files);
+  return { deleted: true };
 }

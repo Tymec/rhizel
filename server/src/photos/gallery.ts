@@ -14,20 +14,31 @@ import { alias } from "drizzle-orm/pg-core";
 import type { Config } from "../config.js";
 import type { Executor } from "../db/client.js";
 import { decodeCursor, encodeCursor } from "../db/cursor.js";
-import { healthIssue, journalEntry, photo, plant, seedBatch, species, system, vessel } from "../db/schema.js";
+import {
+  healthIssue,
+  journalEntry,
+  node,
+  photo,
+  plant,
+  product,
+  seedBatch,
+  species,
+  system,
+  vessel,
+} from "../db/schema.js";
 import { invalid, NotFoundError } from "../errors.js";
 import { timezoneFor } from "../settings/service.js";
 import { photoView } from "./service.js";
 
 // One photo list across the app's things. A note's or a health issue's photo counts for its plant; receipts and
-// packet photos never show. Both the REST routes and the assistant's tools read through here.
+// packet, equipment, node and product photos never show. Both the REST routes and the assistant's tools read through here.
 
 const je = alias(journalEntry, "je");
 const hi = alias(healthIssue, "hi");
 
 /** The kind a photo shows under, and the id of the thing. */
 const gType = sql<GalleryKind>`case when ${photo.ownerType} in ('journal', 'health_issue') then 'plant' else ${photo.ownerType} end`;
-const gId = sql<string>`case ${photo.ownerType} when 'journal' then ${je.plantId} when 'health_issue' then ${hi.plantId} else ${photo.ownerId} end`;
+const gId = sql<string>`case ${photo.ownerType} when 'journal' then ${je.plantId}::text when 'health_issue' then ${hi.plantId}::text else ${photo.ownerId} end`;
 
 /** Photos that belong to something the Gallery shows (a note counts only while it isn't deleted). */
 const shown = and(
@@ -36,8 +47,8 @@ const shown = and(
   sql`not (${photo.ownerType} = 'health_issue' and ${hi.id} is null)`,
 ) as SQL;
 
-const onJe = sql`${photo.ownerType} = 'journal' and ${je.id} = ${photo.ownerId}`;
-const onHi = sql`${photo.ownerType} = 'health_issue' and ${hi.id} = ${photo.ownerId}`;
+const onJe = sql`${photo.ownerType} = 'journal' and ${je.id}::text = ${photo.ownerId}`;
+const onHi = sql`${photo.ownerType} = 'health_issue' and ${hi.id}::text = ${photo.ownerId}`;
 
 type Ref = { type: GalleryKind; id: string };
 const key = (r: Ref) => `${r.type}:${r.id}`;
@@ -223,4 +234,47 @@ export async function galleryOwners(db: Executor): Promise<GalleryOwners> {
   const kinds = { plant: 0, batch: 0, system: 0, vessel: 0 } satisfies Record<GalleryKind, number>;
   for (const o of owners) kinds[o.type] += o.count;
   return { total: owners.reduce((s, o) => s + o.count, 0), kinds, owners };
+}
+
+/**
+ * The photos of a node or a shelf product, newest first, for the assistant. They aren't Gallery photos (they show on
+ * their own page only), so they're read by owner; the cursor is the Gallery's.
+ */
+export async function listOwnPhotos(
+  db: Executor,
+  thing: { type: "node" | "product"; id: string },
+  q: { before?: string; limit: number },
+) {
+  const [owner] =
+    thing.type === "node"
+      ? await db.select({ name: node.name }).from(node).where(eq(node.id, thing.id))
+      : await db.select({ name: product.name }).from(product).where(eq(product.id, thing.id));
+  if (!owner) throw new NotFoundError(thing.type === "node" ? "No such node" : "No such product");
+  const own = and(eq(photo.ownerType, thing.type), eq(photo.ownerId, thing.id))!;
+  const where = [own];
+  if (q.before) {
+    const [time, id] = decodeCursor(q.before);
+    where.push(sql`(${photo.takenAt}, ${photo.id}) < (${time}::timestamptz, ${id}::uuid)`);
+  }
+  const rows = await db
+    .select({ row: photo, cursor: sql<string>`${photo.takenAt}::text` })
+    .from(photo)
+    .where(and(...where))
+    .orderBy(desc(photo.takenAt), desc(photo.id))
+    .limit(q.limit + 1);
+  const page = rows.slice(0, q.limit);
+  const [total] = await db.select({ n: count() }).from(photo).where(own);
+  const last = page.at(-1);
+  const name = owner.name ?? thing.id;
+  return {
+    photos: page.map(({ row }) => ({
+      id: row.id,
+      taken_at: row.takenAt.toISOString(),
+      caption: row.caption,
+      moved_from: row.movedFrom,
+      owner: { ...thing, name },
+    })),
+    total: total!.n,
+    next: rows.length > q.limit && last ? encodeCursor(last.cursor, last.row.id) : null,
+  };
 }

@@ -110,6 +110,12 @@
   overflow-x: auto;
   scrollbar-width: none;
 }
+/* A mouse can't swipe: show the bar, so the photos past the edge can be reached. */
+@media (pointer: fine) {
+  .photo-strip {
+    scrollbar-width: thin;
+  }
+}
 .photo-strip img {
   width: 84px;
   height: 84px;

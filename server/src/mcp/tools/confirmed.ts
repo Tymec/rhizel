@@ -512,9 +512,9 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
       async ({ product_id }: { product_id: string }) => {
         const [p] = await db.select({ name: product.name }).from(product).where(eq(product.id, product_id));
         if (!p) throw new NotFoundError("No such product");
-        return `Delete the product “${p.name}”? This can't be undone.`;
+        return `Delete the product “${p.name}” and any photos of it? This can't be undone.`;
       },
-      ({ product_id }) => deleteProduct(db, product_id),
+      ({ product_id }) => deleteProduct(db, config.photoDir, product_id),
     ),
   );
 

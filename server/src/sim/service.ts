@@ -3,7 +3,7 @@ import { topic } from "@rhizel/protocol";
 import type { PotType, SimKind } from "@rhizel/shared";
 import { eq } from "drizzle-orm";
 import { record } from "../activity/record.js";
-import type { Db } from "../db/client.js";
+import type { Db, Tx } from "../db/client.js";
 import {
   binding,
   calibration,
@@ -22,6 +22,7 @@ import { makeNodePassword } from "../ingest/password.js";
 import { publishConfig, republishRackMasters } from "../nodes/config.js";
 import { type NodesRuntime, withHeldPublishes } from "../nodes/runtime.js";
 import { nodeRef } from "../nodes/service.js";
+import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
 import { instanceId } from "../settings/service.js";
 import { initialState, potTypeOf, type SimState, simMeta } from "./models.js";
 import type { SimRunner, SimSafetyTrigger } from "./runner.js";
@@ -97,13 +98,13 @@ export async function createSim(
 }
 
 /** Stops it, clears what it left on the broker, and deletes its login and every row (design §7). */
-export async function removeSim(db: Db, rt: NodesRuntime, runner: SimRunner, id: string, tz: string) {
+export async function removeSim(db: Db, rt: NodesRuntime, runner: SimRunner, id: string, tz: string, photoDir: string) {
   const r = await simRow(db, id);
   await runner.stop(id);
   await runner.clearRetained(id).catch(() => {});
   await rt.publish(topic.configDesired(id), "", { retain: true });
   if (await rt.broker.getClient(id)) await rt.broker.deleteNode(id);
-  await withHeldPublishes(db, rt, async (tx, held) => {
+  const removeAll = async (tx: Tx, held: NodesRuntime) => {
     // Held first: a reading the ingest is writing right now lands before this deletes it, or waits and is dropped.
     await tx.select({ id: node.id }).from(node).where(eq(node.id, id)).for("update");
     for (const t of [sample, sample5m, sample1h]) await tx.delete(t).where(eq(t.nodeId, id));
@@ -114,11 +115,14 @@ export async function removeSim(db: Db, rt: NodesRuntime, runner: SimRunner, id:
     await tx.delete(commissioning).where(eq(commissioning.nodeId, id));
     await tx.delete(binding).where(eq(binding.nodeId, id));
     await tx.delete(entity).where(eq(entity.nodeId, id));
+    const files = await deleteOwnedPhotos(tx, "node", [id]);
     await tx.delete(node).where(eq(node.id, id));
     // The rack's masters stop listing it in `rack_peers`.
     if (r.rackId) await republishRackMasters(tx, held, [r.rackId], tz, id);
     await record(tx, { action: "sim.remove", target: nodeRef(r) });
-  });
+    return files;
+  };
+  await removePhotoFiles(photoDir, await withHeldPublishes(db, rt, removeAll));
 }
 
 export type Fault =

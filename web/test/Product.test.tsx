@@ -229,3 +229,64 @@ describe("Product page", () => {
     expect(screen.getByText(S.product.openOne)).toBeInTheDocument();
   });
 });
+
+describe("product photos", () => {
+  const photo = {
+    id: "p1",
+    owner_type: "product",
+    owner_id: PRODUCT_ID,
+    thumb_url: "/api/photos/p1/thumb",
+    full_url: "/api/photos/p1/full",
+    caption: "Label",
+    taken_at: "2026-11-24T10:00:00Z",
+    moved_from: null,
+  };
+  const region = () => screen.queryByRole("region", { name: strings.photos.title });
+
+  it("shows no strip before the first photo", async () => {
+    const calls = page({ "GET /api/photos": [] });
+    await screen.findByText("About 60% left");
+    await vi.waitFor(() => expect(calls.some((c) => c.path.startsWith("/api/photos"))).toBe(true));
+    expect(region()).toBeNull();
+  });
+
+  it.each([false, true])("shows the product's photos (wide: %s)", async (wide) => {
+    setWide(wide);
+    page({ "GET /api/photos": [photo] });
+    const section = await screen.findByRole("region", { name: strings.photos.title });
+    expect(within(section).getByRole("button", { name: "Label" })).toBeInTheDocument();
+    expect(within(section).queryByRole("link")).toBeNull();
+  });
+
+  it("Add photo in the menu uploads it for this product", async () => {
+    page({ "GET /api/photos": [], "POST /api/photos": { id: "new" } });
+    await screen.findByText("About 60% left");
+    await userEvent.click(screen.getByRole("button", { name: S.product.menu }));
+    await userEvent.click(screen.getByRole("button", { name: S.upkeep.addPhoto }));
+    const sheet = await screen.findByRole("dialog", { name: strings.photo.title });
+    await userEvent.upload(
+      within(sheet).getByLabelText(strings.photo.choose),
+      new File(["x"], "label.jpg", { type: "image/jpeg" }),
+    );
+    await userEvent.click(within(sheet).getByRole("button", { name: strings.photo.upload }));
+    const posted = () =>
+      vi.mocked(fetch).mock.calls.find(([u, init]) => String(u).endsWith("/api/photos") && init?.method === "POST");
+    await vi.waitFor(() => expect(posted()).toBeDefined());
+    const form = posted()![1]!.body as FormData;
+    expect(form.get("owner_type")).toBe("product");
+    expect(form.get("owner_id")).toBe(PRODUCT_ID);
+  });
+
+  it("deleting mentions photos when they couldn't be loaded", async () => {
+    expect(S.product.deleteAsk("Part A")).toContain("Any photos of it go too.");
+    expect(S.product.deleteAsk("Part A", 0)).not.toContain("photo");
+  });
+
+  it("deleting says the photos go too", async () => {
+    page({ [`GET /api/products/${PRODUCT_ID}`]: detail({ recent_uses: [] }), "GET /api/photos": [photo] });
+    await screen.findByRole("region", { name: strings.photos.title });
+    await userEvent.click(screen.getByRole("button", { name: S.product.menu }));
+    await userEvent.click(screen.getByRole("button", { name: S.product.delete }));
+    expect(screen.getByText(S.product.deleteAsk("Part A", 1))).toBeInTheDocument();
+  });
+});
