@@ -265,13 +265,15 @@ function NodeDetail({ n, tz, wide = false }: { n: NodeView; tz: string; wide?: b
       <ChartSheet source={chart} sub={nodeName(n)} onClose={() => setChart(null)} />
     </>
   );
-  // Always there, with Photo in its heading (the page has no menu). Removing a node deletes its photos.
-  const photosBlock = n.status !== "removed" && (
+  // Always there, with Photo in its heading (the page has no menu). A removed node keeps its photos, but takes no new ones.
+  const live = n.status !== "removed";
+  const photosBlock = (
     <PhotoStrip
       photos={photos.data}
       error={photos.error}
       ownerName={nodeName(n)}
-      add={{ ownerType: "node", ownerId: n.id }}
+      add={live ? { ownerType: "node", ownerId: n.id } : undefined}
+      hideWhenEmpty={!live}
     />
   );
   const potBlock = (

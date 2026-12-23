@@ -122,7 +122,7 @@ export async function removeSim(db: Db, rt: NodesRuntime, runner: SimRunner, id:
     await record(tx, { action: "sim.remove", target: nodeRef(r) });
     return files;
   };
-  await withHeldPublishes(db, rt, removeAll, { committed: (files) => removePhotoFiles(photoDir, files) });
+  await removePhotoFiles(photoDir, await withHeldPublishes(db, rt, removeAll));
 }
 
 export type Fault =

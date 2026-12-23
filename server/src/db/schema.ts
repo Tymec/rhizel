@@ -71,6 +71,7 @@ import {
   bigint,
   boolean,
   check,
+  customType,
   date,
   doublePrecision,
   foreignKey,
@@ -579,13 +580,19 @@ export const journalEntry = pgTable(
 );
 
 /** No foreign key on owner_id: it points into the table named by owner_type. */
+/** Text that is always lowercase, stored and compared: a uuid sent in capitals still matches, as in a uuid column. */
+const lowerText = customType<{ data: string; driverData: string }>({
+  dataType: () => "text",
+  toDriver: (v) => v.toLowerCase(),
+});
+
 export const photo = pgTable(
   "photo",
   {
     id: id(),
     ownerType: text("owner_type").notNull(),
     /** A uuid, except a node's photos: its id is text. */
-    ownerId: text("owner_id").notNull(),
+    ownerId: lowerText("owner_id").notNull(),
     takenAt: ts("taken_at").notNull(),
     file: text("file").notNull(),
     thumb: text("thumb").notNull(),

@@ -277,6 +277,11 @@ describe("product photos", () => {
     expect(form.get("owner_id")).toBe(PRODUCT_ID);
   });
 
+  it("deleting mentions photos when they couldn't be loaded", async () => {
+    expect(S.product.deleteAsk("Part A")).toContain("Any photos of it go too.");
+    expect(S.product.deleteAsk("Part A", 0)).not.toContain("photo");
+  });
+
   it("deleting says the photos go too", async () => {
     page({ [`GET /api/products/${PRODUCT_ID}`]: detail({ recent_uses: [] }), "GET /api/photos": [photo] });
     await screen.findByRole("region", { name: strings.photos.title });

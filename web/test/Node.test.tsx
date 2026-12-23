@@ -590,9 +590,17 @@ describe("node photos", () => {
     expect(form.get("owner_id")).toBe(potView.id);
   });
 
-  it("a removed node has no strip", async () => {
+  it("a removed node keeps its photos, with no way to add one", async () => {
     routes({ ...potView, status: "removed" }, [photo]);
+    const section = await screen.findByRole("region", { name: strings.photos.title });
+    expect(await within(section).findByRole("button", { name: "Wiring" })).toBeInTheDocument();
+    expect(within(section).queryByRole("button", { name: strings.photos.add })).toBeNull();
+  });
+
+  it("a removed node without photos has no strip", async () => {
+    const searches = routes({ ...potView, status: "removed" }, []);
     await screen.findByRole("heading", { name: "Monstera pot" });
+    await waitFor(() => expect(searches.length).toBe(1));
     expect(screen.queryByRole("region", { name: strings.photos.title })).toBeNull();
   });
 });

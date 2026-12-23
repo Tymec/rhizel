@@ -100,17 +100,24 @@ describe.each([
 });
 
 describe("cleanup", () => {
-  it("removing a node deletes its photos and files; a removed node takes no new ones", async () => {
+  it("a removed node keeps its photos and files, and takes no new ones", async () => {
     const id = await newNode();
-    const other = await newNode();
-    const gone = [await added("node", id), await added("node", id)];
-    const kept = await added("node", other);
+    const kept = await added("node", id);
     await ok("DELETE", `/api/nodes/${id}`, undefined, 204);
-    expect(await rows(id)).toEqual([]);
-    expect(await files(...gone)).toEqual([]);
+    expect((await list("node", id)).map((p) => p.id)).toEqual([kept.id]);
     expect(await files(kept)).toHaveLength(2);
-    expect((await upload("node", id)).statusCode).toBeGreaterThanOrEqual(400);
+    expect((await upload("node", id)).statusCode).toBe(400);
+    expect(await rows(id)).toHaveLength(1);
+  });
+
+  it("an id in capitals finds and deletes the same photos", async () => {
+    const id = await newProduct("Capitals");
+    const p = await added("product", id.toUpperCase());
+    expect(p.owner_id).toBe(id);
+    expect((await list("product", id.toUpperCase())).map((x) => x.id)).toEqual([p.id]);
+    await ok("DELETE", `/api/products/${id.toUpperCase()}`);
     expect(await rows(id)).toEqual([]);
+    expect(await files(p)).toEqual([]);
   });
 
   it("removing a simulated node deletes its photos and files", async () => {
@@ -176,17 +183,25 @@ describe("assistant tools", () => {
       expect(r.isError, r.text).toBe(false);
       const out = JSON.parse(r.text);
       expect(out.total).toBe(2);
-      expect(out.photos.map((p: { id: string }) => p.id).sort()).toEqual([a.id, b.id].sort());
+      expect(out.photos.map((p: { id: string }) => p.id)).toEqual([b.id, a.id]);
+      const first = JSON.parse((await call("list_photos", { [key]: id, limit: 1 })).text);
+      expect(first.photos.map((p: { id: string }) => p.id)).toEqual([b.id]);
+      const second = JSON.parse((await call("list_photos", { [key]: id, limit: 1, before: first.next })).text);
+      expect(second.photos.map((p: { id: string }) => p.id)).toEqual([a.id]);
+      expect(second.next).toBeNull();
       expect(out.photos[0].owner).toMatchObject({ type, id });
       const everything = await call("list_photos", {});
       expect(everything.text).not.toContain(a.id);
     }
   });
 
-  it("list_photos says so for a removed node", async () => {
+  it("list_photos still reads a removed node's photos", async () => {
     const id = await newNode();
+    const p = await added("node", id);
     await ok("DELETE", `/api/nodes/${id}`, undefined, 204);
-    expect((await call("list_photos", { node_id: id })).isError).toBe(true);
+    const r = await call("list_photos", { node_id: id });
+    expect(r.isError, r.text).toBe(false);
+    expect(JSON.parse(r.text).photos[0].id).toBe(p.id);
   });
 
   it("delete_product names the photos in its question and removes their files", async () => {

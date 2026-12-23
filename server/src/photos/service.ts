@@ -58,7 +58,7 @@ const OWNER_TABLES = {
 /**
  * Whether the owner is there. With `lock`, the row stays share-locked until the caller's transaction ends: a request
  * removing the owner at the same moment (a plant put back in its batch) waits for the photo, or the photo waits for
- * it and then finds the owner gone, instead of leaving a photo that points at nothing. A removed node counts as gone.
+ * it and then finds the owner gone, instead of leaving a photo that points at nothing. A removed node keeps its photos but takes no new ones, so it counts as gone.
  */
 export async function ownerExists(db: Executor, type: PhotoOwnerType, id: string, lock = false): Promise<boolean> {
   const table = OWNER_TABLES[type];

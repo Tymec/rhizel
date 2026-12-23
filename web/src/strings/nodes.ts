@@ -103,7 +103,7 @@ export const nodes = {
     detached: "Detached",
     remove: "Remove node",
     removeConfirm: "Remove it",
-    removeHint: "Its login stops working at once. Its history stays, its photos are deleted, and you can add it again.",
+    removeHint: "Its login stops working at once. Its history stays, and you can add it again.",
     removed: "Node removed",
     risky: "This node has a leak sensor or moves water: it needs the full setup, which comes later.",
     attachTitle: "Attach node",

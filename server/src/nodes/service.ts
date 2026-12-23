@@ -19,7 +19,6 @@ import type { Executor } from "../db/client.js";
 import { binding, entity, node, nodeConfig, rack, reservoir, system } from "../db/schema.js";
 import { ConflictError, HttpError, NotFoundError } from "../errors.js";
 import { makeNodePassword } from "../ingest/password.js";
-import { deleteOwnedPhotos } from "../photos/store.js";
 import { bindableTarget } from "./attach.js";
 import { isRackMaster, publishConfig, republishRackMasters, resendConfig, wantedReportS } from "./config.js";
 import { nodePotType, POT_WORDS } from "./potView.js";
@@ -93,11 +92,8 @@ async function closeBindings(tx: Executor, id: string, now: Date) {
     .where(and(eq(binding.nodeId, id), isNull(binding.validTo)));
 }
 
-/**
- * Removing revokes the login and ends the bindings; samples, events and bindings stay as history. Its photos go:
- * returns their files, to remove once the transaction commits.
- */
-export async function removeNode(tx: Executor, rt: NodesRuntime, id: string, tz?: string): Promise<string[]> {
+/** Removing revokes the login and ends the bindings; samples, events and bindings stay as history. */
+export async function removeNode(tx: Executor, rt: NodesRuntime, id: string, tz?: string): Promise<void> {
   const r = await liveNode(tx, id);
   const now = clockNow();
   await closeBindings(tx, id, now);
@@ -107,9 +103,7 @@ export async function removeNode(tx: Executor, rt: NodesRuntime, id: string, tz?
   // An empty retained message clears the config the node would otherwise get again.
   await rt.publish(topic.configDesired(id), "", { retain: true });
   if (r.rackId && tz) await republishRackMasters(tx, rt, [r.rackId], tz, id);
-  const files = await deleteOwnedPhotos(tx, "node", [id]);
   await record(tx, { action: "node.remove", target: nodeRef(r) });
-  return files;
 }
 
 /** Rename, rack placement, wake/chemistry intervals, TDS factor and status-light settings. */

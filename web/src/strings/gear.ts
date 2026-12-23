@@ -111,8 +111,9 @@ export const gear = {
       finish: "Finished, none left",
       restore: "Back on the shelf",
       delete: "Delete product",
-      deleteAsk: (name: string, photos = 0) =>
-        `Delete ${name}?${photos ? ` Its ${photos === 1 ? "photo goes" : "photos go"} too.` : ""} This can't be undone.`,
+      /** `photos` is undefined while they haven't loaded: they'd still be deleted, so it says so. */
+      deleteAsk: (name: string, photos?: number) =>
+        `Delete ${name}?${photos === undefined ? " Any photos of it go too." : photos ? ` Its ${photos === 1 ? "photo goes" : "photos go"} too.` : ""} This can't be undone.`,
       deleteConfirm: "Delete",
       finishedNote: "Finished",
     },

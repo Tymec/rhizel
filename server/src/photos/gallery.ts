@@ -9,7 +9,7 @@ import {
   type GalleryQuery,
   todayIn,
 } from "@rhizel/shared";
-import { and, count, desc, eq, inArray, max, ne, or, type SQL, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, max, or, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Config } from "../config.js";
 import type { Executor } from "../db/client.js";
@@ -247,10 +247,7 @@ export async function listOwnPhotos(
 ) {
   const [owner] =
     thing.type === "node"
-      ? await db
-          .select({ name: node.name })
-          .from(node)
-          .where(and(eq(node.id, thing.id), ne(node.status, "removed")))
+      ? await db.select({ name: node.name }).from(node).where(eq(node.id, thing.id))
       : await db.select({ name: product.name }).from(product).where(eq(product.id, thing.id));
   if (!owner) throw new NotFoundError(thing.type === "node" ? "No such node" : "No such product");
   const own = and(eq(photo.ownerType, thing.type), eq(photo.ownerId, thing.id))!;
