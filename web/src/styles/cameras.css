@@ -289,7 +289,7 @@
 /* Timelapse: its card, its page and the Gallery's rows. */
 .cam-tl-when {
   margin: 0;
-  padding: 0 16px 8px;
+  padding: 0 14px 8px;
 }
 
 .cam-tl-scrub {
@@ -299,6 +299,8 @@
 
 .cam-tl-scrub input {
   width: 100%;
+  /* A text field's padding would stop the thumb short of the ends. */
+  padding: 0;
   min-height: var(--tap);
   accent-color: var(--accent);
 }
