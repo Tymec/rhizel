@@ -9,6 +9,7 @@ import {
   AREA_ID,
   affects,
   area,
+  batch,
   photoEvent,
   plant,
   ROOM,
@@ -156,6 +157,14 @@ describe("Plant page", () => {
     await waitFor(() => expect(calls.filter((c) => c.method === "POST")).toHaveLength(1));
     await new Promise((r) => setTimeout(r, 50));
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
+  });
+
+  it("names the seed batch it came from and links to it", async () => {
+    const b = batch({ cultivar: "Moneymaker", sown_at: "2026-12-08" });
+    api({ [`GET /api/seed-batches/${b.id}`]: b }, plant({ origin_batch_id: b.id }));
+    open();
+    const link = await screen.findByRole("link", { name: "From seed batch: Moneymaker, sown 8 Dec" });
+    expect(link).toHaveAttribute("href", `/batches/${b.id}`);
   });
 
   it("puts a plant from a batch back and opens the batch", async () => {
@@ -697,7 +706,7 @@ describe("History", () => {
     });
     renderAt(<History />, { path: "/plants/:id/history", url: `/plants/${pid}/history` });
     await user.click(await screen.findByRole("button", { name: /Note 2/ }));
-    await user.click(screen.getByRole("button", { name: strings.history.delete }));
+    await user.click(screen.getByRole("button", { name: strings.history.deleteNote }));
     await waitFor(() => expect(screen.queryByRole("button", { name: /Note 2/ })).toBeNull());
     expect(calls.some((c) => c.method === "DELETE")).toBe(true);
     expect(screen.getByText("November 2026")).toBeInTheDocument();
@@ -720,7 +729,7 @@ describe("History", () => {
     });
     renderAt(<History />, { path: "/plants/:id/history", url: `/plants/${pid}/history` });
     await user.click(await screen.findByRole("button", { name: /Note 2/ }));
-    await user.click(screen.getByRole("button", { name: strings.history.delete }));
+    await user.click(screen.getByRole("button", { name: strings.history.deleteNote }));
     await user.click(await screen.findByRole("button", { name: strings.actions.undo }));
     await waitFor(() =>
       expect(calls.some((c) => c.method === "POST" && c.path === `/api/plants/${pid}/journal/j2/restore`)).toBe(true),

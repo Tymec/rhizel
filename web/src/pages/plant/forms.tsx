@@ -171,7 +171,7 @@ export function NoteForm({ owner, onDone }: { owner: NoteOwner; onDone: () => vo
   const [text, setText] = useState("");
   return (
     <>
-      <TextArea label={strings.plant.noteTitle} required value={text} onChange={setText} />
+      <TextArea label={strings.plant.noteTitle} required rows={5} value={text} onChange={setText} />
       <Failed error={add.error} />
       <button
         type="button"

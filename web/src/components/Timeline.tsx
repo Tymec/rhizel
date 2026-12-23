@@ -12,7 +12,8 @@ export const TIMELINE_FILTERS = {
   care: (e: TimelineEvent) => e.kind === "maintenance" || e.kind === "reading",
   harvest: (e: TimelineEvent) => e.kind === "harvest",
   health: (e: TimelineEvent) => ["health_issue", "treatment", "health_resolved", "health_score"].includes(e.kind),
-  notes: (e: TimelineEvent) => e.kind === "journal",
+  // The graduation row is there only when its batch has notes, and leads to them.
+  notes: (e: TimelineEvent) => e.kind === "journal" || e.kind === "graduated",
   photos: (e: TimelineEvent) => e.kind === "photo",
   stages: (e: TimelineEvent) => ["stage", "placement", "ended", "brought_back", "graduated"].includes(e.kind),
 } as const;
@@ -199,6 +200,7 @@ export function TimelineList({
               {relTime(e.time, now)}
               {queued && <PendingMark />}
             </span>
+            {e.kind === "graduated" && <Icon name="forward" size={16} className="kit-row-chevron" />}
           </button>
         );
       })}

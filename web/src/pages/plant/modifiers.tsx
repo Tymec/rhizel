@@ -1,6 +1,7 @@
 import type { PlantView } from "@rhizel/shared";
 import { Link } from "react-router";
 import { usePatchPlant, useRecovery } from "../../api/plantQueries";
+import { useBatch } from "../../api/propagationQueries";
 import { usePlants } from "../../api/queries";
 import { shortDay } from "../../components/care/careWords";
 import { SelectField } from "../../components/fields";
@@ -39,11 +40,12 @@ export function ModifierBadges({ p }: { p: PlantView }) {
   );
 }
 
-/** "From Parent A · bought 17 Nov, divided 18 Nov"; on a parent, how many came from it. */
+/** "From Parent A · bought 17 Nov, divided 18 Nov" or "From seed batch: Tomato, sown 8 Dec"; on a parent, how many came from it. */
 export function Lineage({ p }: { p: PlantView }) {
   const L = strings.lineage;
   const parent = p.parent;
-  if (!parent && p.children === 0) return null;
+  const batch = useBatch(p.origin_batch_id ?? "").data;
+  if (!parent && !batch && p.children === 0) return null;
   return (
     <div className="lineage muted">
       {parent && (
@@ -62,6 +64,12 @@ export function Lineage({ p }: { p: PlantView }) {
           ]
             .filter(Boolean)
             .join(", ")}
+        </Link>
+      )}
+      {batch && (
+        <Link to={`/batches/${batch.id}`} className="lineage-link">
+          {L.fromBatch} <span className="lineage-name">{batch.cultivar ?? p.species.common}</span>
+          {`, ${L.sown(shortDay(batch.sown_at))}`}
         </Link>
       )}
       {p.children > 0 && <span>{p.status === "divided" ? L.dividedInto(p.children) : L.cameFrom(p.children)}</span>}

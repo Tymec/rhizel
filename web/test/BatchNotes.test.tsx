@@ -72,7 +72,7 @@ describe.each([false, true])("Batch notes (wide: %s)", (wide) => {
     const calls = open(notes(1), { [`DELETE /api/seed-batches/${BATCH_ID}/journal/note-0`]: undefined });
     await userEvent.click(await within(await section()).findByRole("button", { name: /Note 1/ }));
     const dialog = await screen.findByRole("dialog");
-    await userEvent.click(within(dialog).getByRole("button", { name: strings.history.delete }));
+    await userEvent.click(within(dialog).getByRole("button", { name: strings.history.deleteNote }));
     await waitFor(() =>
       expect(calls.find((c) => c.method === "DELETE")?.path).toBe(`/api/seed-batches/${BATCH_ID}/journal/note-0`),
     );
@@ -101,6 +101,8 @@ describe("Graduated row", () => {
       more: [{ path: "/batches/:id", element: <p>the batch</p> }],
     });
     expect(await screen.findByText(strings.timeline.batchNotes(3))).toBeInTheDocument();
+    // It leads to notes, so the Notes filter keeps it.
+    await userEvent.click(screen.getByRole("button", { name: strings.history.filters.notes }));
     await userEvent.click(screen.getByRole("button", { name: /3 notes on the batch/ }));
     expect(await screen.findByText("the batch")).toBeInTheDocument();
   });

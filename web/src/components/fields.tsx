@@ -122,7 +122,8 @@ export function TextArea({
   required,
   value,
   onChange,
-}: Base & { value: string; onChange: (v: string) => void }) {
+  rows = 3,
+}: Base & { value: string; onChange: (v: string) => void; rows?: number }) {
   const id = useId();
   return (
     <div className="field">
@@ -131,7 +132,7 @@ export function TextArea({
       </label>
       <textarea
         id={id}
-        rows={3}
+        rows={rows}
         value={value}
         aria-required={required || undefined}
         onChange={(e) => onChange(e.target.value)}

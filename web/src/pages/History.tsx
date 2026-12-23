@@ -151,10 +151,11 @@ export function EntrySheet({
   const remove = () => {
     if (!event || !ref) return;
     const gone = event;
+    const note = gone.kind === "journal";
     del.mutate(ref, {
       onSuccess: () => {
         close();
-        toast.show(strings.plant.toasts.deleted, async () => {
+        toast.show(note ? strings.plant.toasts.noteDeleted : strings.plant.toasts.deleted, async () => {
           const shelf = qc
             .getQueriesData<ProductView[]>({ queryKey: ["products", "list"] })
             .flatMap(([, data]) => data ?? []);
@@ -166,7 +167,8 @@ export function EntrySheet({
           refreshOwner(qc, owner);
           if (gone.kind === "treatment") invalidateUses(qc);
           const dropped = (result as { usesDropped?: boolean } | undefined)?.usesDropped;
-          toast.show(dropped ? strings.plant.toasts.restoredWithoutUses : strings.plant.toasts.restored);
+          const back = note ? strings.plant.toasts.noteRestored : strings.plant.toasts.restored;
+          toast.show(dropped ? strings.plant.toasts.restoredWithoutUses : back);
         });
       },
     });
@@ -249,7 +251,7 @@ export function EntrySheet({
       }
       sub={event ? relTime(event.time) : undefined}
       onClose={close}
-      closeLabel={strings.actions.close}
+      closeLabel={editing ? strings.actions.cancel : strings.actions.close}
     >
       {event?.kind === "photo" && (
         <PhotoViewer
@@ -312,9 +314,11 @@ export function EntrySheet({
                 </p>
               )}
               <div className="entry-foot">
-                <p className="muted small">{strings.history.deleteHint}</p>
+                <p className="muted small">
+                  {event.kind === "journal" ? strings.history.deleteNoteHint : strings.history.deleteHint}
+                </p>
                 <button type="button" className="button-danger" disabled={del.isPending} onClick={remove}>
-                  {strings.history.delete}
+                  {event.kind === "journal" ? strings.history.deleteNote : strings.history.delete}
                 </button>
               </div>
             </>
@@ -330,7 +334,7 @@ function JournalEdit({ owner, event, onDone }: { owner: NoteOwner; event: Timeli
   const [text, setText] = useState((event.data as { text: string }).text);
   return (
     <>
-      <TextArea label={strings.plant.noteTitle} value={text} onChange={setText} />
+      <TextArea label={strings.plant.noteTitle} rows={6} value={text} onChange={setText} />
       {patch.error && (
         <p className="form-error" role="alert">
           {errorText(patch.error)}
