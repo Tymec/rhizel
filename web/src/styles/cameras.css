@@ -274,3 +274,14 @@
     display: none;
   }
 }
+
+/* A found camera's row is plain: only its Add button does anything. */
+.cam-found-row > .kit-row {
+  cursor: default;
+}
+
+.cam-found-row .cam-found-add {
+  width: auto;
+  min-height: var(--tap);
+  padding: 0 14px;
+}

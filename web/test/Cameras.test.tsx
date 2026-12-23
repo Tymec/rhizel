@@ -209,6 +209,84 @@ describe("Adding a camera", () => {
   });
 });
 
+describe("Cameras found on the network", () => {
+  const TENT = { name: "Tent camera", url: "http://192.168.1.60:1984/api/frame.jpeg?src=tent" };
+  const open = (answer: unknown) => {
+    const calls = api({ ...room, "GET /api/cameras/found": answer, "POST /api/cameras": camera() });
+    renderAt(<CameraSheet open locationId={ROOM.id} roomName={ROOM.name} onClose={() => {}} />, {
+      path: "/",
+      url: "/",
+    });
+    return calls;
+  };
+  const answered = (calls: ReturnType<typeof api>) =>
+    waitFor(() => expect(paths(calls, "/api/cameras/found")).toHaveLength(1));
+
+  it("lists them, and Add fills in the name and address", async () => {
+    const calls = open({ cameras: [TENT] });
+    expect(await screen.findByText(S.foundTitle)).toBeInTheDocument();
+    expect(screen.getByText("192.168.1.60")).toBeInTheDocument();
+    expect(screen.getByText(S.typeIt)).toBeInTheDocument();
+    await userEvent.click(button(S.foundAddName(TENT.name)));
+
+    expect(screen.queryByText(S.foundTitle)).toBeNull();
+    expect(screen.getByText(S.foundSub(TENT.name))).toBeInTheDocument();
+    expect(screen.getByLabelText(S.name)).toHaveValue(TENT.name);
+    expect(screen.getByLabelText(S.address)).toHaveValue(TENT.url);
+    expect(screen.getByText(S.sentByCamera)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: S.help })).toBeNull();
+    // Nothing is asked of the camera until Test picture.
+    expect(paths(calls, "/api/cameras/test")).toHaveLength(0);
+    await userEvent.click(button(S.test));
+    await waitFor(() => expect(button(S.save)).toBeEnabled());
+    expect(paths(calls, "/api/cameras/test")[0]!.body).toEqual({ url: TENT.url, login: { kind: "none" } });
+
+    await type(S.address, "http://192.168.1.61/a.jpg");
+    expect(screen.queryByText(S.sentByCamera)).toBeNull();
+    expect(screen.queryByText(S.foundSub(TENT.name))).toBeNull();
+  });
+
+  it("keeps a name the grower typed before Add", async () => {
+    open({ cameras: [TENT] });
+    await screen.findByText(S.foundTitle);
+    await type(S.name, "My cam");
+    await userEvent.click(button(S.foundAddName(TENT.name)));
+    expect(screen.getByLabelText(S.name)).toHaveValue("My cam");
+    expect(screen.getByLabelText(S.address)).toHaveValue(TENT.url);
+  });
+
+  it.each([
+    ["nothing was found", { cameras: [] }],
+    ["the request fails", undefined],
+  ])("is the form as before when %s", async (_name, answer) => {
+    const calls = api(answer ? { ...room, "GET /api/cameras/found": answer } : room);
+    renderAt(<CameraSheet open locationId={ROOM.id} roomName={ROOM.name} onClose={() => {}} />, {
+      path: "/",
+      url: "/",
+    });
+    await answered(calls);
+    expect(screen.getByLabelText(S.name)).toBeInTheDocument();
+    expect(screen.queryByText(S.foundTitle)).toBeNull();
+    expect(screen.queryByText(S.typeIt)).toBeNull();
+  });
+
+  it("doesn't put a late list in above a form the grower has started on", async () => {
+    let send: (v: unknown) => void = () => {};
+    const calls = open(
+      () =>
+        new Promise((resolve) => {
+          send = resolve;
+        }),
+    );
+    await answered(calls);
+    await type(S.name, "Shelf");
+    await act(async () => send({ cameras: [TENT] }));
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(screen.queryByText(S.foundTitle)).toBeNull();
+    expect(screen.getByLabelText(S.name)).toHaveValue("Shelf");
+  });
+});
+
 describe("Changing a camera's connection", () => {
   it("keeps the saved login on the same address only", async () => {
     const calls = api({ [`PUT ${BASE}/camera`]: camera() });

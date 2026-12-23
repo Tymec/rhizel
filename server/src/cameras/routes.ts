@@ -11,6 +11,7 @@ import { z } from "zod";
 import { withIdempotency } from "../offline/idempotency.js";
 import { removePhotoFiles } from "../photos/store.js";
 import { timezoneFor } from "../settings/service.js";
+import { foundCameras } from "./found.js";
 
 const IdParams = z.object({ id: z.uuid() });
 const FrameParams = IdParams.extend({ frame: z.string().max(64) });
@@ -32,6 +33,9 @@ export const cameraRoutes: FastifyPluginAsyncZod = async (app) => {
     reply.header("cache-control", PRIVATE);
   });
 
+  app.get("/api/cameras/found", async (req) => ({
+    cameras: await foundCameras(db, app.external.ingest, (ip) => cameras.allows(ip), req.log),
+  }));
   app.post("/api/cameras/test", { schema: { body: CameraTestSchema } }, async (req, reply) =>
     sendPicture(reply, await cameras.test(req.body)),
   );

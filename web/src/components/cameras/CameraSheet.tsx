@@ -1,5 +1,5 @@
-import type { ServeTarget } from "@rhizel/shared";
-import { type FormEvent, useId, useState } from "react";
+import type { CameraFound, ServeTarget } from "@rhizel/shared";
+import { type FormEvent, useId, useRef, useState } from "react";
 import { useConnectCamera, useCreateCamera } from "../../api/cameraQueries";
 import { useLocations } from "../../api/queries";
 import { useSingleFlight } from "../../api/singleFlight";
@@ -21,6 +21,7 @@ import {
   type Saved,
   useCameraTest,
 } from "./connection";
+import { FoundCameras } from "./FoundCameras";
 
 const S = strings.cameras;
 
@@ -126,6 +127,18 @@ function AddForm({
   const { things, ready } = useRoomThings(locationId);
   const test = useCameraTest();
   const create = useSingleFlight(useCreateCamera());
+  /** The camera picked from the list, if one was. */
+  const [picked, setPicked] = useState<CameraFound>();
+  const form = useRef<HTMLFormElement>(null);
+  const pick = (c: CameraFound) => {
+    setPicked(c);
+    // A name the grower typed stays.
+    setName((n) => (n.trim() ? n : c.name));
+    setDraft({ ...draftOf(), url: c.url });
+    // Its button goes away with the list: stay in the dialog, without opening a keyboard.
+    form.current?.focus();
+  };
+  const sent = picked !== undefined && draft.url === picked.url;
   const connection = connectionOf(draft);
   const good = passed(test, connection);
   const canTest = online && connection !== null && !test.pending;
@@ -152,7 +165,7 @@ function AddForm({
       open
       size="wide"
       title={S.addTitle}
-      sub={room}
+      sub={sent ? S.foundSub(picked.name) : room}
       onClose={onClose}
       footer={
         <Actions
@@ -166,7 +179,8 @@ function AddForm({
       }
     >
       <div className="cam-cols">
-        <form id={formId} className="form" onSubmit={run} noValidate>
+        <form ref={form} id={formId} className="form" onSubmit={run} noValidate tabIndex={-1}>
+          {!picked && <FoundCameras online={online} onPick={pick} />}
           <div className="field">
             <label htmlFor={nameId} className="field-req">
               {S.name}
@@ -180,7 +194,7 @@ function AddForm({
               onChange={(e) => setName(e.target.value)}
             />
           </div>
-          <ConnectionFields draft={draft} onChange={setDraft} />
+          <ConnectionFields draft={draft} sent={sent} onChange={setDraft} />
           {/* Kept in the form on every width, so Enter in a field tests. */}
           <button type="submit" className="button-outline cam-test-button" disabled={!canTest} hidden={wide}>
             {S.test}

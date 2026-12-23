@@ -178,6 +178,13 @@ export const CameraCreateSchema = EquipmentBase.omit({ kind: true }).extend({
 });
 export type CameraCreate = z.input<typeof CameraCreateSchema>;
 
+/** At most this many cameras that announce themselves over MQTT are listed. */
+export const CAMERAS_FOUND_MAX = 20;
+/** A camera heard on the broker: what it says about itself, not yet checked by asking it. */
+export type CameraFound = { name: string; url: string };
+/** GET /api/cameras/found, for the app only. */
+export type CamerasFoundView = { cameras: CameraFound[] };
+
 /** What a picture can be saved on: things the camera looks at now. */
 export const CAMERA_SAVE_TARGETS = ["plant", "system", "vessel", "batch"] as const;
 export type CameraSaveTarget = (typeof CAMERA_SAVE_TARGETS)[number];
