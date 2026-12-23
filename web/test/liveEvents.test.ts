@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LiveConnection, liveFallback, RETRY_MS } from "../src/api/liveEvents";
+import { followPage, LiveConnection, liveFallback, RETRY_MS } from "../src/api/liveEvents";
 
 /** A stand-in for the browser's EventSource that the test drives. */
 class FakeSource {
@@ -109,6 +109,42 @@ describe("live events", () => {
       (c) => JSON.stringify((c[0] as { queryKey: unknown }).queryKey) === '["nodes"]',
     );
     expect(nodeCalls).toHaveLength(1);
+    live.stop();
+  });
+
+  it("still refreshes after a stop with a refresh waiting, and a start", () => {
+    const { spy, src, live } = setup();
+    src().send({ type: "task", id: "t", change: "opened", system_id: "s1" });
+    live.stop();
+    live.start();
+    src().send({ type: "alert", id: "a", change: "opened", system_ids: [] });
+    vi.advanceTimersByTime(1100);
+    expect(keys(spy)).toContain(JSON.stringify(["alerts"]));
+    live.stop();
+  });
+
+  it("a page the browser keeps for Back lets go of the stream, and catches up when shown again", () => {
+    const { qc, spy, src, live } = setup();
+    const unfollow = followPage(live, qc);
+    const show = (persisted: boolean) => window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted }));
+    // A page's own first load also says pageshow: nothing to do.
+    show(false);
+    expect(FakeSource.made).toBe(1);
+    expect(spy).not.toHaveBeenCalled();
+
+    const first = src();
+    window.dispatchEvent(new Event("pagehide"));
+    expect(first.closed).toBe(true);
+    vi.advanceTimersByTime(60_000);
+    expect(FakeSource.made).toBe(1);
+
+    show(true);
+    expect(FakeSource.made).toBe(2);
+    expect(spy).toHaveBeenCalledTimes(1);
+
+    unfollow();
+    window.dispatchEvent(new Event("pagehide"));
+    expect(src().closed).toBe(false);
     live.stop();
   });
 });

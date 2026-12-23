@@ -2,6 +2,8 @@
 
 ## Coming next
 
+- Opening Rhizel pages one after another in the same tab over plain HTTP no longer stalls for up to a minute now and then: a page you left lets go of its live connection.
+
 ## 0.7.0 — 2026-12-23
 
 - See in Costs on a room or system now opens Costs for just that place: what a room spent and grew, or what a system costs to run. Assistants can ask for one room or system too.
