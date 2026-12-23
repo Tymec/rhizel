@@ -75,6 +75,8 @@ export const activity = {
       confirmSome: (n: number) => `Undo ${count(n, "change")}`,
       done: (n: number) => (n === 1 ? "Change undone" : `${n} changes undone`),
     },
+    movedNotes: (n: number) => (n === 1 ? "1 note moved to the batch" : `${n} notes moved to the batch`),
+    /** An older entry, from when notes went into Activity instead of the batch. */
     keptNote: (when: string, text: string) => `Note, ${when}: “${text}”`,
     keptRule: (what: string, every: number | null) =>
       every ? `Reminder: ${what} every ${every === 1 ? "day" : `${every} days`}` : `Reminder: ${what}`,

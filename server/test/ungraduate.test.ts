@@ -129,8 +129,15 @@ describe("undo graduation (app)", () => {
     expect(e!.data).toMatchObject({
       plant: { id, name: "Pepper 1" },
       photos: 3,
-      notes: [{ text: "First true leaves" }],
+      notes_moved: 1,
     });
+    // The live note is the batch's now, with its own id; the deleted one is gone.
+    const [kept] = await t.db.select().from(journalEntry).where(eq(journalEntry.id, note.id));
+    expect(kept).toMatchObject({ plantId: null, batchId: batch, text: "First true leaves", deletedAt: null });
+    expect(await t.db.select().from(journalEntry).where(eq(journalEntry.id, gone.id))).toEqual([]);
+    expect(await ok("GET", `/api/seed-batches/${batch}/journal`)).toMatchObject([
+      { id: `journal:${note.id}`, data: { text: "First true leaves" } },
+    ]);
     expect(await api("GET", `/api/plants/${id}`).then((r) => r.statusCode)).toBe(404);
   });
 
@@ -274,7 +281,7 @@ describe("undo_graduation (MCP)", () => {
     const r = await callOn(await client({ action: "accept", content: { confirm: true } }), { plant_id: plants[0] });
     expect(r.isError, r.text).toBe(false);
     expect(asked.at(-1)).toBe(
-      "Put Pepper 1 back into its Pepper batch sown 1 Nov? The plant is removed; its photos move to the batch; its notes and its own reminders stay in Activity.",
+      "Put Pepper 1 back into its Pepper batch sown 1 Nov? The plant is removed; its photos and notes move to the batch; its own reminders stay in Activity.",
     );
     expect(JSON.parse(r.text).batch).toMatchObject({ id: batch, graduated: 0, remaining: 5 });
     expect(await t.db.select().from(plant).where(eq(plant.id, plants[0]!))).toEqual([]);
@@ -406,7 +413,8 @@ describe("undo graduation: what it leaves behind", () => {
     await expect(
       t.db.insert(maintenance).values({ scopeType: "plant", scopeId: id, kind: "water", time: new Date() }),
     ).rejects.toMatchObject(fk);
-    await expect(addPhoto("journal", note.id)).rejects.toMatchObject(fk);
+    await expect(addPhoto("journal", crypto.randomUUID())).rejects.toMatchObject(fk);
+    expect(await addPhoto("journal", note.id)).toBeTruthy(); // it moved to the batch
     await expect(
       t.db
         .insert(task)

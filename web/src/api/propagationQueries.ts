@@ -27,7 +27,11 @@ export const useVessel = (id: string, enabled = true) =>
 export const useBatches = (q: { vessel_id?: string; status?: "active" | "done" } = {}) =>
   useQuery({ queryKey: bk.list(q), queryFn: () => apiFetch<BatchView[]>(`/api/seed-batches${qs(q)}`) });
 export const useBatch = (id: string) =>
-  useQuery({ queryKey: bk.one(id), queryFn: () => apiFetch<BatchView>(`/api/seed-batches/${id}`) });
+  useQuery({
+    queryKey: bk.one(id),
+    queryFn: () => apiFetch<BatchView>(`/api/seed-batches/${id}`),
+    enabled: id !== "",
+  });
 
 /** A seed batch's own photos, newest first (under batches: kept offline, refreshed by every batch change). */
 export const useBatchPhotos = (id: string) =>

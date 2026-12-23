@@ -14,7 +14,7 @@ import {
   type SeedBatchPatch,
   todayIn,
 } from "@rhizel/shared";
-import { and, asc, count, desc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
 import { inGroup, inGroupWhen } from "../activity/context.js";
 import { changes, placeOf, record } from "../activity/record.js";
 import { type ActivityRow, markUndone, newestEntry, undoesRef } from "../activity/undone.js";
@@ -471,8 +471,8 @@ export async function graduate(
 
 /**
  * Undo a graduation that came too early: the plant goes back into its origin batch as a seedling (graduated − 1,
- * so one more is left in the batch), its photos and its journal entries' photos move to the batch, its notes are
- * kept in the activity entry, and the plant record is removed (not ended). A done batch opens again. Refused for a
+ * so one more is left in the batch), its notes, its photos and its notes' photos move to the batch, and the plant
+ * record is removed (not ended). A done batch opens again. Refused for a
  * plant with history that can't move to a batch (harvests, health, care logs, readings, uses, costs, cuttings).
  */
 export async function ungraduate(
@@ -547,7 +547,8 @@ export async function ungraduateIn(
     "journal",
     notes.filter((n) => n.deletedAt).map((n) => n.id),
   );
-  await tx.delete(journalEntry).where(eq(journalEntry.plantId, plantId));
+  await tx.delete(journalEntry).where(and(eq(journalEntry.plantId, plantId), isNotNull(journalEntry.deletedAt)));
+  await tx.update(journalEntry).set({ plantId: null, batchId: row.id }).where(eq(journalEntry.plantId, plantId));
   const scope = (t: typeof careRule | typeof task) => and(eq(t.scopeType, "plant"), eq(t.scopeId, plantId));
   // A batch can't hold reminders: the grower's own rules and the finished tasks are kept in the activity entry.
   const rules = await tx
@@ -581,7 +582,7 @@ export async function ungraduateIn(
       ...undoesRef(added),
       plant: { id: p.id, name: p.name },
       photos,
-      notes: live.map((n) => ({ time: n.time.toISOString(), text: n.text })),
+      ...(live.length && { notes_moved: live.length }),
       ...(rules.length && { care_rules: rules }),
       ...(finished.length && {
         tasks: finished.map((t) => ({ ...t, done_at: t.done_at?.toISOString() ?? null })),

@@ -37,6 +37,12 @@ const pk = {
   issues: (id: string) => [...keys.plant(id), "issues"] as const,
 };
 const base = (id: string) => `/api/plants/${id}`;
+/** What a note is about: a plant (its id) or a seed batch. */
+export type NoteOwner = string | { batchId: string };
+const noteBase = (o: NoteOwner) => (typeof o === "string" ? base(o) : `/api/seed-batches/${o.batchId}`);
+/** Where the owner's notes are cached: a plant's history, or the batch's notes (under batches: kept offline). */
+const noteKey = (o: NoteOwner) =>
+  typeof o === "string" ? pk.timeline(o) : (["batches", "one", o.batchId, "journal"] as const);
 /**
  * Everything under ["plants", "one", id] plus the lists, the money (a harvest, a move or an end changes it) and the
  * Gallery (it names each photo's plant, so a rename shows there).
@@ -47,15 +53,31 @@ const refresh = (qc: QueryClient, id: string) => {
   void qc.invalidateQueries({ queryKey: ["costs"] });
   void qc.invalidateQueries({ queryKey: ["gallery"] });
 };
+export const refreshOwner = (qc: QueryClient, owner: NoteOwner) => {
+  if (typeof owner === "string") return refresh(qc, owner);
+  void qc.invalidateQueries({ queryKey: ["batches"] });
+  // Its seedlings' histories count these notes.
+  void qc.invalidateQueries({ queryKey: ["plants"] });
+  void qc.invalidateQueries({ queryKey: ["gallery"] });
+};
+
+/** A seed batch's notes, newest first. */
+export const useBatchNotes = (batchId: string) =>
+  useQuery({
+    queryKey: noteKey({ batchId }),
+    queryFn: () => apiFetch<TimelineEvent[]>(`${noteBase({ batchId })}/journal`),
+    enabled: batchId !== "",
+  });
 
 export const usePlant = (id: string) =>
-  useQuery({ queryKey: keys.plant(id), queryFn: () => apiFetch<PlantView>(base(id)) });
+  useQuery({ queryKey: keys.plant(id), queryFn: () => apiFetch<PlantView>(base(id)), enabled: id !== "" });
 export const useTimeline = (id: string) =>
   useQuery({ queryKey: pk.timeline(id), queryFn: () => apiFetch<TimelineEvent[]>(`${base(id)}/timeline`) });
 export const useHarvests = (id: string) =>
   useQuery({
     queryKey: pk.harvests(id),
     queryFn: () => apiFetch<HarvestList>(`${base(id)}/harvests`),
+    enabled: id !== "",
   });
 export const useHealthIssues = (id: string) =>
   useQuery({ queryKey: pk.issues(id), queryFn: () => apiFetch<HealthIssueView[]>(`${base(id)}/health-issues`) });
@@ -97,23 +119,23 @@ export const useAddHarvest = (id: string) =>
  * A note: sent now, or queued offline (design: offline queue). It brings its own id, so a photo added to it before
  * either syncs can name it; on the timeline it shows at once, marked "waiting to sync" while queued.
  */
-export function useAddJournal(id: string) {
+export function useAddJournal(owner: NoteOwner) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (j: { text: string; at?: string }): Promise<{ id: string } & Partial<Queued>> => {
       const body = { id: crypto.randomUUID(), text: j.text, at: j.at ?? now() };
       const r = await sendOrQueue<{ id: string }>({
-        path: `${base(id)}/journal`,
+        path: `${noteBase(owner)}/journal`,
         body,
         label: `Note · ${j.text.length > 40 ? `${j.text.slice(0, 40)}…` : j.text}`,
         placeholder: {
-          key: pk.timeline(id),
+          key: noteKey(owner),
           event: { id: "", time: body.at, kind: "journal", data: { text: j.text } },
         },
       });
       return isQueued(r) ? { id: body.id, queued_id: r.queued_id } : r;
     },
-    onSettled: () => refresh(qc, id),
+    onSettled: () => refreshOwner(qc, owner),
   });
 }
 export const useAddHealthIssue = (id: string) =>
@@ -137,8 +159,14 @@ export const useAnswerDryLevel = (id: string) => {
   });
 };
 export const usePatchPlant = (id: string) => useLog<PlantPatch, PlantView>(id, "", "PATCH");
-export const usePatchJournal = (id: string, entryId: string) =>
-  useLog<{ text?: string }, unknown>(id, `/journal/${entryId}`, "PATCH");
+export function usePatchJournal(owner: NoteOwner, entryId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { text?: string }) =>
+      apiFetch<unknown>(`${noteBase(owner)}/journal/${entryId}`, { method: "PATCH", json: input }),
+    onSettled: () => refreshOwner(qc, owner),
+  });
+}
 export const usePatchHarvest = (id: string, harvestId: string) =>
   useLog<HarvestPatch, Harvest>(id, `/harvests/${harvestId}`, "PATCH");
 
@@ -372,36 +400,36 @@ export type EntryRef = {
   issueId?: string;
 };
 
-function entryPath(id: string, ref: EntryRef): string {
+function entryPath(owner: NoteOwner, ref: EntryRef): string {
   switch (ref.kind) {
     case "harvest":
-      return `${base(id)}/harvests/${ref.entryId}`;
+      return `${noteBase(owner)}/harvests/${ref.entryId}`;
     case "journal":
-      return `${base(id)}/journal/${ref.entryId}`;
+      return `${noteBase(owner)}/journal/${ref.entryId}`;
     case "health_score":
-      return `${base(id)}/health-scores/${ref.entryId}`;
+      return `${noteBase(owner)}/health-scores/${ref.entryId}`;
     case "treatment":
-      return `${base(id)}/health-issues/${ref.issueId}/treatments/${ref.entryId}`;
+      return `${noteBase(owner)}/health-issues/${ref.issueId}/treatments/${ref.entryId}`;
   }
 }
 
-export function useDeleteEntry(id: string) {
+export function useDeleteEntry(owner: NoteOwner) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (ref: EntryRef) => apiFetch<void>(entryPath(id, ref), { method: "DELETE" }),
+    mutationFn: (ref: EntryRef) => apiFetch<void>(entryPath(owner, ref), { method: "DELETE" }),
     onMutate: async (ref: EntryRef) => {
-      await qc.cancelQueries({ queryKey: pk.timeline(id) });
-      const before = qc.getQueryData<TimelineEvent[]>(pk.timeline(id));
-      qc.setQueryData<TimelineEvent[]>(pk.timeline(id), (old) =>
+      await qc.cancelQueries({ queryKey: noteKey(owner) });
+      const before = qc.getQueryData<TimelineEvent[]>(noteKey(owner));
+      qc.setQueryData<TimelineEvent[]>(noteKey(owner), (old) =>
         old?.filter((e) => e.id !== `${ref.kind}:${ref.entryId}`),
       );
       return { before };
     },
     onError: (_e, _r, ctx) => {
-      if (ctx?.before) qc.setQueryData(pk.timeline(id), ctx.before);
+      if (ctx?.before) qc.setQueryData(noteKey(owner), ctx.before);
     },
     onSettled: (_d, _e, ref) => {
-      refresh(qc, id);
+      refreshOwner(qc, owner);
       // A treatment's uses go with it: % left goes back up.
       if (ref.kind === "treatment") invalidateUses(qc);
     },
@@ -409,11 +437,11 @@ export function useDeleteEntry(id: string) {
 }
 
 /** Undo for a fresh log entry: delete it and refresh the plant's data. */
-export function useUndoEntry(id: string) {
+export function useUndoEntry(owner: NoteOwner) {
   const qc = useQueryClient();
   return async (ref: EntryRef) => {
-    await apiFetch<void>(entryPath(id, ref), { method: "DELETE" });
-    refresh(qc, id);
+    await apiFetch<void>(entryPath(owner, ref), { method: "DELETE" });
+    refreshOwner(qc, owner);
     if (ref.kind === "treatment") invalidateUses(qc);
   };
 }
@@ -423,13 +451,13 @@ export function useUndoEntry(id: string) {
  * a treatment with what it used.
  */
 export function recreateEntry(
-  id: string,
+  owner: NoteOwner,
   e: TimelineEvent,
   /** Whether a product is still on the shelf (not finished); unknown products are tried. */
   onShelf?: (productId: string) => boolean,
 ): Promise<unknown> | null {
   const d = e.data as Record<string, unknown>;
-  const post = (path: string, json: unknown) => apiFetch(`${base(id)}${path}`, { method: "POST", json });
+  const post = (path: string, json: unknown) => apiFetch(`${noteBase(owner)}${path}`, { method: "POST", json });
   switch (e.kind) {
     case "harvest":
       return post("/harvests", {

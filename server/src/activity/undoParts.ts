@@ -507,11 +507,6 @@ async function undoSeedling(tx: Tx, e: PartRow): Promise<Done> {
   if (has.length) throw refuse(M.batchCantHold(p.name, has), M.deleteFirst(p.name, has), plantRef(p));
   const r = await ungraduateIn(tx, p.id);
   const stays: UndoLine[] = [];
-  if (r.notes > 0)
-    stays.push({
-      text: r.notes === 1 ? `The note on ${p.name}` : `The ${r.notes} notes on ${p.name}`,
-      detail: `${r.notes === 1 ? "It is" : "They are"} kept in Activity: a batch has no notes.`,
-    });
   if (r.kept > 0)
     stays.push({ text: `Reminders of ${p.name}`, detail: "They are kept in Activity: a batch has no reminders." });
   return {
@@ -523,6 +518,16 @@ async function undoSeedling(tx: Tx, e: PartRow): Promise<Done> {
           detail: r.photos === 1 ? "Its photo moves to the batch." : `Its ${r.photos} photos move to the batch.`,
         }),
       },
+      ...(r.notes > 0
+        ? [
+            {
+              text:
+                r.notes === 1
+                  ? `The note on ${p.name} moves to the batch`
+                  : `The ${r.notes} notes on ${p.name} move to the batch`,
+            },
+          ]
+        : []),
       ...(r.reopened ? [{ text: "The batch opens again." }] : []),
     ],
     stays,

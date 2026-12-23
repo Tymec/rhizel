@@ -9,7 +9,7 @@ import {
   type GalleryQuery,
   todayIn,
 } from "@rhizel/shared";
-import { and, count, desc, eq, inArray, max, or, type SQL, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, max, or, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Config } from "../config.js";
 import type { Executor } from "../db/client.js";
@@ -30,15 +30,16 @@ import { invalid, NotFoundError } from "../errors.js";
 import { timezoneFor } from "../settings/service.js";
 import { photoView } from "./service.js";
 
-// One photo list across the app's things. A note's or a health issue's photo counts for its plant; receipts and
-// packet, equipment, node and product photos never show. Both the REST routes and the assistant's tools read through here.
+// One photo list across the app's things. A health issue's photo counts for its plant, a note's for its plant or
+// seed batch; receipts and packet, equipment, node and product photos never show. Both the REST routes and the
+// assistant's tools read through here.
 
 const je = alias(journalEntry, "je");
 const hi = alias(healthIssue, "hi");
 
 /** The kind a photo shows under, and the id of the thing. */
-const gType = sql<GalleryKind>`case when ${photo.ownerType} in ('journal', 'health_issue') then 'plant' else ${photo.ownerType} end`;
-const gId = sql<string>`case ${photo.ownerType} when 'journal' then ${je.plantId}::text when 'health_issue' then ${hi.plantId}::text else ${photo.ownerId} end`;
+const gType = sql<GalleryKind>`case when ${photo.ownerType} = 'journal' and ${je.batchId} is not null then 'batch' when ${photo.ownerType} in ('journal', 'health_issue') then 'plant' else ${photo.ownerType} end`;
+const gId = sql<string>`case ${photo.ownerType} when 'journal' then coalesce(${je.plantId}, ${je.batchId})::text when 'health_issue' then ${hi.plantId}::text else ${photo.ownerId} end`;
 
 /** Photos that belong to something the Gallery shows (a note counts only while it isn't deleted). */
 const shown = and(
@@ -103,12 +104,18 @@ const NO_SUCH: Record<GalleryKind, string> = {
 };
 
 /** The photos of one kind, as plain column comparisons (so the owner index can be used). */
-const ofKind = (kind: GalleryKind): SQL =>
-  (kind === "plant"
-    ? inArray(photo.ownerType, ["plant", "journal", "health_issue"])
-    : eq(photo.ownerType, kind)) as SQL;
+const ofKind = (kind: GalleryKind): SQL => {
+  if (kind === "plant")
+    return or(
+      inArray(photo.ownerType, ["plant", "health_issue"]),
+      and(eq(photo.ownerType, "journal"), isNotNull(je.plantId)),
+    ) as SQL;
+  if (kind === "batch")
+    return or(eq(photo.ownerType, "batch"), and(eq(photo.ownerType, "journal"), isNotNull(je.batchId))) as SQL;
+  return eq(photo.ownerType, kind) as SQL;
+};
 
-/** The photos of one thing: its own, and for a plant also those of its notes and health issues. */
+/** The photos of one thing: its own, those of its notes, and for a plant also those of its health issues. */
 const ofThing = ({ type, id }: Ref): SQL =>
   (type === "plant"
     ? or(
@@ -116,7 +123,12 @@ const ofThing = ({ type, id }: Ref): SQL =>
         and(eq(photo.ownerType, "journal"), eq(je.plantId, id)),
         and(eq(photo.ownerType, "health_issue"), eq(hi.plantId, id)),
       )
-    : and(eq(photo.ownerType, type), eq(photo.ownerId, id))) as SQL;
+    : type === "batch"
+      ? or(
+          and(eq(photo.ownerType, "batch"), eq(photo.ownerId, id)),
+          and(eq(photo.ownerType, "journal"), eq(je.batchId, id)),
+        )
+      : and(eq(photo.ownerType, type), eq(photo.ownerId, id))) as SQL;
 
 /** The filter as a condition, and the thing it names (looked up: a missing one is a 404). */
 async function filterOf(db: Executor, q: GalleryQuery): Promise<{ where: SQL; owner: GalleryOwnerRef | null }> {

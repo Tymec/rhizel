@@ -172,6 +172,7 @@ describe("Activity", () => {
       target: { type: "batch", id: BATCH, label: "Pepper batch" },
       data: {
         plant: { id: PLANT, name: "Pepper 1" },
+        notes_moved: 2,
         notes: [{ time: "2026-11-20T10:00:00Z", text: "First leaves" }],
         care_rules: [{ kind: "custom", every_days: 7, text: "Mist", enabled: true }],
         tasks: [{ kind: "custom", due: "2026-11-21", state: "skipped", text: "Label it", done_at: null }],
@@ -198,6 +199,7 @@ describe("Activity", () => {
     show();
     await user.click(await screen.findByRole("button", { name: /Put Pepper 1 back in the batch/ }));
     let sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByText(T.movedNotes(2))).toBeInTheDocument();
     expect(within(sheet).getByText(/Note, .*: “First leaves”/)).toBeInTheDocument();
     expect(within(sheet).getByText("Reminder: Mist every 7 days")).toBeInTheDocument();
     expect(within(sheet).getByText("Skipped: Label it, due 21 Nov")).toBeInTheDocument();

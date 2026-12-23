@@ -61,7 +61,15 @@ import { deleteArea, pickersOf } from "../../places/areas.js";
 import { deleteLocation } from "../../places/rooms.js";
 import { retireSystem } from "../../places/service.js";
 import { bringBackPlant } from "../../plants/bringBack.js";
-import { deleteHarvest, deleteHealthScore, deleteJournal, deleteTreatment, restoreJournal } from "../../plants/logs.js";
+import {
+  deleteHarvest,
+  deleteHealthScore,
+  deleteJournal,
+  deleteTreatment,
+  noteOwner,
+  noteTarget,
+  restoreJournal,
+} from "../../plants/logs.js";
 import { endPlant } from "../../plants/service.js";
 import { canUngraduate, ungraduate } from "../../propagation/batches.js";
 import { deletePacket } from "../../propagation/packets.js";
@@ -251,22 +259,32 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
     "delete_journal_entry",
     {
       title: "Delete journal entry",
-      description: `Delete a note from a plant's journal (it can be brought back with restore_journal_entry).${NOTE}`,
-      inputSchema: { plant_id: z.uuid(), id: z.uuid() },
+      description: `Delete a note from a plant or a seed batch: give plant_id or batch_id (it can be brought back with restore_journal_entry).${NOTE}`,
+      inputSchema: { plant_id: z.uuid().optional(), batch_id: z.uuid().optional(), id: z.uuid() },
       annotations: CONFIRMED,
     },
     guarded(
-      async ({ plant_id, id }: { plant_id: string; id: string }) => {
+      async ({ plant_id, batch_id, id }: { plant_id?: string; batch_id?: string; id: string }) => {
+        const owner = noteOwner({ plant_id, batch_id });
         const [j] = await db
           .select()
           .from(journalEntry)
-          .where(and(eq(journalEntry.id, id), eq(journalEntry.plantId, plant_id)));
+          .where(
+            and(
+              eq(journalEntry.id, id),
+              typeof owner === "string" ? eq(journalEntry.plantId, owner) : eq(journalEntry.batchId, owner.batchId),
+            ),
+          );
         if (!j) throw new NotFoundError("No such journal entry");
         const text = j.text.length > 60 ? `${j.text.slice(0, 60)}…` : j.text;
-        return `Delete the note “${text}” on ${await plantName(db, plant_id)} from ${await day(j.time)}?`;
+        const on =
+          typeof owner === "string"
+            ? await plantName(db, owner)
+            : `the ${(await noteTarget(db, owner)).target.label} seed batch`;
+        return `Delete the note “${text}” on ${on} from ${await day(j.time)}?`;
       },
-      async ({ plant_id, id }) => {
-        await deleteJournal(db, config.photoDir, plant_id, id);
+      async ({ plant_id, batch_id, id }) => {
+        await deleteJournal(db, config.photoDir, noteOwner({ plant_id, batch_id }), id);
         return { deleted: id, restore_with: "restore_journal_entry" };
       },
     ),
@@ -276,13 +294,13 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
     "restore_journal_entry",
     {
       title: "Restore journal entry",
-      description: "Bring back a deleted journal note (the id delete_journal_entry was given).",
-      inputSchema: { plant_id: z.uuid(), id: z.uuid() },
+      description: "Bring back a deleted journal note (the ids delete_journal_entry was given).",
+      inputSchema: { plant_id: z.uuid().optional(), batch_id: z.uuid().optional(), id: z.uuid() },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
-    ({ plant_id, id }) =>
+    ({ plant_id, batch_id, id }) =>
       run(async () => {
-        await restoreJournal(db, plant_id, id);
+        await restoreJournal(db, noteOwner({ plant_id, batch_id }), id);
         return { restored: id };
       }),
   );
@@ -646,7 +664,7 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
     "undo_graduation",
     {
       title: "Undo graduation",
-      description: `Put a plant graduated too early back into its seed batch as a seedling: one more is left in the batch, its photos (and its notes' photos) move to the batch, its notes, its own care reminders and its finished tasks are kept in Activity, and the plant is removed (not ended). Only for a living plant from a batch with nothing but photos and notes.${NOTE}`,
+      description: `Put a plant graduated too early back into its seed batch as a seedling: one more is left in the batch, its notes, its photos (and its notes' photos) move to the batch, its own care reminders and its finished tasks are kept in Activity, and the plant is removed (not ended). Only for a living plant from a batch with nothing but photos and notes.${NOTE}`,
       inputSchema: { plant_id: z.uuid() },
       annotations: CONFIRMED,
     },
@@ -654,7 +672,7 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
       async ({ plant_id }: { plant_id: string }) => {
         // Refusals (not from a batch, ended, has history) come before the form, so the grower is only asked when it can work.
         const { plant: p, batch, label } = await canUngraduate(db, plant_id);
-        return `Put ${p.name} back into its ${label} batch sown ${await dateText(batch.sownAt)}? The plant is removed; its photos move to the batch; its notes and its own reminders stay in Activity.`;
+        return `Put ${p.name} back into its ${label} batch sown ${await dateText(batch.sownAt)}? The plant is removed; its photos and notes move to the batch; its own reminders stay in Activity.`;
       },
       async ({ plant_id }) => ungraduate(db, config.photoDir, plant_id, await timezoneFor(db, config)),
     ),

@@ -28,7 +28,7 @@ import { createEnvReading } from "../../env/readings.js";
 import { invalid, NotFoundError } from "../../errors.js";
 import { createLocation } from "../../places/rooms.js";
 import { createSystem } from "../../places/service.js";
-import { addHarvest, addJournal } from "../../plants/logs.js";
+import { addHarvest, addJournal, noteOwner } from "../../plants/logs.js";
 import { createPlant, getPlantView, movePlant, setStage } from "../../plants/service.js";
 import { timezoneFor, todayFor } from "../../settings/service.js";
 import type { McpDeps } from "../server.js";
@@ -220,11 +220,17 @@ export function registerWriteTools(server: McpServer, { db, config }: McpDeps): 
     "add_journal",
     {
       title: "Add journal note",
-      description: "A note on a plant's journal.",
-      inputSchema: { plant_id: z.uuid(), text: z.string().trim().min(1).max(5000), at },
+      description: "A note on a plant's journal, or on a seed batch: give plant_id or batch_id, not both.",
+      inputSchema: {
+        plant_id: z.uuid().optional(),
+        batch_id: z.uuid().optional(),
+        text: z.string().trim().min(1).max(5000),
+        at,
+      },
       annotations: WRITE,
     },
-    ({ plant_id, text, at: t }) => run(async () => addJournal(db, plant_id, { text, at: await when(t) })),
+    ({ plant_id, batch_id, text, at: t }) =>
+      run(async () => addJournal(db, noteOwner({ plant_id, batch_id }), { text, at: await when(t) })),
   );
 
   server.registerTool(

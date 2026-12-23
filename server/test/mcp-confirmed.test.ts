@@ -6,6 +6,7 @@ import { activity, harvest, journalEntry, location, maintenance, manualReading }
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 import { makeKey, mcpClient } from "./mcpClient.js";
+import { packetFor } from "./packetHelpers.js";
 
 // Deletes and retiring over MCP happen only after the grower says yes in an elicitation form; a client
 // without elicitation is refused (no quoted-words fallback: the model could write them itself).
@@ -173,6 +174,32 @@ describe("confirmed MCP tools", () => {
     expect(restored.isError, restored.text).toBe(false);
     const [back] = await t.db.select().from(journalEntry).where(eq(journalEntry.id, j.id));
     expect(back!.deletedAt).toBeNull();
+  });
+
+  it("a batch's note deletes after a yes that names the batch, and restores", async () => {
+    const vessel = await ok(
+      "POST",
+      "/api/vessels",
+      { location_id: await room(), name: "Tray", kind: "cube_tray", medium: "rockwool" },
+      201,
+    );
+    const b = await ok(
+      "POST",
+      "/api/seed-batches",
+      { vessel_id: vessel.id, packet_id: await packetFor(t, "capsicum-annuum"), sown_count: 4 },
+      201,
+    );
+    const note = await ok("POST", `/api/seed-batches/${b.id}/journal`, { text: "Lid off" }, 201);
+    const c = await yes();
+    const both = await callOn(c, "delete_journal_entry", { plant_id: b.id, batch_id: b.id, id: note.id });
+    expect(both.isError).toBe(true);
+    const del = await callOn(c, "delete_journal_entry", { batch_id: b.id, id: note.id });
+    expect(del.isError, del.text).toBe(false);
+    expect(asked.at(-1)).toMatch(/^Delete the note “Lid off” on the .+ seed batch from /);
+    expect(await ok("GET", `/api/seed-batches/${b.id}/journal`)).toEqual([]);
+    const restored = await callOn(await client(), "restore_journal_entry", { batch_id: b.id, id: note.id });
+    expect(restored.isError, restored.text).toBe(false);
+    expect(await ok("GET", `/api/seed-batches/${b.id}/journal`)).toHaveLength(1);
   });
 
   it("rooms: only an empty one, after a yes; retiring a system after a yes", async () => {
