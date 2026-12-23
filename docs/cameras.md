@@ -41,6 +41,34 @@ go2rtc has no password unless you set one, so anyone on your network could watch
 
 A board whose program serves a still picture, such as the Arduino `CameraWebServer` example at `http://192.168.1.40/capture`. The last part of the address depends on the program on the board. Use the still address, not the stream.
 
+## A camera that shows up by itself
+
+If Rhizel is connected to an MQTT broker (see **External devices** in the [deployment guide](../deploy/README.md)), the computer a camera hangs on can announce it. **Add camera** then lists it under **Found on your network**: tap **Add**, type the login if it has one, press **Test picture** and save. Only the address travels over MQTT; the picture still comes straight from the camera.
+
+It takes two retained messages, in Home Assistant's [MQTT discovery format for images](https://www.home-assistant.io/integrations/image.mqtt/): the address on a topic of your choice, and a description that names that topic.
+
+1. In Rhizel, under **Settings › External devices**, add a login for the camera's computer with exactly these two prefixes: `homeassistant/image/tent` and `cameras/tent`. It shows the user name and, once, the password.
+2. On that computer, install `mosquitto_pub` (the `mosquitto-clients` package on Debian and Raspberry Pi OS) and save this as `announce-camera.sh`, with the broker's address, the login and the camera's picture address:
+
+```sh
+#!/bin/sh
+send() { mosquitto_pub -h 192.168.1.20 -u ext-tent-camera -P 'the-login-password' -q 1 -r -t "$1" -m "$2"; }
+send cameras/tent/url 'http://192.168.1.60:1984/api/frame.jpeg?src=tent'
+send homeassistant/image/tent/config '{"name": "Tent camera", "url_topic": "cameras/tent/url"}'
+```
+
+3. Run it, and have it run at every start, for example with the line `@reboot sleep 30; sh /home/pi/announce-camera.sh` in `crontab -e`.
+
+The broker keeps both messages. To take a camera off the list, run `mosquitto_pub` with the same login once for each of the two topics, with `-r -n` (an empty retained message).
+
+What to know:
+
+- Never put a user name or password in the address: such a camera is not listed. A login is never read from MQTT; you type it in Rhizel.
+- Rhizel lists only addresses on your home network, and opens none of them until you press **Test picture**.
+- A camera that is already connected is not listed, and the list holds at most 20.
+- Home Assistant connected to the same broker may show the camera too, as an image.
+- Entities that send the picture itself over MQTT (`image_topic`) or build the address with a template are not listed.
+
 ## When there is no picture
 
 - **Nothing answers:** check the camera has power and that the server can reach it. An address ending in `.local` often does not work from a server or container: use the camera's IP address, and give it a fixed one in your router.

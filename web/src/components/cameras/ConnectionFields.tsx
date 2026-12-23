@@ -59,10 +59,13 @@ function Field({
 export function ConnectionFields({
   draft,
   saved,
+  sent = false,
   onChange,
 }: {
   draft: Draft;
   saved?: Saved;
+  /** The address is the one a found camera sent: no need to say where to find one. */
+  sent?: boolean;
   onChange: (d: Draft) => void;
 }) {
   const [help, setHelp] = useState(false);
@@ -76,13 +79,15 @@ export function ConnectionFields({
         label={S.address}
         inputMode="url"
         value={draft.url}
-        hint={problem ?? S.addressHint}
+        hint={problem ?? (sent ? S.sentByCamera : S.addressHint)}
         invalid={problem !== null}
         onChange={(url) => set({ url })}
       />
-      <button type="button" className="link-button cam-help" onClick={() => setHelp(true)}>
-        {S.help}
-      </button>
+      {!sent && (
+        <button type="button" className="link-button cam-help" onClick={() => setHelp(true)}>
+          {S.help}
+        </button>
+      )}
       <div className="field">
         <span className="field-label">{S.login}</span>
         <Segmented<CameraLoginKind>

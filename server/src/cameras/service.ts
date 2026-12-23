@@ -107,6 +107,11 @@ export class Cameras {
     this.timing = { ...TIMING, ...opts.timing };
   }
 
+  /** Whether a camera may be asked at this IP address. */
+  allows(ip: string): boolean {
+    return this.opts.net.allowed(ip);
+  }
+
   // ------------------------------------------------------------------------------------------ asking a camera
 
   /** One picture, whoever asks: at most MAX_FETCHES at a time. */

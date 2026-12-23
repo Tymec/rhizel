@@ -4,6 +4,7 @@ import type {
   CameraDetail,
   CameraLive,
   CameraSave,
+  CamerasFoundView,
   CameraTest,
   EquipmentView,
   Photo,
@@ -28,6 +29,22 @@ const detailQuery = (id: string) => ({
 });
 
 export const useCameraDetail = (id: string, enabled = true) => useQuery({ ...detailQuery(id), enabled });
+
+/**
+ * The cameras announcing themselves on the broker, asked when the Add camera form opens (it takes a second or two).
+ * Under "camera", so never written to the phone: an address may hold a password.
+ */
+export const useFoundCameras = (enabled: boolean) =>
+  useQuery({
+    queryKey: ["camera", "found"],
+    queryFn: () => apiFetch<CamerasFoundView>("/api/cameras/found"),
+    enabled,
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
 
 /** Every camera in use, in one room or anywhere. */
 export function useCameras(locationId?: string): EquipmentView[] {
