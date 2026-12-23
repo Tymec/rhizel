@@ -186,8 +186,8 @@ export const gear = {
       stop: "Stopped using it",
       restore: "Using it again",
       delete: "Delete",
-      deleteAsk: (name: string, readings = 0) =>
-        `Delete ${name}? This can't be undone.${readings === 0 ? "" : ` Its ${readings} ${readings === 1 ? "reading goes" : "readings go"} too.`}`,
+      deleteAsk: (name: string, readings = 0, stills = 0) =>
+        `Delete ${name}? This can't be undone.${readings === 0 ? "" : ` Its ${readings} ${readings === 1 ? "reading goes" : "readings go"} too.`}${stills === 0 ? "" : ` Its ${stills} timelapse ${stills === 1 ? "picture goes" : "pictures go"} too.`}`,
       deleteConfirm: "Delete equipment",
       card: "Equipment",
       add: "Add equipment",

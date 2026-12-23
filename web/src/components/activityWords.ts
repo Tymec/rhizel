@@ -178,6 +178,7 @@ const WHAT: Record<ActivityAction, (d: D, time: string) => string> = {
   "equipment.create": () => "Added equipment",
   "equipment.update": () => "Changed equipment",
   "equipment.connect": () => "Changed a camera's connection",
+  "equipment.timelapse": (d) => (d.on ? "Started a camera's timelapse" : "Stopped a camera's timelapse"),
   "equipment.retire": () => "Stopped using equipment",
   "equipment.restore": () => "Using equipment again",
   "equipment.delete": () => "Deleted equipment",

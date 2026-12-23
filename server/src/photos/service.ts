@@ -1,5 +1,4 @@
-import { mkdir, rename, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import type { Photo, PhotoOwnerType } from "@rhizel/shared";
 import { and, eq, isNull, ne } from "drizzle-orm";
 import { placeOf, record } from "../activity/record.js";
@@ -25,7 +24,7 @@ import { invalid } from "../errors.js";
 import { nodeRef } from "../nodes/service.js";
 import { noteTarget, plantTarget } from "../plants/logs.js";
 import type { ProcessedImage } from "./process.js";
-import { removePhotoFiles } from "./store.js";
+import { removePhotoFiles, writeAtomic } from "./store.js";
 
 type PhotoRow = typeof photo.$inferSelect;
 export const photoView = (r: PhotoRow): Photo => ({
@@ -71,13 +70,6 @@ export async function ownerExists(db: Executor, type: PhotoOwnerType, id: string
   const query = db.select({ id: table.id }).from(table).where(where);
   const [row] = await (lock ? query.for("share") : query);
   return !!row;
-}
-
-async function writeAtomic(path: string, data: Buffer) {
-  await mkdir(dirname(path), { recursive: true });
-  const tmp = `${path}.${process.pid}.tmp`;
-  await writeFile(tmp, data);
-  await rename(tmp, path);
 }
 
 /** What a photo belongs to, as an activity target: journal and health photos count for their plant. */

@@ -42,6 +42,7 @@ import { Safety } from "./pages/Safety";
 import { Settings, SettingsNavInShell, SettingsSideNav, settingsSectionFor } from "./pages/Settings";
 import { NewSpecies, SpeciesDetail } from "./pages/Species";
 import { System } from "./pages/System";
+import { Timelapse } from "./pages/Timelapse";
 import { Today } from "./pages/Today";
 import { Vessel } from "./pages/Vessel";
 import { strings } from "./strings";
@@ -240,6 +241,7 @@ export const router = createBrowserRouter([
       { path: "/settings/developer/feedback/:id", element: <FeedbackDetailPage /> },
       { path: "/products/:id", element: <Product /> },
       { path: "/equipment/:id", element: <Equipment /> },
+      { path: "/equipment/:id/timelapse", element: <Timelapse /> },
       { path: "/costs", element: <Costs /> },
       { path: "/settings/money", element: <Settings section="money" /> },
       { path: "/gallery", element: <Gallery /> },

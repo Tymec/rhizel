@@ -1,5 +1,6 @@
 import {
   EQUIPMENT_KINDS,
+  type EquipmentDetail,
   type EquipmentInput,
   type EquipmentKind,
   type EquipmentPatch,
@@ -496,8 +497,11 @@ function Fields({
   );
 }
 
+/** The equipment page's view also says what a delete takes with it. */
+type Editable = EquipmentView & Pick<EquipmentDetail, "delete_counts">;
+
 /** Stop using it (or use it again) and delete; deleting asks once. */
-function EditActions({ equipment, onDone }: { equipment: EquipmentView; onDone: () => void }) {
+function EditActions({ equipment, onDone }: { equipment: Editable; onDone: () => void }) {
   const retire = useRetireEquipment(equipment.id);
   const restore = useRestoreEquipment(equipment.id);
   const del = useDeleteEquipment(equipment.id);
@@ -523,7 +527,7 @@ function EditActions({ equipment, onDone }: { equipment: EquipmentView; onDone: 
       </button>
       {asking ? (
         <div className="card stack-tight">
-          <p>{S.deleteAsk(equipment.name, equipment.reading_count)}</p>
+          <p>{S.deleteAsk(equipment.name, equipment.reading_count, equipment.delete_counts?.stills)}</p>
           <button
             type="button"
             className="button-danger"
@@ -558,7 +562,7 @@ export function EquipmentSheet({
   onClose: () => void;
   locationId: string;
   roomName?: string;
-  equipment?: EquipmentView;
+  equipment?: Editable;
   preServe?: { type: ServeTarget; id: string };
 }) {
   const [camera, setCamera] = useState<string | null>(null);

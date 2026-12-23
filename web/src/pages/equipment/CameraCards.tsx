@@ -6,6 +6,7 @@ import { usePatchEquipment } from "../../api/gearQueries";
 import { useSingleFlight } from "../../api/singleFlight";
 import { areaHref } from "../../areas";
 import { ConnectSheet } from "../../components/cameras/CameraSheet";
+import { TimelapseCard } from "../../components/cameras/TimelapseCard";
 import { ReachPicker } from "../../components/gear/ReachPicker";
 import { cleanServes, reachKey, sameSet, unkey } from "../../components/gear/reach";
 import { useRoomThings } from "../../components/gear/useRoomThings";
@@ -76,7 +77,7 @@ function LooksSheet({ e, roomName, onClose }: { e: EquipmentDetail; roomName: st
   );
 }
 
-/** A camera's "Sees" and "Connection". The login can only be replaced, never shown. */
+/** A camera's "Sees", "Connection" and "Timelapse". The login can only be replaced, never shown. */
 export function CameraCards({ e, roomName }: { e: EquipmentDetail; roomName: string }) {
   const connected = e.camera !== null;
   const detail = useCameraDetail(e.id, connected);
@@ -173,6 +174,7 @@ export function CameraCards({ e, roomName }: { e: EquipmentDetail; roomName: str
           )}
         </Card>
       </section>
+      {d && <TimelapseCard id={e.id} on={d.timelapse} stopped={stopped} />}
       {looks && <LooksSheet e={e} roomName={roomName} onClose={() => setLooks(false)} />}
       <ConnectSheet
         open={connect !== null}

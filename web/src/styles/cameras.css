@@ -285,3 +285,53 @@
   min-height: var(--tap);
   padding: 0 14px;
 }
+
+/* Timelapse: its card, its page and the Gallery's rows. */
+.cam-tl-when {
+  margin: 0;
+  padding: 0 14px 8px;
+}
+
+.cam-tl-scrub {
+  display: grid;
+  padding: 4px 16px 12px;
+}
+
+.cam-tl-scrub input {
+  width: 100%;
+  /* A text field's padding would stop the thumb short of the ends. */
+  padding: 0;
+  min-height: var(--tap);
+  accent-color: var(--accent);
+}
+
+.cam-tl-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cam-tl-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.cam-tl-actions > button {
+  flex: 1;
+  justify-content: center;
+}
+
+.cam-tl-thumb {
+  width: 56px;
+  height: 40px;
+  flex: none;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  object-fit: cover;
+}
+
+/* In a card the switch is one of its rows, not a tile of its own. */
+.kit-card > .switch-row {
+  border: 0;
+  background: transparent;
+}

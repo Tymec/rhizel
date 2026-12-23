@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Cameras } from "../cameras/service.js";
+import type { Timelapse } from "../cameras/timelapse.js";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import type { EventBus } from "../events/bus.js";
@@ -30,7 +31,7 @@ import { registerWriteTools } from "./tools/write.js";
 /**
  * `nodes`: the broker connection, when there is one (node tools need it to change anything). `photoTickets`: the
  * one-time upload links add_photo hands out. `external`: the connection that reads external devices (MQ), for
- * test_external_topic. `cameras`: pictures only, for save_camera_picture.
+ * test_external_topic. `cameras` and `timelapse`: pictures only, for save_camera_picture and list_photos.
  */
 export type McpDeps = {
   db: Db;
@@ -40,6 +41,7 @@ export type McpDeps = {
   bus?: EventBus;
   external?: () => ExternalIngest | null;
   cameras: Cameras;
+  timelapse: Timelapse;
 };
 
 const INSTRUCTIONS = `Rhizel is the grower's plant and hydroponics manager. Use find to turn names into ids, then the other tools.

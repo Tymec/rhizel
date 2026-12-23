@@ -8,10 +8,22 @@ import type {
   CameraTest,
   EquipmentView,
   Photo,
+  TimelapseList,
+  TimelapseMode,
+  TimelapsePage,
+  TimelapseSave,
+  TimelapseSummary,
 } from "@rhizel/shared";
-import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { apiFetch } from "./client";
+import { apiFetch, qs } from "./client";
 import { useChangeEquipment, useEquipment } from "./gearQueries";
 import { invalidatePhotoViews } from "./plantQueries";
 
@@ -142,6 +154,69 @@ export function useSavePicture(id: string) {
   return useMutation({
     mutationFn: (body: CameraSave) =>
       apiFetch<Photo>(`/api/equipment/${id}/camera/save`, { method: "POST", json: body, timeoutMs: SLOW_MS }),
+    onSuccess: () => invalidatePhotoViews(qc),
+  });
+}
+
+// ---------------------------------------------------------------------------------------------- timelapse
+// Every key starts with "camera", so nothing of it is kept on the phone (offline/persist.ts).
+
+const timelapseKey = (id: string) => ["camera", id, "timelapse"] as const;
+
+export const useTimelapse = (id: string, enabled = true) =>
+  useQuery({
+    queryKey: timelapseKey(id),
+    queryFn: () => apiFetch<TimelapseSummary>(`/api/equipment/${id}/camera/timelapse`),
+    enabled,
+    // While the first picture is being waited for, so the page fills in by itself.
+    refetchInterval: (q) => (q.state.data?.count === 0 && q.state.data.next_at ? 60_000 : false),
+  });
+
+/** Oldest first, a page at a time; the page asks for the rest itself. The last mode's list stays until this one's in. */
+export const useTimelapsePictures = (id: string, mode: TimelapseMode, enabled = true) =>
+  useInfiniteQuery({
+    queryKey: [...timelapseKey(id), "pictures", mode],
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      apiFetch<TimelapsePage>(
+        `/api/equipment/${id}/camera/timelapse/pictures${qs({ mode, after: pageParam, limit: 500 })}`,
+      ),
+    getNextPageParam: (last) => last.next ?? undefined,
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+
+/** Every camera that has timelapse pictures. */
+export const useTimelapses = (enabled: boolean) =>
+  useQuery({
+    queryKey: ["camera", "timelapses"],
+    queryFn: () => apiFetch<TimelapseList>("/api/cameras/timelapses"),
+    enabled,
+  });
+
+export function useSetTimelapse(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (timelapse: boolean) =>
+      apiFetch<CameraDetail>(`/api/equipment/${id}/camera`, { method: "PATCH", json: { timelapse } }),
+    onSuccess: (detail) => qc.setQueryData(detailKey(id), detail),
+    onSettled: () => {
+      // The camera's own queries, the Gallery's list and the line in Activity.
+      void qc.invalidateQueries({ queryKey: ["camera"] });
+      void qc.invalidateQueries({ queryKey: ["activity"] });
+    },
+  });
+}
+
+export function useSaveStill(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ picture, ...body }: TimelapseSave & { picture: string }) =>
+      apiFetch<Photo>(`/api/equipment/${id}/camera/timelapse/pictures/${picture}/save`, {
+        method: "POST",
+        json: body,
+        timeoutMs: SLOW_MS,
+      }),
     onSuccess: () => invalidatePhotoViews(qc),
   });
 }

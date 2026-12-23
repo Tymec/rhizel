@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useSettings } from "../api/careQueries";
 import { filterFromParams, filterToSearch, type GalleryFilter, useGallery } from "../api/galleryQueries";
+import { TimelapsesSection } from "../components/cameras/TimelapsesSection";
 import { Icon } from "../components/icons";
 import { Card, TopBar } from "../components/kit";
 import { GalleryPicker } from "../components/photos/GalleryPicker";
@@ -186,6 +187,8 @@ export function Gallery() {
       </header>
       {/* The line keeps its height while loading; with nothing to filter (no photos, a thing that is gone) it goes. */}
       {(control || loading || stale) && <div className="gallery-filter">{control}</div>}
+      {/* Only on the whole gallery: a filter asks for one thing's photos. */}
+      {!filtered && <TimelapsesSection />}
       {body}
       <GalleryPicker open={picking} filter={filter} onPick={pick} onClose={() => setPicking(false)} />
       <PhotoViewerSheet

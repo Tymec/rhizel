@@ -413,6 +413,8 @@ export type EquipmentDeleteCounts = {
   logs: number;
   readings: number;
   photos: number;
+  /** A camera's timelapse pictures. */
+  stills: number;
 };
 /** The equipment page: the view, this month's electricity and its readings. */
 export type EquipmentDetail = EquipmentView & {

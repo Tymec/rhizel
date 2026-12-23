@@ -1,8 +1,11 @@
 import {
   CameraConnectionSchema,
   CameraCreateSchema,
+  CameraPatchSchema,
   CameraSaveSchema,
   CameraTestSchema,
+  TimelapseQuerySchema,
+  TimelapseSaveSchema,
   todayIn,
 } from "@rhizel/shared";
 import type { FastifyReply } from "fastify";
@@ -15,20 +18,23 @@ import { foundCameras } from "./found.js";
 
 const IdParams = z.object({ id: z.uuid() });
 const FrameParams = IdParams.extend({ frame: z.string().max(64) });
+const PictureParams = IdParams.extend({ picture: z.uuid() });
 
 /** A camera's picture or state is never kept by a browser or the offline app. */
 const PRIVATE = "private, no-store";
-const sendPicture = (reply: FastifyReply, jpeg: Buffer) =>
+/** A timelapse picture never changes: the browser keeps it, so playing one again asks for nothing. */
+const FOREVER = "private, max-age=31536000, immutable";
+const sendPicture = (reply: FastifyReply, jpeg: Buffer, cache = PRIVATE) =>
   reply
     .type("image/jpeg")
-    .header("cache-control", PRIVATE)
+    .header("cache-control", cache)
     .header("x-content-type-options", "nosniff")
     .header("content-length", jpeg.length)
     .send(jpeg);
 
 /** Cameras. Name, place and scope are the equipment's own (gear routes), and never ask the camera. */
 export const cameraRoutes: FastifyPluginAsyncZod = async (app) => {
-  const { db, cameras } = app;
+  const { db, cameras, timelapse } = app;
   app.addHook("onRequest", async (_req, reply) => {
     reply.header("cache-control", PRIVATE);
   });
@@ -46,6 +52,9 @@ export const cameraRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get("/api/equipment/:id/camera", { schema: { params: IdParams } }, async (req) => cameras.detail(req.params.id));
   app.put("/api/equipment/:id/camera", { schema: { params: IdParams, body: CameraConnectionSchema } }, async (req) =>
     cameras.connect(req.params.id, req.body),
+  );
+  app.patch("/api/equipment/:id/camera", { schema: { params: IdParams, body: CameraPatchSchema } }, async (req) =>
+    timelapse.set(req.params.id, req.body.timelapse),
   );
   app.get("/api/equipment/:id/camera/live", { schema: { params: IdParams } }, async (req) =>
     cameras.look(req.params.id),
@@ -73,6 +82,37 @@ export const cameraRoutes: FastifyPluginAsyncZod = async (app) => {
           (ex) => cameras.savePicture(ex, id, picture, req.body, written),
           { at: picture?.at.toISOString() },
         );
+      } catch (err) {
+        await removePhotoFiles(app.config.photoDir, written);
+        throw err;
+      }
+    },
+  );
+
+  app.get("/api/cameras/timelapses", async () => timelapse.all());
+  app.get("/api/equipment/:id/camera/timelapse", { schema: { params: IdParams } }, async (req) =>
+    timelapse.summary(req.params.id),
+  );
+  app.get(
+    "/api/equipment/:id/camera/timelapse/pictures",
+    { schema: { params: IdParams, querystring: TimelapseQuerySchema } },
+    async (req) => timelapse.list(req.params.id, req.query),
+  );
+  app.get(
+    "/api/equipment/:id/camera/timelapse/pictures/:picture",
+    { schema: { params: PictureParams } },
+    async (req, reply) =>
+      sendPicture(reply, (await timelapse.picture(req.params.id, req.params.picture)).jpeg, FOREVER),
+  );
+  app.post(
+    "/api/equipment/:id/camera/timelapse/pictures/:picture/save",
+    { schema: { params: PictureParams, body: TimelapseSaveSchema } },
+    async (req, reply) => {
+      const { id } = req.params;
+      const picture = await timelapse.prepare(id, req.params.picture);
+      const written: string[] = [];
+      try {
+        return await withIdempotency(db, req, reply, 201, (ex) => timelapse.save(ex, id, picture, req.body, written));
       } catch (err) {
         await removePhotoFiles(app.config.photoDir, written);
         throw err;

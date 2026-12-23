@@ -69,6 +69,18 @@ What to know:
 - Home Assistant connected to the same broker may show the camera too, as an image.
 - Entities that send the picture itself over MQTT (`image_topic`) or build the address with a template are not listed.
 
+## Timelapse
+
+A camera can keep one picture an hour. It is off until you turn it on for that camera.
+
+- **When:** at the start of each hour while a light over what the camera sees is on, by the on and off times you gave that light. With several lights, while any of them is on. With no light on a schedule: 08:00 to 20:00.
+- **How long:** every hour for 90 days. After that, one picture a day stays, the one nearest noon.
+- **Missed pictures:** if the camera doesn't answer in the first 20 minutes of an hour, that hour has no picture. Rhizel doesn't send a notice.
+- **Turning it off** or retiring the camera keeps the pictures. Deleting the camera deletes them. A picture saved as a photo stays.
+- **Space:** pictures are at most 1280 pixels wide, very roughly 100 to 300 KB each. They are in backups, so backups grow with them.
+
+After a restore a camera with a login takes no pictures until you type the login again.
+
 ## When there is no picture
 
 - **Nothing answers:** check the camera has power and that the server can reach it. An address ending in `.local` often does not work from a server or container: use the camera's IP address, and give it a fixed one in your router.

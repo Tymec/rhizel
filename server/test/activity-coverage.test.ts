@@ -8,7 +8,7 @@ import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { USER, withActor } from "../src/activity/context.js";
 import { addMaintenance } from "../src/care/logs.js";
-import { activity, alert, journalEntry, sample, task } from "../src/db/schema.js";
+import { activity, alert, cameraStill, journalEntry, sample, task } from "../src/db/schema.js";
 import { syncBuiltinSpecies } from "../src/species/sync.js";
 import { type FakeCamera, fakeCamera, testNet } from "./cameraHelpers.js";
 import { makeTestApp, SPECIES_DATA_DIR, type TestApp } from "./helpers.js";
@@ -1382,6 +1382,26 @@ CASES["PUT /api/equipment/:id/camera"] = {
   url: (i) => `/api/equipment/${i.id}/camera`,
   body: () => ({ url: `${cam.origin}/other.jpg`, login: { kind: "none" } }),
   expect: ["equipment.connect"],
+};
+CASES["PATCH /api/equipment/:id/camera"] = {
+  setup: async () => ({ id: (await api("POST", "/api/cameras", newCamera(await room()))).id }),
+  url: (i) => `/api/equipment/${i.id}/camera`,
+  body: () => ({ timelapse: true }),
+  expect: ["equipment.timelapse"],
+};
+CASES["POST /api/equipment/:id/camera/timelapse/pictures/:picture/save"] = {
+  setup: async () => {
+    const vessel = await vesselIn();
+    const { location_id } = await api("GET", `/api/vessels/${vessel}`);
+    const { id } = await api("POST", "/api/cameras", newCamera(location_id));
+    await api("PATCH", `/api/equipment/${id}/camera`, { timelapse: true });
+    await t.app.timelapse.tick(new Date("2026-01-05T12:00:00Z"));
+    const [picture] = await t.db.select().from(cameraStill).where(eq(cameraStill.equipmentId, id));
+    return { id, vessel, picture: picture!.id };
+  },
+  url: (i) => `/api/equipment/${i.id}/camera/timelapse/pictures/${i.picture}/save`,
+  body: (i) => ({ target: { type: "vessel", id: i.vessel } }),
+  expect: ["photo.add"],
 };
 CASES["POST /api/equipment/:id/camera/save"] = {
   setup: async () => {

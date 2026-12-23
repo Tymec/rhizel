@@ -47,7 +47,7 @@ import { countEnvReadingsMany, deleteEnvReadingsFor } from "../env/readings.js";
 import { HttpError, NotFoundError } from "../errors.js";
 import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
 import { timezoneFor } from "../settings/service.js";
-import { cameraInfosOf, forgetCamera } from "./cameraHooks.js";
+import { cameraInfosOf, deleteStillsOf, forgetCamera, stillCountOf } from "./cameraHooks.js";
 import { type GearState, hhmm, usedWatts } from "./energy.js";
 import { runsToKeep } from "./heatRecord.js";
 import { plugsOf, probesOf, wattsReadingsOn } from "./plugHooks.js";
@@ -819,6 +819,7 @@ export async function deleteCountsOf(db: Executor, id: string): Promise<Equipmen
     logs: logs?.n ?? 0,
     readings,
     photos: photos?.n ?? 0,
+    stills: await stillCountOf(db, id),
   };
 }
 
@@ -828,13 +829,15 @@ export async function deleteEquipment(db: Db, photoDir: string, id: string): Pro
     const own = and(eq(maintenance.scopeType, "equipment"), eq(maintenance.scopeId, id));
     // Its periods go with it: the seed batches it warmed keep their heat record from this entry.
     const heat = row.kind === "heater" ? await runsToKeep(tx, row) : [];
-    // Only a camera's connection has a foreign key to it (cascade); everything else goes here, in this transaction.
+    // Only a camera's connection and timelapse have a foreign key to it (cascade); the rest goes here, in this
+    // transaction. The timelapse's rows go here too, for their files.
     // Uses on its care log go with the log (cascade); the ones recorded on their own are removed beside them.
     await tx.delete(task).where(and(eq(task.scopeType, "equipment"), eq(task.scopeId, id)));
     await tx.delete(careRule).where(and(eq(careRule.scopeType, "equipment"), eq(careRule.scopeId, id)));
     await tx.delete(maintenance).where(own);
     await tx.delete(productUse).where(and(eq(productUse.targetType, "equipment"), eq(productUse.targetId, id)));
     const photoFiles = await deleteOwnedPhotos(tx, "equipment", [id]);
+    const stillFiles = await deleteStillsOf(tx, id);
     const files = await dropLinkedLine(tx, { type: "equipment", id });
     await deleteEnvReadingsFor(tx, "equipment", [id]);
     await tx.delete(equipment).where(eq(equipment.id, id));
@@ -845,7 +848,7 @@ export async function deleteEquipment(db: Db, photoDir: string, id: string): Pro
       ...(heat.length && { data: { heat } }),
     });
     await settleHeatTasks(tx);
-    return [...files, ...photoFiles];
+    return [...files, ...photoFiles, ...stillFiles];
   });
   await removePhotoFiles(photoDir, files);
   forgetCamera(id);

@@ -14,6 +14,8 @@ import { backupRoutes } from "./backup/routes.js";
 import { homeNet } from "./cameras/address.js";
 import { cameraRoutes } from "./cameras/routes.js";
 import { type CameraOptions, Cameras } from "./cameras/service.js";
+import { countStills, deleteStills } from "./cameras/stills.js";
+import { Timelapse } from "./cameras/timelapse.js";
 import { deviceSoilHook, potHooks } from "./care/potTasks.js";
 import { careRoutes } from "./care/routes.js";
 import { sensorHooks } from "./care/sensorTasks.js";
@@ -88,6 +90,8 @@ declare module "fastify" {
     lights: LightSync;
     /** Cameras' pictures and connections: for looking and saving only, never read by alerts, rules or safety. */
     cameras: Cameras;
+    /** Their timelapses; main.ts gives them to the scheduler. */
+    timelapse: Timelapse;
     /** The development clock (RHIZEL_DEV_CLOCK=1), null when off; main.ts attaches the scheduler to it. */
     devClock: DevClock | null;
     /**
@@ -220,7 +224,13 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   });
   app.decorate("lights", new LightSync());
   app.decorate("cameras", new Cameras(deps.db, config.photoDir, { net: homeNet, ...deps.cameras }));
-  registerCameraHook({ infos: (ex, ids) => app.cameras.infos(ex, ids), forget: (id) => app.cameras.forget(id) });
+  app.decorate("timelapse", new Timelapse({ db: deps.db, config, cameras: app.cameras, lock: app.backupLock }));
+  registerCameraHook({
+    infos: (ex, ids) => app.cameras.infos(ex, ids),
+    forget: (id) => app.cameras.forget(id),
+    countStills,
+    deleteStills,
+  });
   app.addHook("onClose", async () => app.sims.close());
   app.addHook("onRoute", (r) => {
     for (const m of [r.method].flat())

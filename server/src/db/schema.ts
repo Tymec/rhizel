@@ -1208,6 +1208,8 @@ export const camera = pgTable(
     username: text("username"),
     secret: text("secret"),
     refusedAt: ts("refused_at"),
+    /** Keep a picture every hour the light is on (camera_still). */
+    timelapse: boolean("timelapse").notNull().default(false),
     createdAt: createdAt(),
     updatedAt: ts("updated_at").notNull().defaultNow().$defaultFn(appNow),
   },
@@ -1216,6 +1218,27 @@ export const camera = pgTable(
     check("camera_login_check", sql`${t.loginKind} = 'password' or ${t.username} is null`),
     check("camera_secret_check", sql`${t.loginKind} <> 'none' or ${t.secret} is null`),
   ],
+);
+
+/**
+ * A camera's timelapse: one picture for each hour (`hour_at`, a full UTC hour), its file in the photos folder under
+ * `stills/`. Apart from ordinary photos: thinned to one a day after 90 days, and gone with the camera.
+ */
+export const cameraStill = pgTable(
+  "camera_still",
+  {
+    id: id(),
+    equipmentId: uuid("equipment_id")
+      .notNull()
+      .references(() => equipment.id, { onDelete: "cascade" }),
+    hourAt: ts("hour_at").notNull(),
+    takenAt: ts("taken_at").notNull(),
+    file: text("file").notNull(),
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
+    bytes: integer("bytes").notNull(),
+  },
+  (t) => [uniqueIndex("camera_still_hour_idx").on(t.equipmentId, t.hourAt)],
 );
 
 export const equipmentServes = pgTable(

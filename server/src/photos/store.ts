@@ -1,5 +1,5 @@
-import { rm } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import type { PhotoOwnerType } from "@rhizel/shared";
 import { and, eq, inArray } from "drizzle-orm";
 import type { Executor } from "../db/client.js";
@@ -17,6 +17,19 @@ export async function deleteOwnedPhotos(
     .where(and(eq(photo.ownerType, ownerType), inArray(photo.ownerId, ownerIds)))
     .returning({ file: photo.file, thumb: photo.thumb });
   return rows.flatMap((r) => [r.file, r.thumb]);
+}
+
+export async function writeAtomic(path: string, data: Buffer): Promise<void> {
+  await mkdir(dirname(path), { recursive: true });
+  const tmp = `${path}.${process.pid}.tmp`;
+  try {
+    await writeFile(tmp, data);
+    await rename(tmp, path);
+  } catch (err) {
+    // A full disk must not also collect the half-written files. The first error is the one to report.
+    await rm(tmp, { force: true }).catch(() => {});
+    throw err;
+  }
 }
 
 export async function removePhotoFiles(root: string, files: string[]): Promise<void> {
