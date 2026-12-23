@@ -126,6 +126,7 @@ function equipmentGoes(n: EquipmentDeleteCounts): string {
     n.logs > 0 && plural(n.logs, "log entry", "log entries"),
     n.readings > 0 && plural(n.readings, "reading", "readings"),
     n.photos > 0 && plural(n.photos, "photo", "photos"),
+    n.stills > 0 && plural(n.stills, "timelapse picture", "timelapse pictures"),
   ].filter((p): p is string => !!p);
   if (!parts.length) return "";
   const list = parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;

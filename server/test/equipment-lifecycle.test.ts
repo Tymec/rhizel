@@ -155,6 +155,7 @@ describe("equipment lifecycle with upkeep", () => {
       logs: 0,
       readings: 0,
       photos: 0,
+      stills: 0,
     });
     await rule(pen.id);
     await rule(pen.id, "check");

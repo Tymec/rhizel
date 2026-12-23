@@ -57,6 +57,7 @@ const scheduler = createScheduler({
   lock: app.backupLock,
   nodes: () => app.nodes,
   rules: () => app.rules,
+  timelapse: () => app.timelapse,
 });
 stopScheduler = scheduler.stop;
 if (app.devClock) {

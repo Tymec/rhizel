@@ -11,7 +11,17 @@ import { BACKUP_TABLES, collectData } from "../src/backup/data.js";
 import { readBackup, restoreBackup } from "../src/backup/restore.js";
 import { createOneOffTask } from "../src/care/tasks.js";
 import { migrationJournal } from "../src/db/migrate.js";
-import { activity, alert, camera, extLogin, extSample, extSample1h, feedback, setting } from "../src/db/schema.js";
+import {
+  activity,
+  alert,
+  camera,
+  cameraStill,
+  extLogin,
+  extSample,
+  extSample1h,
+  feedback,
+  setting,
+} from "../src/db/schema.js";
 import { addPhoto, readTarGz, seedSecrets, sink, writeTarGz } from "./backupHelpers.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
@@ -221,6 +231,20 @@ async function seedEverything() {
     loginKind: "password",
     username: "viewer",
     secret: "cam-secret",
+    timelapse: true,
+  });
+  const still = "stills/2026/06/0b0e8a52-7a55-4c1c-9f0e-5a3c1d2e4f60.jpg";
+  await mkdir(join(src.photoDir, "stills/2026/06"), { recursive: true });
+  await writeFile(join(src.photoDir, still), "a still");
+  await src.db.insert(cameraStill).values({
+    id: "0b0e8a52-7a55-4c1c-9f0e-5a3c1d2e4f60",
+    equipmentId: cam.id,
+    hourAt: new Date("2026-06-01T10:00:00Z"),
+    takenAt: new Date("2026-06-01T10:01:00Z"),
+    file: still,
+    width: 1280,
+    height: 720,
+    bytes: 7,
   });
   const pen = await a.tool(loc);
   await a.ok(

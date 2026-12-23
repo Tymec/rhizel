@@ -95,6 +95,7 @@ export const CAMERA_MESSAGES = {
   badUsername: "A user name can't have a colon or control characters",
   badPassword: "A password can't have control characters",
   badToken: "A token has no spaces or special characters",
+  noStill: "That picture is no longer in the timelapse",
 } as const;
 
 /** The one global this package needs that every browser and Node have (it is built without either's types). */
@@ -162,19 +163,31 @@ export const CameraLoginEditSchema = z.discriminatedUnion("kind", [NoLogin, Pass
 export type CameraLoginEdit = z.infer<typeof CameraLoginEditSchema>;
 
 /** PUT /api/equipment/:id/camera: tried once before it is saved. */
-export const CameraConnectionSchema = z.strictObject({ url: CameraUrlSchema, login: CameraLoginEditSchema });
+export const CameraConnectionSchema = z.strictObject({
+  url: CameraUrlSchema,
+  login: CameraLoginEditSchema,
+  /** Keep a timelapse; left out, it stays as it is. */
+  timelapse: z.boolean().optional(),
+});
 export type CameraConnection = z.infer<typeof CameraConnectionSchema>;
 
 /** POST /api/cameras/test: answers the picture itself (image/jpeg). `equipment_id` goes with a kept login. */
-export const CameraTestSchema = CameraConnectionSchema.extend({ equipment_id: z.uuid().optional() }).refine(
-  (t) => t.login.kind !== "keep" || t.equipment_id !== undefined,
-  { path: ["equipment_id"], message: "Say which camera's login to keep" },
-);
+export const CameraTestSchema = CameraConnectionSchema.omit({ timelapse: true })
+  .extend({ equipment_id: z.uuid().optional() })
+  .refine((t) => t.login.kind !== "keep" || t.equipment_id !== undefined, {
+    path: ["equipment_id"],
+    message: "Say which camera's login to keep",
+  });
 export type CameraTest = z.infer<typeof CameraTestSchema>;
 
 /** POST /api/cameras: the equipment (its kind is camera) and its connection, tried once before both are saved. */
 export const CameraCreateSchema = EquipmentBase.omit({ kind: true }).extend({
-  connection: z.strictObject({ url: CameraUrlSchema, login: CameraLoginSchema }),
+  connection: z.strictObject({
+    url: CameraUrlSchema,
+    login: CameraLoginSchema,
+    /** Keep a timelapse; off when left out. */
+    timelapse: z.boolean().optional(),
+  }),
 });
 export type CameraCreate = z.input<typeof CameraCreateSchema>;
 
@@ -195,6 +208,29 @@ export const CameraSaveSchema = z.strictObject({
   caption: z.string().trim().max(500).optional(),
 });
 export type CameraSave = z.infer<typeof CameraSaveSchema>;
+
+/** PATCH /api/equipment/:id/camera: the switch alone, without asking the camera. */
+export const CameraPatchSchema = z.strictObject({ timelapse: z.boolean() });
+export type CameraPatch = z.infer<typeof CameraPatchSchema>;
+
+/** The hours pictures are taken when no light on a schedule reaches what the camera sees: the last one is at 19:00. */
+export const TIMELAPSE_HOURS = { from: "08:00", to: "20:00" } as const;
+/** `day`: the picture nearest noon of each day. `hour`: every picture. */
+export const TIMELAPSE_MODES = ["day", "hour"] as const;
+export type TimelapseMode = (typeof TIMELAPSE_MODES)[number];
+/** GET …/camera/timelapse/pictures: oldest first. `from` and `to` are whole days in the app's time zone. */
+export const TimelapseQuerySchema = z.strictObject({
+  mode: z.enum(TIMELAPSE_MODES).default("day"),
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+  /** The previous answer's `next`. */
+  after: z.iso.datetime().optional(),
+  limit: z.coerce.number().int().min(1).max(500).default(200),
+});
+export type TimelapseQuery = z.infer<typeof TimelapseQuerySchema>;
+/** POST …/camera/timelapse/pictures/:picture/save: as an ordinary photo of a thing the camera looks at now. */
+export const TimelapseSaveSchema = CameraSaveSchema.omit({ frame: true });
+export type TimelapseSave = z.infer<typeof TimelapseSaveSchema>;
 
 /** On every equipment view, assistants included: never the address or anything of the login. */
 export type CameraInfo = {
@@ -224,6 +260,57 @@ export type CameraSeen = { type: CameraSaveTarget; id: string; name: string };
 export type CameraDetail = CameraInfo & {
   url: string;
   login_kind: CameraLoginKind;
+  /** Whether it keeps a timelapse. */
+  timelapse: boolean;
   /** What it looks at now: the things a picture can be saved on. */
   sees: CameraSeen[];
 };
+
+export type TimelapsePicture = {
+  id: string;
+  /** The full hour it stands for. */
+  hour_at: string;
+  /** When it was taken, some minutes later at most. */
+  taken_at: string;
+  width: number;
+  height: number;
+  /** Its image, which never changes. */
+  url: string;
+};
+/** GET /api/equipment/:id/camera/timelapse */
+export type TimelapseSummary = {
+  on: boolean;
+  count: number;
+  /** `taken_at` of the oldest and the newest picture. */
+  first_at: string | null;
+  last_at: string | null;
+  /** The lights on a schedule that reach what it sees; with none, `hours` is TIMELAPSE_HOURS. */
+  lights: { id: string; name: string; on_at: string; off_at: string }[];
+  /** Pictures are taken on every full hour in these, `to` left out (local times; may run past midnight). */
+  hours: { from: string; to: string }[];
+  /**
+   * The full hour of the next picture; a few minutes back when it is being taken now. Null when none will be: switched
+   * off, not in use, or the login is refused or missing.
+   */
+  next_at: string | null;
+};
+export type TimelapsePage = {
+  pictures: TimelapsePicture[];
+  /** Pictures in the range, all pages together. */
+  total: number;
+  /** `after` for the next page; null on the last one. */
+  next: string | null;
+};
+/** GET /api/cameras/timelapses: each camera that has pictures, the newest first (for the Gallery). */
+export type TimelapseListItem = {
+  equipment_id: string;
+  name: string;
+  /** In use, not retired. */
+  active: boolean;
+  on: boolean;
+  count: number;
+  first_at: string;
+  last_at: string;
+  latest: TimelapsePicture;
+};
+export type TimelapseList = { timelapses: TimelapseListItem[] };

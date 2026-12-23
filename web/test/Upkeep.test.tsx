@@ -18,7 +18,7 @@ const detail = (e: Record<string, unknown>) => ({
   readings: [],
   recent_log: [],
   photos: [],
-  delete_counts: { rules: 0, open_tasks: 0, logs: 0, readings: 0, photos: 0 },
+  delete_counts: { rules: 0, open_tasks: 0, logs: 0, readings: 0, photos: 0, stills: 0 },
 });
 const status = (kinds: Record<string, unknown>[]) => [
   { scope: { type: "equipment", id: EQUIPMENT_ID, name: "pH pen" }, kinds },

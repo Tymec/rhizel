@@ -43,6 +43,7 @@ export async function writeBackup(db: Db, config: Config, out: Writable, now = c
   const files = [
     ...(tables.photos ?? []).flatMap((r) => [r.file as string, r.thumb as string]),
     ...(tables.feedback ?? []).flatMap((r) => [r.image, r.thumb].filter((f): f is string => typeof f === "string")),
+    ...(tables.camera_stills ?? []).map((r) => r.file as string),
   ];
   const present: { file: string; size: number }[] = [];
   const missing: string[] = [];

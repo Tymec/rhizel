@@ -119,6 +119,12 @@ describe("trying an address", () => {
       ["POST", `/api/equipment/${id}/camera/try`],
       ["GET", frame.url],
       ["POST", `/api/equipment/${id}/camera/save`, { frame: frame.id, target: { type: "plant", id } }],
+      ["PATCH", `/api/equipment/${id}/camera`, { timelapse: true }],
+      ["GET", "/api/cameras/timelapses"],
+      ["GET", `/api/equipment/${id}/camera/timelapse`],
+      ["GET", `/api/equipment/${id}/camera/timelapse/pictures`],
+      ["GET", `/api/equipment/${id}/camera/timelapse/pictures/${id}`],
+      ["POST", `/api/equipment/${id}/camera/timelapse/pictures/${id}/save`, { target: { type: "plant", id } }],
     ] as const)
       expect([path, (await t.app.inject({ method, url: path, payload })).statusCode]).toEqual([path, 401]);
   });

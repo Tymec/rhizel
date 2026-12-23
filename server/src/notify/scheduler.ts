@@ -25,14 +25,16 @@ type Deps = {
   nodes?: () => NodesRuntime | null;
   /** The sensor check (M5a): swept every tick. */
   rules?: () => { sweep(now: Date): Promise<void> } | null;
+  /** Cameras' hourly timelapse pictures. */
+  timelapse?: () => { tick(now: Date): Promise<void> } | null;
   rollUpImpl?: typeof rollUp;
   rollUpExternalImpl?: typeof rollUpExternal;
   reconcileImpl?: typeof reconcile;
 };
 
 /**
- * Tick options. `catchUp` (the development clock's advance, dev/clock.ts): waits for the daily backup it starts, and
- * skips the heartbeat ping and the release check, which report on the real host and real releases.
+ * Tick options. `catchUp` (the development clock's advance, dev/clock.ts): waits for the daily backup and the
+ * timelapse pictures it starts, and skips the heartbeat ping and the release check, which report on the real host and real releases.
  */
 export type TickOptions = { catchUp?: boolean };
 
@@ -44,6 +46,7 @@ export function makeTick(deps: Deps): (now: Date, opts?: TickOptions) => Promise
   let checking = false;
   const dailyBackup = createDailyBackup(deps);
   let backingUp = false;
+  let picturing = false;
   let lastKeyCleanup: number | null = null;
   let lastRollUp: number | null = null;
   let lastReconcile: number | null = null;
@@ -59,6 +62,7 @@ export function makeTick(deps: Deps): (now: Date, opts?: TickOptions) => Promise
     // The tick's own writes (digest, settled plants) count as in flight, so a restore waits for them.
     const done = deps.lock.enterWrite();
     let backup: Promise<unknown> | undefined;
+    let pictures: Promise<unknown> | undefined;
     try {
       const hb = await readHeartbeat(deps.db);
       if (!opts.catchUp && hb.enabled && hb.url && !pinging && since(now, lastPing) >= hb.every_min * 60_000 - 1_000) {
@@ -85,6 +89,15 @@ export function makeTick(deps: Deps): (now: Date, opts?: TickOptions) => Promise
           .catch((err: Error) => deps.log.error({ err }, "daily backup failed"))
           .finally(() => (backingUp = false));
       }
+      const timelapse = deps.timelapse?.();
+      if (timelapse && !picturing) {
+        // In the background: a camera that doesn't answer takes its time and must not hold up the digest.
+        picturing = true;
+        pictures = timelapse
+          .tick(now)
+          .catch((err: Error) => deps.log.warn({ err }, "timelapse pictures failed"))
+          .finally(() => (picturing = false));
+      }
       if (since(now, lastKeyCleanup) >= 3_600_000) {
         lastKeyCleanup = now.getTime();
         await cleanupIdempotencyKeys(deps.db, now);
@@ -110,7 +123,7 @@ export function makeTick(deps: Deps): (now: Date, opts?: TickOptions) => Promise
       await logSettled(deps.db, now);
       const r = await runDigest(deps.db, deps.config, now);
       if (r === "sent" || r === "failed") deps.log.info({ digest: r }, "daily digest");
-      if (opts.catchUp) await backup;
+      if (opts.catchUp) await Promise.all([backup, pictures]);
     } catch (err) {
       deps.log.error({ err }, "notify tick failed");
     } finally {

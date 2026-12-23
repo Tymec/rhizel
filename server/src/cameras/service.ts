@@ -87,6 +87,19 @@ const keyOf = (row: Pick<CameraRow, "url" | "loginKind" | "username" | "secret">
     .update(JSON.stringify([row.url, row.loginKind, row.username, row.secret]))
     .digest("hex");
 
+/** The timelapse switch in Activity; its single pictures aren't recorded. */
+export const recordTimelapse = (
+  tx: Executor,
+  device: Pick<EquipmentRow, "id" | "name" | "locationId">,
+  on: boolean,
+): Promise<unknown> =>
+  record(tx, {
+    action: "equipment.timelapse",
+    target: { type: "equipment", id: device.id, label: device.name },
+    placeId: device.locationId,
+    data: { on },
+  });
+
 const pictureGone = () => new HttpError(410, "picture_gone", CAMERA_MESSAGES.pictureGone);
 
 /**
@@ -197,15 +210,18 @@ export class Cameras {
 
   /**
    * Asks the camera again when it is time: not while the newest picture is fresh, once a minute after a failure (at
-   * once with `now`), never after a refused login. Everyone who asks meanwhile waits for the same answer.
+   * once with `now`), never after a refused login. Everyone who asks meanwhile waits for the same answer. A picture
+   * older than `notBefore` is never fresh.
    */
-  private async refresh(row: CameraRow, live: Live, now = false): Promise<void> {
+  private async refresh(row: CameraRow, live: Live, now = false, notBefore?: Date): Promise<void> {
     if (live.inFlight) return live.inFlight;
     const login = loginOf(row);
     const { state } = this.stateOf(row, live);
     if (!login || state === "login_refused") return;
     const since = live.triedAt === null ? Number.POSITIVE_INFINITY : Date.now() - live.triedAt;
-    if (live.failure ? !now && since < this.timing.retryMs : since < this.timing.freshMs) return;
+    const newest = live.frames.at(-1);
+    const stale = !!notBefore && !!newest && newest.at < notBefore;
+    if (live.failure ? !now && since < this.timing.retryMs : !stale && since < this.timing.freshMs) return;
     live.inFlight = (async () => {
       try {
         this.addFrame(live, await this.picture(row.url, login));
@@ -226,14 +242,14 @@ export class Cameras {
 
   // ------------------------------------------------------------------------------------------ reading
 
-  private async equipmentRow(ex: Executor, id: string): Promise<EquipmentRow> {
+  async equipmentRow(ex: Executor, id: string): Promise<EquipmentRow> {
     const [row] = await ex.select().from(equipment).where(eq(equipment.id, id));
     if (!row) throw new NotFoundError(EQUIPMENT_MESSAGES.noEquipment);
     if (row.kind !== "camera") throw invalid(CAMERA_MESSAGES.notCamera);
     return row;
   }
 
-  private async rowOf(ex: Executor, id: string): Promise<CameraRow | null> {
+  async rowOf(ex: Executor, id: string): Promise<CameraRow | null> {
     const [row] = await ex.select().from(camera).where(eq(camera.equipmentId, id));
     return row ?? null;
   }
@@ -247,7 +263,7 @@ export class Cameras {
     return { device, row };
   }
 
-  private info(row: CameraRow): CameraInfo {
+  info(row: CameraRow): CameraInfo {
     const live = this.entry(row);
     return { ...this.stateOf(row, live), last_picture_at: live.frames.at(-1)?.at.toISOString() ?? null };
   }
@@ -266,6 +282,7 @@ export class Cameras {
       ...this.info(row),
       url: row.url,
       login_kind: row.loginKind as CameraLoginKind,
+      timelapse: row.timelapse,
       sees: await seenBy(this.db, device),
     };
   }
@@ -296,6 +313,19 @@ export class Cameras {
         : null,
       retry_at: retries ? new Date(live.triedAt! + this.timing.retryMs).toISOString() : null,
     };
+  }
+
+  /**
+   * For a timelapse: a picture taken at `since` or later, under the same limits as a viewer's. Null when the camera
+   * gives none now or is no longer in use.
+   */
+  async pictureSince(id: string, since: Date): Promise<{ jpeg: Buffer; at: Date } | null> {
+    const row = await this.rowOf(this.db, id);
+    if (!row) return null;
+    const live = this.entry(row);
+    await this.refresh(row, live, false, since);
+    const newest = live.frames.at(-1);
+    return newest && !live.failure && newest.at >= since ? newest : null;
   }
 
   /** A held picture of a camera; 410 when it has been let go. */
@@ -365,8 +395,14 @@ export class Cameras {
       const made = await createEquipment(tx, { ...fields, kind: "camera" }, today);
       const [row] = await tx
         .insert(camera)
-        .values({ equipmentId: made.id, url: connection.url, ...loginColumns(connection.login) })
+        .values({
+          equipmentId: made.id,
+          url: connection.url,
+          ...loginColumns(connection.login),
+          timelapse: connection.timelapse ?? false,
+        })
         .returning();
+      if (connection.timelapse) await recordTimelapse(tx, { ...made, locationId: made.location_id }, true);
       return { id: made.id, row: row! };
     });
     this.seed(row, jpeg);
@@ -383,7 +419,9 @@ export class Cameras {
       const [device] = await tx.select().from(equipment).where(eq(equipment.id, id)).for("update");
       if (!device) throw new NotFoundError(EQUIPMENT_MESSAGES.noEquipment);
       if (device.kind !== "camera") throw invalid(CAMERA_MESSAGES.notCamera);
-      const values = { url: input.url, ...loginColumns(login), refusedAt: null, updatedAt: clockNow() };
+      const before = await this.rowOf(tx, id);
+      const timelapse = input.timelapse ?? before?.timelapse ?? false;
+      const values = { timelapse, url: input.url, ...loginColumns(login), refusedAt: null, updatedAt: clockNow() };
       const [row] = await tx
         .insert(camera)
         .values({ equipmentId: id, ...values })
@@ -394,6 +432,7 @@ export class Cameras {
         target: { type: "equipment", id, label: device.name },
         placeId: device.locationId,
       });
+      if (timelapse !== (before?.timelapse ?? false)) await recordTimelapse(tx, device, timelapse);
       return row!;
     });
     this.seed(row, jpeg);
@@ -416,11 +455,22 @@ export class Cameras {
     ex: Db | Tx,
     id: string,
     picture: PreparedPicture | null,
-    { target, caption }: Pick<CameraSave, "target" | "caption">,
+    save: Pick<CameraSave, "target" | "caption">,
     written: string[] = [],
   ): Promise<Photo> {
     const { device } = await this.inUse(ex, id);
     if (!picture) throw pictureGone();
+    return this.saveOn(ex, device, picture, save, written);
+  }
+
+  /** `savePicture` for a camera already looked up, retired ones included (their timelapse pictures). */
+  async saveOn(
+    ex: Db | Tx,
+    device: EquipmentRow,
+    picture: PreparedPicture,
+    { target, caption }: Pick<CameraSave, "target" | "caption">,
+    written: string[] = [],
+  ): Promise<Photo> {
     if (!(await seenBy(ex, device)).some((s) => s.type === target.type && s.id === target.id))
       throw invalid(CAMERA_MESSAGES.notSeen);
     const taken = { taken_at: picture.at.toISOString(), ...(caption && { caption }) };

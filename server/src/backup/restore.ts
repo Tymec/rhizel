@@ -19,6 +19,7 @@ import { eq, getTableName, isNull, ne, sql } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import * as tar from "tar-stream";
 import { record } from "../activity/record.js";
+import { isStillFile } from "../cameras/stills.js";
 import { clockNow } from "../clock.js";
 import type { Config } from "../config.js";
 import type { Db, Executor } from "../db/client.js";
@@ -155,6 +156,10 @@ const camerasValid = (tables: BackupData): boolean =>
       (CAMERA_LOGIN_KINDS as readonly unknown[]).includes(c.login_kind),
   );
 
+/** A timelapse picture's row names its own file, never a grower's photo: thinning deletes these. */
+const stillsValid = (tables: BackupData): boolean =>
+  (tables.camera_stills ?? []).every((r) => isStillFile(r.file, r.id));
+
 /** Every product has a container, and every use sits on a container of its own product. */
 function gearConsistent(tables: BackupData): boolean {
   const containerOf = new Map((tables.product_containers ?? []).map((c) => [c.id, c.product_id]));
@@ -221,6 +226,8 @@ export async function readBackup(
           throw new HttpError(400, "invalid_input", RESTORE_MESSAGES.badRow("ext_devices"));
         if (!camerasValid(body.tables as BackupData))
           throw new HttpError(400, "invalid_input", RESTORE_MESSAGES.badRow("cameras"));
+        if (!stillsValid(body.tables as BackupData))
+          throw new HttpError(400, "invalid_input", RESTORE_MESSAGES.badRow("camera_stills"));
         data = body.tables as BackupData;
         return;
       }

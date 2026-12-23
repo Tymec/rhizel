@@ -73,7 +73,7 @@ describe("external values stay away from safety (import graph)", () => {
     expect(bad).toEqual([]);
   });
 
-  it("reaches no camera code, and only equipment's own rules touch the camera table", () => {
+  it("reaches no camera code, and only equipment's own rules touch the camera tables", () => {
     const bad = [...seen.keys()].filter((f) => relative(SRC, f).startsWith("cameras/"));
     expect(bad.map((f) => chain(seen, f))).toEqual([]);
     // gear/equipment.ts asks whether a camera has a connection, so it can't become another kind.
@@ -81,7 +81,7 @@ describe("external values stay away from safety (import graph)", () => {
       .map((f) => relative(SRC, f))
       .filter((f) => {
         const names = /import\s*\{([^}]*)\}\s*from\s*"[./]*db\/schema\.js"/.exec(readFileSync(join(SRC, f), "utf8"));
-        return names?.[1]?.split(",").some((n) => n.trim() === "camera");
+        return names?.[1]?.split(",").some((n) => ["camera", "cameraStill"].includes(n.trim()));
       });
     expect(users).toEqual(["gear/equipment.ts"]);
   });

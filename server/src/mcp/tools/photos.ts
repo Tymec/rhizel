@@ -20,7 +20,7 @@ const curlFile = (path: string) => `file=@"${path.replace(/[\\"]/g, "\\$&")}"`;
 const ABSOLUTE = /^\//;
 
 /** Adding and listing photos. Changing and deleting them stays in the app. */
-export function registerPhotoTools(server: McpServer, { db, config, photoTickets, cameras }: McpDeps): void {
+export function registerPhotoTools(server: McpServer, { db, config, photoTickets, cameras, timelapse }: McpDeps): void {
   server.registerTool(
     "add_photo",
     {
@@ -124,7 +124,7 @@ export function registerPhotoTools(server: McpServer, { db, config, photoTickets
     {
       title: "List photos",
       description:
-        "Photos newest first, at most one filter: a kind, or one plant, seed batch, system, vessel, node or shelf product (a plant's photos include its notes' and health issues' photos, a batch's its notes'). Node and product photos come only by their id: they aren't in the unfiltered list, as in the app's Gallery. Each has its caption, when it was taken, what it belongs to, and moved_from. Page with before = the answer's next. Only lists: adding is add_photo; captions and deleting stay in the app.",
+        "Photos newest first, at most one filter: a kind, or one plant, seed batch, system, vessel, node or shelf product (a plant's photos include its notes' and health issues' photos, a batch's its notes'). Node and product photos come only by their id: they aren't in the unfiltered list, as in the app's Gallery. camera_id lists that camera's timelapse instead (the pictures it takes by itself every hour the light is on, if the grower turned that on in the app): the one nearest noon of each day, or with day every picture of that day. Each has its caption, when it was taken, what it belongs to, and moved_from. Page with before = the answer's next. Only lists: adding is add_photo; captions and deleting stay in the app.",
       inputSchema: {
         plant_id: z.uuid().optional(),
         batch_id: z.uuid().optional(),
@@ -132,14 +132,22 @@ export function registerPhotoTools(server: McpServer, { db, config, photoTickets
         vessel_id: z.uuid().optional(),
         node_id: NodeIdSchema.optional(),
         product_id: z.uuid().optional(),
+        camera_id: z.uuid().optional().describe("A camera's timelapse pictures (equipment of kind camera)"),
+        day: z.iso.date().optional().describe("With camera_id: every picture of this day (YYYY-MM-DD)"),
         kind: z.enum(GALLERY_KINDS).optional().describe("All photos of one kind of thing"),
         before: z.string().max(200).optional().describe("The previous answer's next, for the following page"),
         limit: z.number().int().min(1).max(100).default(30),
       },
       annotations: READ,
     },
-    ({ plant_id, batch_id, system_id, vessel_id, node_id, product_id, kind, before, limit }) =>
+    ({ plant_id, batch_id, system_id, vessel_id, node_id, product_id, camera_id, day, kind, before, limit }) =>
       run(async () => {
+        if (day && !camera_id) throw invalid("day needs camera_id");
+        if (camera_id) {
+          if ([plant_id, batch_id, system_id, vessel_id, node_id, product_id, kind].some(Boolean))
+            throw invalid("Pick one filter");
+          return timelapse.recent(camera_id, { day, before, limit });
+        }
         if (node_id || product_id) {
           if ([plant_id, batch_id, system_id, vessel_id, node_id, product_id, kind].filter(Boolean).length > 1)
             throw invalid("Pick one filter");
