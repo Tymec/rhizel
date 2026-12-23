@@ -8,6 +8,8 @@ import {
   BACKUP_SETTING_KEYS,
   type BackupManifest,
   BackupManifestSchema,
+  CAMERA_LOGIN_KINDS,
+  cameraUrlProblem,
   type RestoreReport,
   type SetUpAgain,
   validateExtPrefix,
@@ -144,6 +146,15 @@ function externalValid(tables: BackupData): boolean {
   );
 }
 
+/** A camera's address is asked for pictures later, so it passes the same check as a typed one. */
+const camerasValid = (tables: BackupData): boolean =>
+  (tables.cameras ?? []).every(
+    (c) =>
+      typeof c.url === "string" &&
+      cameraUrlProblem(c.url) === null &&
+      (CAMERA_LOGIN_KINDS as readonly unknown[]).includes(c.login_kind),
+  );
+
 /** Every product has a container, and every use sits on a container of its own product. */
 function gearConsistent(tables: BackupData): boolean {
   const containerOf = new Map((tables.product_containers ?? []).map((c) => [c.id, c.product_id]));
@@ -208,6 +219,8 @@ export async function readBackup(
         if (!gearConsistent(body.tables as BackupData)) throw notBackup();
         if (!externalValid(body.tables as BackupData))
           throw new HttpError(400, "invalid_input", RESTORE_MESSAGES.badRow("ext_devices"));
+        if (!camerasValid(body.tables as BackupData))
+          throw new HttpError(400, "invalid_input", RESTORE_MESSAGES.badRow("cameras"));
         data = body.tables as BackupData;
         return;
       }
@@ -386,6 +399,8 @@ async function insertAll(tx: Executor, data: BackupData): Promise<Record<string,
     if (name === "plants") rows = parentsFirst(rows);
     // Only what a backup carries: a hand-edited file can't bring its own login password or other instance-only rows.
     if (name === "settings") rows = rows.filter((r) => BACKUP_SETTING_KEYS.includes(String(r.key)));
+    // Nor a camera's login: the grower types it again.
+    if (name === "cameras") rows = rows.map((r) => ({ ...r, username: null, secret: null, refused_at: null }));
     const pk = PK[name];
     // This Rhizel's add-only log, and its feedback (which doesn't count as data), may already hold some of the
     // backup's entries (same Rhizel, data deleted since): the one here is kept.

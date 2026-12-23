@@ -1,5 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { GALLERY_KINDS, NodeIdSchema, type PhotoOwnerType } from "@rhizel/shared";
+import { CAMERA_SAVE_TARGETS, type CameraSave, GALLERY_KINDS, NodeIdSchema, type PhotoOwnerType } from "@rhizel/shared";
 import { z } from "zod";
 import { currentActor } from "../../activity/context.js";
 import { invalid } from "../../errors.js";
@@ -20,7 +20,7 @@ const curlFile = (path: string) => `file=@"${path.replace(/[\\"]/g, "\\$&")}"`;
 const ABSOLUTE = /^\//;
 
 /** Adding and listing photos. Changing and deleting them stays in the app. */
-export function registerPhotoTools(server: McpServer, { db, config, photoTickets }: McpDeps): void {
+export function registerPhotoTools(server: McpServer, { db, config, photoTickets, cameras }: McpDeps): void {
   server.registerTool(
     "add_photo",
     {
@@ -81,6 +81,40 @@ export function registerPhotoTools(server: McpServer, { db, config, photoTickets
           command: `curl -sS --fail-with-body -F ${shellQuote(curlFile(path))} ${shellQuote(url)}`,
           expires_at: expiresAt.toISOString(),
           owner: { type: owner_type, id: owner_id },
+        };
+      }),
+  );
+
+  server.registerTool(
+    "save_camera_picture",
+    {
+      title: "Save camera picture",
+      description:
+        "Take a picture with one of the grower's cameras (equipment of kind camera, ids from list_equipment) and keep it as a photo of one thing the camera looks at (exactly one id): a plant, a system, a vessel, or a seed batch in a vessel it looks at. It's the camera's picture of now, or one a few seconds old. A camera that didn't answer is asked again once a minute at most, and one that refused its login not until the grower fixes it in the app: tell them instead of trying again. The answer is the stored photo; the image never goes through you.",
+      inputSchema: {
+        camera_id: z.uuid(),
+        plant_id: z.uuid().optional(),
+        system_id: z.uuid().optional(),
+        vessel_id: z.uuid().optional(),
+        batch_id: z.uuid().optional(),
+        caption: z.string().trim().max(500).optional(),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    },
+    ({ camera_id, caption, ...ids }) =>
+      run(async () => {
+        const targets = CAMERA_SAVE_TARGETS.flatMap((type): CameraSave["target"][] => {
+          const id = ids[`${type}_id`];
+          return id ? [{ type, id }] : [];
+        });
+        if (targets.length !== 1) throw invalid("Give exactly one of plant_id, system_id, vessel_id or batch_id");
+        const p = await cameras.saveFresh(camera_id, { target: targets[0]!, caption });
+        // No URLs: they need the app's login.
+        return {
+          id: p.id,
+          taken_at: p.taken_at,
+          caption: p.caption,
+          owner: { type: p.owner_type, id: p.owner_id },
         };
       }),
   );

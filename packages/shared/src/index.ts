@@ -2,6 +2,7 @@ export * from "./activity.js";
 export * from "./aliases.js";
 export * from "./auth.js";
 export * from "./backup.js";
+export * from "./cameras.js";
 export * from "./care.js";
 export * from "./changelog.js";
 export * from "./costs.js";

@@ -177,6 +177,7 @@ const WHAT: Record<ActivityAction, (d: D, time: string) => string> = {
   "wish.delete": () => "Removed wish",
   "equipment.create": () => "Added equipment",
   "equipment.update": () => "Changed equipment",
+  "equipment.connect": () => "Changed a camera's connection",
   "equipment.retire": () => "Stopped using equipment",
   "equipment.restore": () => "Using equipment again",
   "equipment.delete": () => "Deleted equipment",

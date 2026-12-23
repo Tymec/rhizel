@@ -11,7 +11,7 @@ import { BACKUP_TABLES, collectData } from "../src/backup/data.js";
 import { readBackup, restoreBackup } from "../src/backup/restore.js";
 import { createOneOffTask } from "../src/care/tasks.js";
 import { migrationJournal } from "../src/db/migrate.js";
-import { activity, alert, extLogin, extSample, extSample1h, feedback, setting } from "../src/db/schema.js";
+import { activity, alert, camera, extLogin, extSample, extSample1h, feedback, setting } from "../src/db/schema.js";
 import { addPhoto, readTarGz, seedSecrets, sink, writeTarGz } from "./backupHelpers.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
@@ -208,6 +208,20 @@ async function seedEverything() {
   await post("/api/env-readings", { target_type: "plant", target_id: mother.id, metric: "lux", value: 23000 });
   await a.ok("PATCH", `/api/equipment/${dimmed.id}`, { level: 30 });
   // Upkeep (MZ slice 3): a hand tool with a rule, a log entry, a one-off reminder and a photo.
+  // Its connection straight in the table: there is no camera to try it with here.
+  const cam = await post("/api/equipment", {
+    location_id: loc,
+    kind: "camera",
+    name: "Shelf camera",
+    whole_room: true,
+  });
+  await src.db.insert(camera).values({
+    equipmentId: cam.id,
+    url: "http://192.0.2.20/snap.jpg",
+    loginKind: "password",
+    username: "viewer",
+    secret: "cam-secret",
+  });
   const pen = await a.tool(loc);
   await a.ok(
     "POST",

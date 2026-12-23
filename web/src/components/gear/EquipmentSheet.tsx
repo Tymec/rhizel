@@ -342,7 +342,8 @@ function Fields({
             })
           }
         >
-          {EQUIPMENT_KINDS.map((k) => (
+          {/* A camera is added on its own screen, with its picture address. */}
+          {EQUIPMENT_KINDS.filter((k) => k !== "camera" || v.kind === "camera").map((k) => (
             <option key={k} value={k}>
               {strings.gear.kinds[k]}
             </option>

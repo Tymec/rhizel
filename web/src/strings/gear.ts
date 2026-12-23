@@ -28,6 +28,7 @@ const KINDS: Record<EquipmentKind, string> = {
   air_pump: "Air pump",
   fan: "Fan",
   heater: "Heater",
+  camera: "Camera",
   tool: "Tool",
   other: "Other",
 };

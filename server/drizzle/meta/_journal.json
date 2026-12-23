@@ -281,6 +281,13 @@
       "when": 1798035745078,
       "tag": "0039_batch_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798036961128,
+      "tag": "0040_cameras",
+      "breakpoints": true
     }
   ]
 }

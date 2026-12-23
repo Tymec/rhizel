@@ -1,5 +1,6 @@
 import {
   AREA_MESSAGES,
+  CAMERA_MESSAGES,
   type CareKind,
   EQUIPMENT_KINDS,
   EQUIPMENT_MESSAGES,
@@ -23,9 +24,10 @@ import { order, ruleView, scopeCareAll } from "../care/rules.js";
 import { clockNow } from "../clock.js";
 import { defaultTimezone } from "../config.js";
 import { dropLinkedLine } from "../costs/purchases.js";
-import type { Db, Executor } from "../db/client.js";
+import type { Db, Executor, Tx } from "../db/client.js";
 import {
   area,
+  camera,
   careRule,
   equipment,
   equipmentServes,
@@ -45,16 +47,17 @@ import { countEnvReadingsMany, deleteEnvReadingsFor } from "../env/readings.js";
 import { HttpError, NotFoundError } from "../errors.js";
 import { deleteOwnedPhotos, removePhotoFiles } from "../photos/store.js";
 import { timezoneFor } from "../settings/service.js";
+import { cameraInfosOf, forgetCamera } from "./cameraHooks.js";
 import { type GearState, hhmm, usedWatts } from "./energy.js";
 import { runsToKeep } from "./heatRecord.js";
 import { plugsOf, probesOf, wattsReadingsOn } from "./plugHooks.js";
 import {
-  affectsOf,
   areaMembers,
   besideOf,
   convertAreaPicks,
   dropRedundantPlants,
   type Serve as Reached,
+  reachingOf,
   reachViews,
   serveKey,
   syncPeriods,
@@ -176,6 +179,10 @@ async function equipmentViews(tx: Executor, rows: EquipmentRow[]): Promise<Equip
     rows.map((r) => r.id),
     clockNow(),
   );
+  const cameras = await cameraInfosOf(
+    tx,
+    rows.filter((r) => r.kind === "camera").map((r) => r.id),
+  );
   const thumbs = await tx
     .selectDistinctOn([photo.ownerId], { ownerId: photo.ownerId, id: photo.id })
     .from(photo)
@@ -242,6 +249,7 @@ async function equipmentViews(tx: Executor, rows: EquipmentRow[]): Promise<Equip
     reading_count: readingCounts.get(r.id) ?? 0,
     upkeep: upkeep.get(r.id) ?? null,
     photo_thumb: thumbOf.get(r.id) ?? null,
+    camera: cameras.get(r.id) ?? null,
   }));
 }
 
@@ -268,7 +276,7 @@ export async function listEquipment(
   if (q.location_id) where.push(eq(equipment.locationId, q.location_id));
   if (q.target_type && q.target_id) {
     // An unknown target lists nothing, as before.
-    const affects = await affectsOf(db, { type: q.target_type, id: q.target_id }).catch((err) => {
+    const affects = await reachingOf(db, { type: q.target_type, id: q.target_id }).catch((err) => {
       if (err instanceof NotFoundError) return [];
       throw err;
     });
@@ -554,7 +562,8 @@ function assertTool(
   if (reach.wholeRoom || reach.serves?.length || reach.beside?.length) throw bad(EQUIPMENT_MESSAGES.toolReach);
 }
 
-export async function createEquipment(db: Db, input: EquipmentInput, today: string): Promise<EquipmentView> {
+/** In a transaction of its own, or as part of the caller's. */
+export async function createEquipment(db: Db | Tx, input: EquipmentInput, today: string): Promise<EquipmentView> {
   return db.transaction(async (tx) => {
     const [room] = await tx
       .select({ id: location.id })
@@ -672,6 +681,11 @@ export async function patchEquipment(db: Db, id: string, input: EquipmentPatch):
     // Watts and hours sent while power is none are dropped, not refused: the edit form sends every field.
     const none = power === "none";
     const kind = input.kind ?? (old.kind as EquipmentKind);
+    // Its address and login would stay behind on something that is no camera.
+    if (old.kind === "camera" && kind !== "camera") {
+      const [connected] = await tx.select({ id: camera.equipmentId }).from(camera).where(eq(camera.equipmentId, id));
+      if (connected) throw bad(CAMERA_MESSAGES.kindFixed);
+    }
     const { state, hours } = resolveState(stateOf(old), old.kind as EquipmentKind, kind, input, old.watts);
     const before = {
       location_id: old.locationId,
@@ -770,7 +784,11 @@ async function setRetired(db: Db, id: string, retired: boolean): Promise<Equipme
   });
 }
 
-export const retireEquipment = (db: Db, id: string) => setRetired(db, id, true);
+export async function retireEquipment(db: Db, id: string): Promise<EquipmentView> {
+  const view = await setRetired(db, id, true);
+  forgetCamera(id);
+  return view;
+}
 export const restoreEquipment = (db: Db, id: string) => setRetired(db, id, false);
 
 /** What deleting this equipment takes with it: one place for the app's confirm and the assistant's question. */
@@ -810,7 +828,7 @@ export async function deleteEquipment(db: Db, photoDir: string, id: string): Pro
     const own = and(eq(maintenance.scopeType, "equipment"), eq(maintenance.scopeId, id));
     // Its periods go with it: the seed batches it warmed keep their heat record from this entry.
     const heat = row.kind === "heater" ? await runsToKeep(tx, row) : [];
-    // No foreign key points at equipment, so everything it owns goes here, in this transaction. Uses on its care
+    // Only a camera's connection has a foreign key to it (cascade); everything else goes here, in this transaction. Uses on its care
     // log go with the log (cascade); the ones recorded on their own are removed beside them.
     await tx.delete(task).where(and(eq(task.scopeType, "equipment"), eq(task.scopeId, id)));
     await tx.delete(careRule).where(and(eq(careRule.scopeType, "equipment"), eq(careRule.scopeId, id)));
@@ -830,5 +848,6 @@ export async function deleteEquipment(db: Db, photoDir: string, id: string): Pro
     return [...files, ...photoFiles];
   });
   await removePhotoFiles(photoDir, files);
+  forgetCamera(id);
   return { deleted: true };
 }
