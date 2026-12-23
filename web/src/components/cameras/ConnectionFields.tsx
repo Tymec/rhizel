@@ -2,7 +2,7 @@ import { type CameraLoginKind, cameraUrlProblem } from "@rhizel/shared";
 import { useId, useState } from "react";
 import { strings } from "../../strings";
 import { Segmented } from "../kit";
-import { type Draft, keeps, looksLikeHomeAssistant, type Saved } from "./connection";
+import { type Draft, keeps, loginProblems, looksLikeHomeAssistant, type Saved } from "./connection";
 import { HelpSheet } from "./HelpSheet";
 
 const S = strings.cameras;
@@ -15,6 +15,7 @@ function Field({
   hint,
   invalid,
   inputMode,
+  maxLength,
 }: {
   label: string;
   value: string;
@@ -23,6 +24,7 @@ function Field({
   hint?: string;
   invalid?: boolean;
   inputMode?: "url";
+  maxLength?: number;
 }) {
   const id = useId();
   return (
@@ -35,6 +37,7 @@ function Field({
         type={type}
         inputMode={inputMode}
         value={value}
+        maxLength={maxLength}
         required
         autoComplete={type === "password" ? "new-password" : "off"}
         autoCapitalize="none"
@@ -66,6 +69,7 @@ export function ConnectionFields({
   const set = (next: Partial<Draft>) => onChange({ ...draft, ...next });
   const problem = draft.url.trim() ? cameraUrlProblem(draft.url.trim()) : null;
   const kept = keeps(draft, saved);
+  const wrong = loginProblems(draft);
   return (
     <>
       <Field
@@ -103,11 +107,21 @@ export function ConnectionFields({
         <>
           {draft.kind === "password" && (
             <>
-              <Field label={S.username} value={draft.username} onChange={(username) => set({ username })} />
+              <Field
+                label={S.username}
+                value={draft.username}
+                maxLength={200}
+                hint={wrong.username}
+                invalid={wrong.username !== undefined}
+                onChange={(username) => set({ username })}
+              />
               <Field
                 label={S.password}
                 type="password"
                 value={draft.password}
+                maxLength={500}
+                hint={wrong.password}
+                invalid={wrong.password !== undefined}
                 onChange={(password) => set({ password })}
               />
             </>
@@ -117,7 +131,9 @@ export function ConnectionFields({
               label={S.token}
               type="password"
               value={draft.token}
-              hint={looksLikeHomeAssistant(draft.url) ? S.haHint : undefined}
+              maxLength={4000}
+              hint={wrong.token ?? (looksLikeHomeAssistant(draft.url) ? S.haHint : undefined)}
+              invalid={wrong.token !== undefined}
               onChange={(token) => set({ token })}
             />
           )}

@@ -15,9 +15,12 @@ const S = strings.cameras;
 
 export type Target = CameraSave["target"];
 
-/** "Seed shelf · sees 2 things". */
-const seesLine = (camera: EquipmentView, names: string[]) =>
-  [camera.reaches.areas.map((a) => a.name).join(", "), S.sees(names, names.length)].filter(Boolean).join(" · ");
+/** "Seed shelf · sees 2 things", or "Sees 2 things" when it stands in no area. */
+const seesLine = (camera: EquipmentView, names: string[]) => {
+  const areas = camera.reaches.areas.map((a) => a.name).join(", ");
+  const sees = S.sees(names, names.length);
+  return areas ? [areas, sees].filter(Boolean).join(" · ") : sees.charAt(0).toUpperCase() + sees.slice(1);
+};
 
 /**
  * One camera's picture: asked again every 5 s only while on screen, the page is shown and there's a connection.
@@ -82,12 +85,15 @@ export function CameraCard({
       {S.savePicture}
     </button>
   );
+  // How often it is asked only holds while pictures come; any problem is told on the picture itself.
   const line = room
     ? seesLine(
         camera,
         sees.map((s) => s.name),
       )
-    : S.every;
+    : problem
+      ? null
+      : S.every;
   return (
     <section className="stack-tight cam-section" aria-label={camera.name} ref={ref}>
       {heading && (
@@ -101,13 +107,17 @@ export function CameraCard({
           {picture.src && (
             <>
               <img src={picture.src} alt={S.pictureAlt(camera.name)} />
-              <button
-                type="button"
-                className="cam-open"
-                aria-label={S.open(camera.name)}
-                onClick={() => setFull(true)}
-              />
-              {!problem && <span className="cam-tag">{S.cardNow}</span>}
+              {!problem && (
+                <>
+                  <button
+                    type="button"
+                    className="cam-open"
+                    aria-label={S.open(camera.name)}
+                    onClick={() => setFull(true)}
+                  />
+                  <span className="cam-tag">{S.cardNow}</span>
+                </>
+              )}
             </>
           )}
           {problem && (
@@ -134,7 +144,7 @@ export function CameraCard({
                 </button>
               )}
               {!connected && (
-                <Link className="button-soft" to={`/equipment/${id}`}>
+                <Link className="button-soft as-link" to={`/equipment/${id}`}>
                   {S.addAddress}
                 </Link>
               )}
@@ -155,7 +165,8 @@ export function CameraCard({
               </span>
               <Icon name="forward" size={16} className="kit-row-chevron" />
             </Link>
-            {!heading && save}
+            {/* A room's cards have no Save here: the full view has it. */}
+            {!heading && !room && save}
           </div>
         )}
       </Card>

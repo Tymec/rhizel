@@ -12,6 +12,7 @@ import { useRoomThings } from "../../components/gear/useRoomThings";
 import { Card, Row } from "../../components/kit";
 import { errorText, loadErrorText } from "../../components/SaveForm";
 import { Sheet } from "../../components/Sheet";
+import { Skeleton } from "../../components/Skeleton";
 import { strings } from "../../strings";
 
 const S = strings.cameras;
@@ -85,7 +86,8 @@ export function CameraCards({ e, roomName }: { e: EquipmentDetail; roomName: str
   // "Enter login" on the picture leads here.
   const asked = Boolean((location.state as { login?: boolean } | null)?.login);
   const [answered, setAnswered] = useState<string | null>(null);
-  if (asked && detail.data && answered !== location.key) {
+  const stopped = e.status === "retired";
+  if (asked && !stopped && detail.data && answered !== location.key) {
     setAnswered(location.key);
     setConnect("replace");
   }
@@ -98,7 +100,8 @@ export function CameraCards({ e, roomName }: { e: EquipmentDetail; roomName: str
       to: thingHref(s.type, s.id),
     })),
   ];
-  const stopped = e.status === "retired";
+  // A camera that isn't in use is only read.
+  const edit = (mode: "change" | "replace") => (stopped ? undefined : () => setConnect(mode));
   return (
     <>
       <section className="stack-tight" aria-label={S.seesTitle}>
@@ -123,26 +126,48 @@ export function CameraCards({ e, roomName }: { e: EquipmentDetail; roomName: str
         </div>
         <Card>
           {!connected ? (
-            <Row title={S.noAddress} side={S.addAddress} onClick={() => setConnect("change")} chevron />
-          ) : (
-            d && (
-              <>
+            <Row
+              title={S.noAddress}
+              side={stopped ? undefined : S.addAddress}
+              onClick={edit("change")}
+              chevron={!stopped}
+            />
+          ) : d ? (
+            <>
+              <Row
+                title={S.addressRow}
+                sub={<span className="cam-url">{d.url}</span>}
+                side={stopped ? undefined : S.change}
+                onClick={edit("change")}
+                chevron={!stopped}
+              />
+              {d.login_kind === "none" ? (
                 <Row
-                  title={S.addressRow}
-                  sub={<span className="cam-url">{d.url}</span>}
-                  side={S.change}
-                  onClick={() => setConnect("change")}
+                  title={S.login}
+                  sub={S.loginNoneSaved}
+                  side={stopped ? undefined : S.change}
+                  onClick={edit("change")}
+                  chevron={!stopped}
                 />
-                {d.login_kind === "none" ? (
-                  <Row title={S.login} sub={S.loginNoneSaved} />
-                ) : (
-                  <Row title={S.login} sub={S.loginSaved} side={S.replace} onClick={() => setConnect("replace")} />
-                )}
-              </>
+              ) : (
+                <Row
+                  title={S.login}
+                  sub={S.loginSaved}
+                  side={stopped ? undefined : S.replace}
+                  onClick={edit("replace")}
+                  chevron={!stopped}
+                />
+              )}
+            </>
+          ) : (
+            detail.isPending && (
+              <div className="cam-card-pad">
+                <Skeleton kind="rows" rows={2} />
+              </div>
             )
           )}
           {detail.error && (
-            <p className="form-error" role="alert">
+            <p className="form-error cam-card-pad" role="alert">
               {loadErrorText(detail.error)}
             </p>
           )}

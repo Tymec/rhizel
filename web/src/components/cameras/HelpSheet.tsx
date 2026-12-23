@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { strings } from "../../strings";
+import { Icon } from "../icons";
 import { Card, Row } from "../kit";
 import { Sheet } from "../Sheet";
 
@@ -62,14 +63,30 @@ function Example({ address, note }: { address: Part[]; note?: string }): ReactNo
 
 export function HelpSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [picked, setPicked] = useState<string | null>(null);
+  // The next opening starts folded.
+  const close = () => {
+    setPicked(null);
+    onClose();
+  };
   return (
-    <Sheet open={open} title={S.helpTitle} sub={S.helpSub} closeLabel={strings.actions.close} onClose={onClose}>
+    <Sheet open={open} title={S.helpTitle} sub={S.helpSub} closeLabel={strings.actions.close} onClose={close}>
       <p className="muted small">{S.helpIntro}</p>
       <Card>
         {GUIDES.map((g) => (
-          <div key={g.key}>
+          <div key={g.key} className="cam-guide">
             {g.address ? (
-              <Row title={g.title} sub={g.sub} onClick={() => setPicked(picked === g.key ? null : g.key)} chevron />
+              <button
+                type="button"
+                className="kit-row"
+                aria-expanded={picked === g.key}
+                onClick={() => setPicked(picked === g.key ? null : g.key)}
+              >
+                <span className="kit-row-main">
+                  <span className="kit-row-title ellipsis">{g.title}</span>
+                  <span className="kit-row-sub ellipsis">{g.sub}</span>
+                </span>
+                <Icon name="down" size={16} className="kit-row-chevron" />
+              </button>
             ) : (
               <Row title={g.title} sub={g.sub} />
             )}

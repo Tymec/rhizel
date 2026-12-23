@@ -182,7 +182,7 @@ function AddForm({
           </div>
           <ConnectionFields draft={draft} onChange={setDraft} />
           {/* Kept in the form on every width, so Enter in a field tests. */}
-          <button type="submit" className="button-outline" disabled={!canTest} hidden={wide}>
+          <button type="submit" className="button-outline cam-test-button" disabled={!canTest} hidden={wide}>
             {S.test}
           </button>
           {!online && <p className="muted small">{strings.offline.editOffline}</p>}
@@ -282,7 +282,7 @@ function ConnectForm({
           }}
         >
           <ConnectionFields draft={draft} saved={saved} onChange={setDraft} />
-          <button type="submit" className="button-outline" disabled={!canTest} hidden={wide}>
+          <button type="submit" className="button-outline cam-test-button" disabled={!canTest} hidden={wide}>
             {S.test}
           </button>
           {!online && <p className="muted small">{strings.offline.editOffline}</p>}

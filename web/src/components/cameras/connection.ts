@@ -62,14 +62,27 @@ export function connectionOf(d: Draft, saved?: Saved): Connection | null {
   const url = d.url.trim();
   if (cameraUrlProblem(url) !== null) return null;
   if (keeps(d, saved)) return { url, login: { kind: "keep" } };
-  const login =
-    d.kind === "password"
-      ? { kind: d.kind, username: d.username, password: d.password }
-      : d.kind === "token"
-        ? { kind: d.kind, token: d.token.trim() }
-        : { kind: d.kind };
-  const ok = CameraLoginSchema.safeParse(login);
+  const ok = CameraLoginSchema.safeParse(typedLogin(d));
   return ok.success ? { url, login: ok.data } : null;
+}
+
+const typedLogin = (d: Draft) =>
+  d.kind === "password"
+    ? { kind: d.kind, username: d.username, password: d.password }
+    : d.kind === "token"
+      ? { kind: d.kind, token: d.token.trim() }
+      : { kind: d.kind };
+
+/** What's wrong with the login's fields that have something typed in them, in the schema's words. */
+export function loginProblems(d: Draft): { username?: string; password?: string; token?: string } {
+  const login = typedLogin(d);
+  const result = CameraLoginSchema.safeParse(login);
+  const problems: Record<string, string> = {};
+  for (const issue of result.success ? [] : result.error.issues) {
+    const field = String(issue.path[0]);
+    if ((login as Partial<Record<string, string>>)[field]) problems[field] ??= issue.message;
+  }
+  return problems;
 }
 
 export const looksLikeHomeAssistant = (url: string) => /:8123\b|\/api\/camera_proxy|homeassistant/i.test(url);
@@ -88,7 +101,8 @@ export function failureText(err: unknown, url: string): string {
   const reason = (err.issues as { reason?: CameraErrorReason } | undefined)?.reason;
   if (!reason || !(reason in CAMERA_ERROR_MESSAGES)) return err.message;
   const local = reason === "unreachable" && isLocalName(url) ? ` ${S.localHint}` : "";
-  return `${CAMERA_ERROR_MESSAGES[reason]}. ${S.advice[reason]}${local}`;
+  const advice = S.advice[reason];
+  return `${CAMERA_ERROR_MESSAGES[reason]}.${advice ? ` ${advice}` : ""}${local}`;
 }
 
 /**

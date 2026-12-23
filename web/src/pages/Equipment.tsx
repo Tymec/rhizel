@@ -133,12 +133,14 @@ export function Equipment() {
         <div className="equipment-cols">
           <div className="stack">
             {picture}
-            {cameraCards}
+            {/* With no picture to show, what it sees and its connection take this column. */}
+            {!picture && cameraCards}
             {!camera && <NowCard e={e} withReach={false} />}
             {upkeep}
             <ReadingsCard e={e} />
           </div>
           <div className="stack">
+            {picture && cameraCards}
             {strip}
             <ThisMonthCard e={e} />
             <WattsCard e={e} />

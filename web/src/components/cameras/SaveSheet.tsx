@@ -81,7 +81,7 @@ export function SaveSheet({
       <div className="cam-test">{picture.src && <img src={picture.src} alt={S.pictureAlt(camera.name)} />}</div>
       <div className="field">
         <span className="field-label">{S.saveTo}</span>
-        <div className="gear-chips" role="group" aria-label={S.saveTo}>
+        <div className="gear-chips cam-targets" role="group" aria-label={S.saveTo}>
           {sees.map((s) => (
             <button
               key={keyOf(s)}
@@ -97,13 +97,7 @@ export function SaveSheet({
       </div>
       <div className="field">
         <label htmlFor={captionId}>{S.caption}</label>
-        <input
-          id={captionId}
-          value={caption}
-          maxLength={500}
-          placeholder={S.captionPlaceholder}
-          onChange={(e) => setCaption(e.target.value)}
-        />
+        <input id={captionId} value={caption} maxLength={500} onChange={(e) => setCaption(e.target.value)} />
       </div>
       {gone ? (
         <div className="stack-tight">
@@ -126,6 +120,12 @@ export function SaveSheet({
           >
             {S.newest}
           </button>
+          {/* Why there is no newer one: the request's own error, else what the camera said. */}
+          {(newest.error || (newest.data && !newest.data.frame)) && (
+            <p className="form-error" role="alert">
+              {newest.error ? errorText(newest.error) : newest.data?.message ? `${newest.data.message}.` : S.noPicture}
+            </p>
+          )}
         </div>
       ) : (
         save.error && (

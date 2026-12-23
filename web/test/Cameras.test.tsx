@@ -1,10 +1,10 @@
-import { CAMERA_ERROR_MESSAGES, CAMERA_ERRORS } from "@rhizel/shared";
+import { CAMERA_ERROR_MESSAGES, CAMERA_ERRORS, CAMERA_MESSAGES } from "@rhizel/shared";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CameraCard } from "../src/components/cameras/CameraCard";
 import { CameraSheet, ConnectSheet } from "../src/components/cameras/CameraSheet";
-import { RoomCameras } from "../src/components/cameras/ThingCameras";
+import { RoomCameras, ThingCameras } from "../src/components/cameras/ThingCameras";
 import { EquipmentSheet } from "../src/components/gear/EquipmentSheet";
 import { reportUnreachable } from "../src/offline/online";
 import { Equipment } from "../src/pages/Equipment";
@@ -186,6 +186,20 @@ describe("Adding a camera", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(S.localHint);
   });
 
+  it.each([
+    [S.loginPassword, S.username, "a:b", CAMERA_MESSAGES.badUsername],
+    [S.loginToken, S.token, "a b", CAMERA_MESSAGES.badToken],
+  ])("says why a typed login can't be tested: %s", async (kind, label, typed, message) => {
+    open();
+    await type(S.address, URL_A);
+    await userEvent.click(button(kind));
+    expect(screen.queryByText(message)).toBeNull();
+    await type(label, typed);
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.getByLabelText(label)).toHaveAttribute("aria-invalid", "true");
+    expect(button(S.test)).toBeDisabled();
+  });
+
   it("shows example addresses", async () => {
     open();
     await userEvent.click(button(S.help));
@@ -275,8 +289,34 @@ describe("The camera card", () => {
   ])("says so when it is %s", async (state, title, action) => {
     card({ [`GET ${BASE}/camera/live`]: live({ state, frame: state === "waiting" ? null : frame() }) });
     expect(await screen.findByText(title)).toBeInTheDocument();
+    expect(screen.queryByText(S.every)).toBeNull();
+    expect(screen.queryByRole("button", { name: S.open("Shelf camera") })).toBeNull();
     if (action) expect(button(action)).toBeInTheDocument();
     else expect(screen.queryByRole("button", { name: S.tryNow })).toBeNull();
+  });
+
+  it("says how often only while pictures come", async () => {
+    card();
+    expect(await screen.findByRole("button", { name: S.open("Shelf camera") })).toBeInTheDocument();
+    expect(screen.getByText(S.every)).toBeInTheDocument();
+    act(() => reportUnreachable());
+    expect(screen.queryByText(S.every)).toBeNull();
+    expect(screen.queryByRole("button", { name: S.open("Shelf camera") })).toBeNull();
+  });
+
+  it("says in the full picture that it is trying again", async () => {
+    card();
+    const open = await screen.findByRole("button", { name: S.open("Shelf camera") });
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: string, init?: RequestInit) =>
+      input.endsWith("/camera/live")
+        ? new Response(JSON.stringify(live({ state: "unreachable" })), { status: 200 })
+        : real(input, init),
+    );
+    await userEvent.click(open);
+    const full = screen.getByRole("dialog", { name: "Shelf camera" });
+    expect(await within(full).findByText(new RegExp(S.retrying))).toBeInTheDocument();
+    expect(within(full).queryByText(new RegExp(S.every))).toBeNull();
   });
 
   it("saves the picture on screen at the tap, with Undo", async () => {
@@ -293,9 +333,10 @@ describe("The camera card", () => {
     expect(button(strings.actions.undo)).toBeInTheDocument();
   });
 
-  it("says when the picture is gone and offers the newest", async () => {
+  /** The held picture is gone at save; `try` answers as given. */
+  const goneThen = async (answer: () => Response) => {
     card();
-    const before = globalThis.fetch;
+    const real = globalThis.fetch;
     vi.stubGlobal("fetch", async (input: string, init?: RequestInit) =>
       input.endsWith("/camera/save")
         ? new Response(JSON.stringify({ error: { code: "picture_gone", message: "gone" } }), {
@@ -303,16 +344,60 @@ describe("The camera card", () => {
             headers: { "content-type": "application/json" },
           })
         : input.endsWith("/camera/try")
-          ? new Response(JSON.stringify(live({ frame: frame("f2") })), { status: 200 })
-          : before(input, init),
+          ? answer()
+          : real(input, init),
     );
     await userEvent.click(await screen.findByRole("button", { name: S.savePicture }));
     const sheet = screen.getByRole("dialog", { name: S.savePicture });
     await userEvent.click(within(sheet).getByRole("button", { name: S.save }));
     expect(await within(sheet).findByText(S.gone)).toBeInTheDocument();
     await userEvent.click(within(sheet).getByRole("button", { name: S.newest }));
+    return sheet;
+  };
+
+  it("says when the picture is gone and offers the newest", async () => {
+    const sheet = await goneThen(() => new Response(JSON.stringify(live({ frame: frame("f2") })), { status: 200 }));
     await waitFor(() => expect(within(sheet).queryByText(S.gone)).toBeNull());
     expect(within(sheet).getByRole("button", { name: S.save })).toBeEnabled();
+  });
+
+  it.each([
+    [
+      "no picture",
+      200,
+      live({ state: "unreachable", frame: null, message: "Nothing answered at that address" }),
+      "Nothing answered at that address.",
+    ],
+    ["an error", 409, { error: { code: "conflict", message: "That camera isn't in use" } }, "That camera isn't in use"],
+  ])("says why there is no newer picture: %s", async (_, status, body, said) => {
+    const sheet = await goneThen(
+      () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }),
+    );
+    expect(await within(sheet).findByText(new RegExp(said))).toBeInTheDocument();
+  });
+});
+
+describe("A thing's cameras", () => {
+  it("has one heading for two, and a Save in each card's line", async () => {
+    const ids = ["1", "2"].map((n) => EQUIPMENT_ID.slice(0, -1) + n);
+    const routes: Record<string, unknown> = {
+      "GET /api/equipment": ids.map((id, i) => camera({ id, name: `Camera ${i + 1}` })),
+    };
+    for (const id of ids) {
+      routes[`GET /api/equipment/${id}/camera`] = detail();
+      routes[`GET /api/equipment/${id}/camera/live`] = live({
+        frame: { ...frame(), url: `/api/equipment/${id}/camera/frame/f1` },
+      });
+    }
+    api(routes);
+    renderAt(<ThingCameras type="vessel" id={VESSEL_ID} />, { path: "/", url: "/" });
+    await waitFor(() => expect(screen.getAllByRole("button", { name: S.savePicture })).toHaveLength(2));
+    expect(screen.getAllByRole("heading")).toHaveLength(1);
+    expect(screen.getByRole("heading", { name: S.many })).toBeInTheDocument();
+    for (const name of ["Camera 1", "Camera 2"])
+      expect(
+        within(screen.getByRole("region", { name })).getByRole("button", { name: S.savePicture }),
+      ).toBeInTheDocument();
   });
 });
 
@@ -376,5 +461,42 @@ describe("A camera's own page", () => {
     renderAt(<Equipment />, { path: "/equipment/:id", url: `/equipment/${EQUIPMENT_ID}`, state: { login: true } });
     const sheet = await screen.findByRole("dialog", { name: S.replaceTitle });
     expect(within(sheet).getByLabelText(S.token)).toHaveValue("");
+  });
+
+  const page = (routes: Record<string, unknown>, over: Record<string, unknown> = {}) => {
+    api({
+      ...room,
+      [`GET ${BASE}`]: { ...camera(over), month_cost_minor: null, month_kwh: null, readings: [] },
+      [`GET ${BASE}/camera/live`]: live(),
+      [`GET ${BASE}/photos`]: [],
+      "GET /api/equipment": [],
+      "GET /api/settings": settingsFixture(),
+      ...routes,
+    });
+    renderAt(<Equipment />, { path: "/equipment/:id", url: `/equipment/${EQUIPMENT_ID}` });
+  };
+
+  it("lets a login be added where none is saved", async () => {
+    page({ [`GET ${BASE}/camera`]: detail() });
+    const connection = await screen.findByRole("region", { name: S.connection });
+    await userEvent.click(await within(connection).findByRole("button", { name: new RegExp(`^${S.login}`) }));
+    expect(screen.getByRole("dialog", { name: S.changeTitle })).toBeInTheDocument();
+  });
+
+  it("is only read once the camera isn't in use", async () => {
+    page({ [`GET ${BASE}/camera`]: detail({ login_kind: "token" }) }, { status: "retired" });
+    const connection = await screen.findByRole("region", { name: S.connection });
+    expect(await within(connection).findByText(URL_A)).toBeInTheDocument();
+    expect(within(connection).queryByRole("button")).toBeNull();
+  });
+
+  it("shows a placeholder while the connection loads", async () => {
+    page({});
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", (input: string, init?: RequestInit) =>
+      input.endsWith(`${EQUIPMENT_ID}/camera`) ? new Promise<Response>(() => {}) : real(input, init),
+    );
+    const connection = await screen.findByRole("region", { name: S.connection });
+    expect(within(connection).getByRole("status", { name: strings.loading })).toBeInTheDocument();
   });
 });

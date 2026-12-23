@@ -17,20 +17,17 @@ const when = (iso: string) => {
     : `${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(d)} ${time.format(d)}`;
 };
 
-/** What to do about each reason there's no picture; the reason itself is CAMERA_ERROR_MESSAGES. */
-const ADVICE: Record<CameraErrorReason, string> = {
+/** What to do about a reason there's no picture, where CAMERA_ERROR_MESSAGES doesn't already say it. */
+const ADVICE: Partial<Record<CameraErrorReason, string>> = {
   not_a_picture: "Copy the picture address, not the page you watch it on.",
   unreachable: "Check the address, and that the camera is plugged in and on your Wi-Fi.",
   login_refused: "Check the user name and password, or the token.",
   login_needed: "Choose Password or Token above and fill it in.",
   login_unsupported: "Use a camera or program that takes a user name and password, or a token.",
-  login_missing: "Type the login again.",
   video_stream: "go2rtc can make a picture address from a video stream.",
   bad_image: "Try again, or use another picture address from the camera.",
   address_refused: "Only cameras on your own home network can be used.",
-  redirected: "Use the address it sends you to.",
   error_answer: "Check the address and the login.",
-  untrusted_certificate: "Use the camera's http:// address if it has one.",
 };
 
 export const cameras = {
@@ -68,7 +65,6 @@ export const cameras = {
     wholeRoomNote: (room: string) => `Everything in ${room}, now and later.`,
     nothingTicked: (room: string) => `Nothing ticked: it shows on the ${room} page only.`,
     save: "Save",
-    add: "Save",
     changeTitle: "Camera address",
     replaceTitle: "Camera login",
     helpTitle: "Where do I find it?",
@@ -100,6 +96,8 @@ export const cameras = {
     lastPicture: (iso: string) => `Last picture ${when(iso)}.`,
     pluggedIn: "Is it plugged in and on the Wi-Fi?",
     retrying: "Trying again every minute",
+    notRetrying: "Not trying again until you fix it",
+    connecting: "Connecting…",
     tryNow: "Try now",
     refused: "The camera refused the login",
     refusedSub: "Its user name or password was changed. Not trying again until you fix it.",
@@ -119,7 +117,6 @@ export const cameras = {
     saveTo: "Save to the photos of",
     batchChip: (name: string) => `${name} · batch`,
     caption: "Caption",
-    captionPlaceholder: "Optional",
     saved: "Photo added",
     gone: "That picture is no longer kept.",
     newest: "Use the newest picture",

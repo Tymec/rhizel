@@ -27,6 +27,20 @@ function Full({ camera, sees, target, onClose }: Props) {
   const state = live.data?.state;
   const stale = !online || (state !== undefined && state !== "ok");
   const note = !online ? S.offline : stale && live.data?.message ? `${live.data.message}.` : null;
+  // Only true while pictures are coming. Offline, or with nothing yet to show, the note or the picture's place
+  // already says so.
+  const pace = !online
+    ? null
+    : state === "ok"
+      ? S.every
+      : state === "login_refused" || state === "login_missing"
+        ? S.notRetrying
+        : state === "unreachable" || state === "not_a_picture"
+          ? S.retrying
+          : picture.src
+            ? S.connecting
+            : null;
+  const about = `${S.looksLine(sees.map((s) => s.name).join(", "))}${pace ? `${pace}${pace.endsWith("…") ? "" : "."}` : ""}`;
   return (
     <>
       <Sheet
@@ -46,10 +60,7 @@ function Full({ camera, sees, target, onClose }: Props) {
             {note}
           </p>
         )}
-        <p className="muted small">
-          {S.looksLine(sees.map((s) => s.name).join(", "))}
-          {S.every}.
-        </p>
+        {about && <p className="muted small">{about}</p>}
         <div className="cam-full-actions">
           {sees.length > 0 && (
             <button
