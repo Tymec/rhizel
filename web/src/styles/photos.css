@@ -65,13 +65,14 @@
     padding-right: var(--gutter);
   }
 }
-/* A narrow page's wide column (the seed batch): eight tiles fill the row from edge to edge. */
+/* A narrow page's wide column (the seed batch): eight tiles fill the row from edge to edge.
+   Not a node's page: its strip sits in one half of the page, where eight tiles would be tiny. */
 @media (min-width: 900px) {
-  .page-narrow .photo-strip {
+  .page-narrow:not(.node-page) .photo-strip {
     display: grid;
     grid-template-columns: repeat(8, minmax(0, 1fr));
   }
-  .page-narrow .photo-strip img {
+  .page-narrow:not(.node-page) .photo-strip img {
     width: 100%;
     height: auto;
     aspect-ratio: 1;
