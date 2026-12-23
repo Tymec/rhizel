@@ -1,4 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { Cameras } from "../cameras/service.js";
 import type { Config } from "../config.js";
 import type { Db } from "../db/client.js";
 import type { EventBus } from "../events/bus.js";
@@ -29,7 +30,7 @@ import { registerWriteTools } from "./tools/write.js";
 /**
  * `nodes`: the broker connection, when there is one (node tools need it to change anything). `photoTickets`: the
  * one-time upload links add_photo hands out. `external`: the connection that reads external devices (MQ), for
- * test_external_topic.
+ * test_external_topic. `cameras`: pictures only, for save_camera_picture.
  */
 export type McpDeps = {
   db: Db;
@@ -38,6 +39,7 @@ export type McpDeps = {
   photoTickets: PhotoTickets;
   bus?: EventBus;
   external?: () => ExternalIngest | null;
+  cameras: Cameras;
 };
 
 const INSTRUCTIONS = `Rhizel is the grower's plant and hydroponics manager. Use find to turn names into ids, then the other tools.
@@ -58,6 +60,7 @@ A heat mat moves from tray to tray with move_heat. get_batch says if a batch was
 Light readings (lux) and heater probe temperatures are logged with log_env_reading; get_plant says if a plant's light is in range.
 Money is in the app's currency; amounts you send are in minor units (grosze/cents).
 add_photo attaches a photo file from the grower's computer: run the curl command it gives in your shell; the image never goes through you.
+A camera is equipment (kind camera): list_equipment shows what it looks at, its state and its last picture time, and save_camera_picture keeps a fresh picture as a photo. Its address and login are set only in the app.
 A sprout stays part of its seed batch (record_batch_counts) until it moves to its own pot or system: never graduate_seedlings one that is still in the batch's tray. If one was graduated too early, undo_graduation puts it back.
 A battery pot node sits on one pot: get_node shows its pot settings (template, trigger, button, ports). Templates are saved setups (list_node_templates, create_node_template, update_node_template, delete_node_template); apply one with update_node or update_node_config. A soil-pot plant's get_plant shows its pot's newest soil_moisture reading, its dry_level and, once the app has learned a new one, a suggestion to answer with answer_dry_level_suggestion.
 External devices are sensors and plugs on the grower's own MQTT broker (list_external_devices, test_external_topic, add_external_device, update_external_device, delete_external_device): their values show on places and equipment with source device and stale, inform charts, light and costs, and are never a safety input. Broker logins are set up in the app.`;

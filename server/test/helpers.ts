@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import type { FastifyInstance } from "fastify";
 import postgres from "postgres";
 import { inject } from "vitest";
-import { buildApp } from "../src/app.js";
+import { type AppDeps, buildApp } from "../src/app.js";
 import { hashPassword } from "../src/auth/password.js";
 import type { Config } from "../src/config.js";
 import { createDb, type Db } from "../src/db/client.js";
@@ -73,6 +73,7 @@ export async function makeTestApp(
     nodes?: boolean;
     devClock?: boolean;
     devSimNodes?: boolean;
+    cameras?: AppDeps["cameras"];
   } = {},
 ): Promise<TestApp> {
   const baseUrl = inject("pgUrl");
@@ -101,7 +102,7 @@ export async function makeTestApp(
       devClock: opts.devClock,
       ...(opts.devSimNodes && { devSimNodes: true }),
     },
-    { db, nodes },
+    { db, nodes, cameras: opts.cameras },
   );
 
   const res = await app.inject({ method: "POST", url: "/api/auth/login", payload: { password: TEST_PASSWORD } });

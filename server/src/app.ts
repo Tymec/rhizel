@@ -11,6 +11,9 @@ import { authRoutes } from "./auth/routes.js";
 import { AuthState } from "./auth/state.js";
 import { type BackupLock, BUSY_MESSAGE, createBackupLock } from "./backup/lock.js";
 import { backupRoutes } from "./backup/routes.js";
+import { homeNet } from "./cameras/address.js";
+import { cameraRoutes } from "./cameras/routes.js";
+import { type CameraOptions, Cameras } from "./cameras/service.js";
 import { deviceSoilHook, potHooks } from "./care/potTasks.js";
 import { careRoutes } from "./care/routes.js";
 import { sensorHooks } from "./care/sensorTasks.js";
@@ -31,6 +34,7 @@ import { registerExternal } from "./external/register.js";
 import { externalRoutes } from "./external/routes.js";
 import { ExtSoil } from "./external/soil.js";
 import { feedbackRoutes } from "./feedback/routes.js";
+import { registerCameraHook } from "./gear/cameraHooks.js";
 import { gearRoutes } from "./gear/routes.js";
 import { keyRoutes } from "./keys/routes.js";
 import { createPhotoTickets, type PhotoTickets } from "./mcp/photoTickets.js";
@@ -82,6 +86,8 @@ declare module "fastify" {
     rules: RulesEngine;
     /** Status light attention sync (M5b). */
     lights: LightSync;
+    /** Cameras' pictures and connections: for looking and saving only, never read by alerts, rules or safety. */
+    cameras: Cameras;
     /** The development clock (RHIZEL_DEV_CLOCK=1), null when off; main.ts attaches the scheduler to it. */
     devClock: DevClock | null;
     /**
@@ -124,7 +130,14 @@ export const logRequest = (req: {
 /** 32-byte libsodium key derived from SESSION_SECRET. */
 const sessionKey = (secret: string) => Buffer.from(hkdfSync("sha256", secret, "rhizel", "session-cookie", 32));
 
-export type AppDeps = { db: Db; logger?: boolean; nodes?: NodesRuntime | null; bus?: EventBus };
+export type AppDeps = {
+  db: Db;
+  logger?: boolean;
+  nodes?: NodesRuntime | null;
+  bus?: EventBus;
+  /** How cameras are reached: home-network addresses only, unless a test brings its own camera and clock. */
+  cameras?: Partial<CameraOptions>;
+};
 
 export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
@@ -206,6 +219,8 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
     await app.external.soil.settled();
   });
   app.decorate("lights", new LightSync());
+  app.decorate("cameras", new Cameras(deps.db, config.photoDir, { net: homeNet, ...deps.cameras }));
+  registerCameraHook({ infos: (ex, ids) => app.cameras.infos(ex, ids), forget: (id) => app.cameras.forget(id) });
   app.addHook("onClose", async () => app.sims.close());
   app.addHook("onRoute", (r) => {
     for (const m of [r.method].flat())
@@ -276,6 +291,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   await app.register(mcpRoutes);
   await app.register(wishRoutes);
   await app.register(gearRoutes);
+  await app.register(cameraRoutes);
   await app.register(envRoutes);
   await app.register(externalRoutes);
   await app.register(costsRoutes);

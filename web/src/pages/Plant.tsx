@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useHarvests, useHealthIssues, usePlant, useTimeline } from "../api/plantQueries";
 import { type SpeciesView, useLocations, usePlants, useSpecies, useSpeciesIcons, useSystem } from "../api/queries";
+import { ThingCameras } from "../components/cameras/ThingCameras";
 import { useCareLogger } from "../components/care/CareTiles";
 import { shortDay, useDaysSince } from "../components/care/careWords";
 import { MoneyCard } from "../components/costs/MoneyCard";
@@ -137,7 +138,10 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
       img
     );
   const photoStrip = (
-    <PhotoStrip photos={photosOfTimeline(timeline.data)} ownerName={p.name} gallery={`plant=${p.id}`} hideWhenEmpty />
+    <>
+      <ThingCameras type="plant" id={p.id} />
+      <PhotoStrip photos={photosOfTimeline(timeline.data)} ownerName={p.name} gallery={`plant=${p.id}`} hideWhenEmpty />
+    </>
   );
   const wide = useWide();
   const { costs } = useExtras();

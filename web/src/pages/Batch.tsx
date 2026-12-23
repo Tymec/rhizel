@@ -5,6 +5,7 @@ import { useBatchHeat } from "../api/heatQueries";
 import { useBatch, useBatchPhotos, useLogCount, useSetBatchStatus, useVessel } from "../api/propagationQueries";
 import { useSpeciesIcons, useSpeciesList } from "../api/queries";
 import { useSingleFlight } from "../api/singleFlight";
+import { ThingCameras } from "../components/cameras/ThingCameras";
 import { GearRow, shownGear } from "../components/gear/GearRow";
 import { BatchHeatCard } from "../components/heat/BatchHeatCard";
 import { HeatCompareCard, hasHeatComparison } from "../components/heat/HeatCompareCard";
@@ -166,6 +167,7 @@ export function Batch() {
           {notes}
         </>
       )}
+      <ThingCameras type="batch" id={b.id} />
       <PhotoStrip
         photos={photos.data}
         error={photos.error}

@@ -8,6 +8,7 @@ import { useEquipmentPhotos, useRestoreEquipment } from "../api/gearQueries";
 import { useLocations } from "../api/queries";
 import { areaHref } from "../areas";
 import { ActionMenu } from "../components/ActionMenu";
+import { CameraCard } from "../components/cameras/CameraCard";
 import { EquipmentSheet } from "../components/gear/EquipmentSheet";
 import { Icon } from "../components/icons";
 import { Card, Row, TopBar } from "../components/kit";
@@ -17,6 +18,7 @@ import { errorText, loadErrorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
 import { strings } from "../strings";
 import { useWide } from "../useWide";
+import { CameraCards } from "./equipment/CameraCards";
 import { NowCard } from "./equipment/NowCard";
 import { ReadingsCard } from "./equipment/ReadingsCard";
 import { ThisMonthCard } from "./equipment/ThisMonthCard";
@@ -89,6 +91,9 @@ export function Equipment() {
       <Icon name="more" />
     </button>
   );
+  const camera = e.kind === "camera";
+  const picture = camera && e.camera && !stopped && <CameraCard camera={e} heading={strings.cameras.now} bare />;
+  const cameraCards = camera && <CameraCards e={e} roomName={room?.name ?? ""} />;
   const upkeep = (
     <UpkeepCard e={e} onAdd={(kind) => setRule({ editing: "new", kind })} onEdit={(r) => setRule({ editing: r })} />
   );
@@ -127,20 +132,27 @@ export function Equipment() {
       {wide ? (
         <div className="equipment-cols">
           <div className="stack">
-            <NowCard e={e} withReach={false} />
+            {picture}
+            {/* With no picture to show, what it sees and its connection take this column. */}
+            {!picture && cameraCards}
+            {!camera && <NowCard e={e} withReach={false} />}
             {upkeep}
             <ReadingsCard e={e} />
           </div>
           <div className="stack">
+            {picture && cameraCards}
             {strip}
             <ThisMonthCard e={e} />
             <WattsCard e={e} />
-            {warms ? <WarmsCard e={e} roomName={room?.name} /> : <ReachesCard e={e} />}
+            {warms && <WarmsCard e={e} roomName={room?.name} />}
+            {!warms && !camera && <ReachesCard e={e} />}
           </div>
         </div>
       ) : (
         <div className="stack">
-          <NowCard e={e} withReach={!warms} />
+          {picture}
+          {cameraCards}
+          {!camera && <NowCard e={e} withReach={!warms} />}
           {warms && <WarmsCard e={e} roomName={room?.name} />}
           {upkeep}
           <ReadingsCard e={e} />

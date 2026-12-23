@@ -18,8 +18,8 @@ const unreadable = () => new HttpError(400, "invalid_input", PHOTO_MESSAGES.unre
 export type ProcessedImage = { full: Buffer; thumb: Buffer; width: number; height: number; taken_at: Date | null };
 
 let queue: Promise<unknown> = Promise.resolve();
-/** Runs `fn` after every earlier call has settled. */
-function serial<T>(fn: () => Promise<T>): Promise<T> {
+/** Runs `fn` after every earlier call has settled: one picture is decoded at a time (camera pictures too). */
+export function serial<T>(fn: () => Promise<T>): Promise<T> {
   const run = queue.then(fn, fn);
   queue = run.catch(() => undefined);
   return run;

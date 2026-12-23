@@ -618,7 +618,12 @@ export async function spotOf(tx: Executor, q: { type: AffectsQuery["type"]; id: 
  * The active equipment in a thing's room that reaches it now, one entry per device with the most specific way: a pick
  * on the plant, on its system or vessel, on its area, or the whole room. Lights say whether it sits under or beside.
  */
-export async function affectsOf(tx: Executor, q: AffectsQuery): Promise<AffectsEntry[]> {
+export const affectsOf = async (tx: Executor, q: AffectsQuery): Promise<AffectsEntry[]> =>
+  // A camera looks at things, it does nothing to them.
+  (await reachingOf(tx, q)).filter((a) => a.equipment.kind !== "camera");
+
+/** `affectsOf` with the cameras that look at the thing. */
+export async function reachingOf(tx: Executor, q: AffectsQuery): Promise<AffectsEntry[]> {
   const spot = await spotOf(tx, q);
   if (!spot) return [];
   const devices = await tx

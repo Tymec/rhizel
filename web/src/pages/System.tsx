@@ -19,6 +19,7 @@ import { useSafety } from "../api/safetyQueries";
 import { useSingleFlight } from "../api/singleFlight";
 import { areaHref, areaPatch } from "../areas";
 import { AreaSelect } from "../components/areas/AreaSelect";
+import { ThingCameras } from "../components/cameras/ThingCameras";
 import { CareTiles } from "../components/care/CareTiles";
 import { ReadingsCard } from "../components/care/ReadingsCard";
 import { RemindersList } from "../components/care/RemindersList";
@@ -85,13 +86,16 @@ export function System() {
   const s = system.data;
   const careScope = { type: "system" as const, id: s.id };
   const photoStrip = (
-    <PhotoStrip
-      photos={photosOfTimeline(timeline.data)}
-      error={timeline.error}
-      ownerName={s.name}
-      gallery={`system=${s.id}`}
-      add={{ ownerType: "system", ownerId: s.id }}
-    />
+    <>
+      <ThingCameras type="system" id={s.id} />
+      <PhotoStrip
+        photos={photosOfTimeline(timeline.data)}
+        error={timeline.error}
+        ownerName={s.name}
+        gallery={`system=${s.id}`}
+        add={{ ownerType: "system", ownerId: s.id }}
+      />
+    </>
   );
   const retired = s.status === "retired";
   const volume = s.reservoir?.volume_l ?? s.container?.volume_l;

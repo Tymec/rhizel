@@ -73,6 +73,19 @@ describe("external values stay away from safety (import graph)", () => {
     expect(bad).toEqual([]);
   });
 
+  it("reaches no camera code, and only equipment's own rules touch the camera table", () => {
+    const bad = [...seen.keys()].filter((f) => relative(SRC, f).startsWith("cameras/"));
+    expect(bad.map((f) => chain(seen, f))).toEqual([]);
+    // gear/equipment.ts asks whether a camera has a connection, so it can't become another kind.
+    const users = [...seen.keys()]
+      .map((f) => relative(SRC, f))
+      .filter((f) => {
+        const names = /import\s*\{([^}]*)\}\s*from\s*"[./]*db\/schema\.js"/.exec(readFileSync(join(SRC, f), "utf8"));
+        return names?.[1]?.split(",").some((n) => n.trim() === "camera");
+      });
+    expect(users).toEqual(["gear/equipment.ts"]);
+  });
+
   /**
    * Care is a legitimate reader of one external value: a soil pot's device soil moisture decides its watering (MQ).
    * It gets it only through env/soilHooks.ts, a registry the external code fills in at start (the graph above walks

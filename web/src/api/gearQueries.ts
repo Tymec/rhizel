@@ -119,7 +119,7 @@ export const useEquipmentPhotos = (id: string) =>
     enabled: id !== "",
   });
 
-function useChangeEquipment<I, O>(fn: (input: I) => Promise<O>) {
+export function useChangeEquipment<I, O>(fn: (input: I) => Promise<O>) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
@@ -129,6 +129,7 @@ function useChangeEquipment<I, O>(fn: (input: I) => Promise<O>) {
       for (const k of [
         "equipment",
         "equipment-detail",
+        "camera",
         "light",
         "affects",
         "costs",

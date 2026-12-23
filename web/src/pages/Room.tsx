@@ -8,6 +8,7 @@ import { useSingleFlight } from "../api/singleFlight";
 import { useHashScroll } from "../areas";
 import { ActionMenu } from "../components/ActionMenu";
 import { AreaSheet } from "../components/areas/AreaSheet";
+import { RoomCameras } from "../components/cameras/ThingCameras";
 import { MoneyCard } from "../components/costs/MoneyCard";
 import { TextField } from "../components/fields";
 import { EquipmentCard } from "../components/gear/EquipmentCard";
@@ -164,6 +165,7 @@ export function Room() {
   );
   const moneyCard = <MoneyCard variant="place" scope={{ type: "room", id: locationId }} />;
   const equipmentCard = <EquipmentCard locationId={locationId} roomName={room.data.name} />;
+  const cameras = <RoomCameras locationId={locationId} />;
   const areaGroups = (
     <AreaGroups
       groups={groupRoom(areaList, all, ves)}
@@ -232,6 +234,7 @@ export function Room() {
           <div className="room-cols">
             <div className="stack">{areaGroups}</div>
             <div className="stack">
+              {cameras}
               {equipmentCard}
               {moneyCard}
               <RacksSection racks={racks.data ?? []} systems={all} />
@@ -239,6 +242,7 @@ export function Room() {
           </div>
         ) : (
           <>
+            {cameras}
             {areaGroups}
             {!selecting && (
               <RoomFolds locationId={locationId} roomName={room.data.name} racks={racks.data ?? []} systems={all} />
@@ -253,12 +257,14 @@ export function Room() {
             {vesselsPanel}
           </div>
           <div className="stack">
+            {cameras}
             {moneyCard}
             {equipmentCard}
           </div>
         </div>
       ) : (
         <>
+          {cameras}
           {rackPanels}
           {freeStanding}
           {moneyCard}

@@ -10,6 +10,7 @@ import { USER, withActor } from "../src/activity/context.js";
 import { addMaintenance } from "../src/care/logs.js";
 import { activity, alert, journalEntry, sample, task } from "../src/db/schema.js";
 import { syncBuiltinSpecies } from "../src/species/sync.js";
+import { type FakeCamera, fakeCamera, testNet } from "./cameraHelpers.js";
 import { makeTestApp, SPECIES_DATA_DIR, type TestApp } from "./helpers.js";
 import { nodeId, potMeta, potNode, seedMeta, unitMeta } from "./nodeHelpers.js";
 
@@ -19,12 +20,15 @@ import { nodeId, potMeta, potNode, seedMeta, unitMeta } from "./nodeHelpers.js";
  */
 
 let t: TestApp;
+let cam: FakeCamera;
 beforeAll(async () => {
-  t = await makeTestApp({ species: true, nodes: true });
+  cam = await fakeCamera();
+  t = await makeTestApp({ species: true, nodes: true, cameras: { net: testNet() } });
   t.app.config.appriseUrl = "http://127.0.0.1:9/apprise"; // never called: creating a service needs it set
 });
 afterAll(async () => {
   await t?.close();
+  await cam?.close();
 });
 
 type Ids = Record<string, string>;
@@ -1360,6 +1364,37 @@ CASES["DELETE /api/external/logins/:id"] = {
   expect: ["external_login.delete"],
 };
 
+const newCamera = (location_id: string) => ({
+  location_id,
+  name: uniq("Camera"),
+  power: "none",
+  whole_room: true,
+  connection: { url: `${cam.origin}/snap.jpg`, login: { kind: "none" } },
+});
+CASES["POST /api/cameras"] = {
+  setup: async () => ({ room: await room() }),
+  url: () => "/api/cameras",
+  body: (i) => newCamera(i.room!),
+  expect: ["equipment.create"],
+};
+CASES["PUT /api/equipment/:id/camera"] = {
+  setup: async () => ({ id: (await api("POST", "/api/cameras", newCamera(await room()))).id }),
+  url: (i) => `/api/equipment/${i.id}/camera`,
+  body: () => ({ url: `${cam.origin}/other.jpg`, login: { kind: "none" } }),
+  expect: ["equipment.connect"],
+};
+CASES["POST /api/equipment/:id/camera/save"] = {
+  setup: async () => {
+    const vessel = await vesselIn();
+    const { location_id } = await api("GET", `/api/vessels/${vessel}`);
+    const { id } = await api("POST", "/api/cameras", newCamera(location_id));
+    return { id, vessel, frame: (await api("GET", `/api/equipment/${id}/camera/live`)).frame.id };
+  },
+  url: (i) => `/api/equipment/${i.id}/camera/save`,
+  body: (i) => ({ frame: i.frame, target: { type: "vessel", id: i.vessel } }),
+  expect: ["photo.add"],
+};
+
 /** Changes nothing the log is about (MB design §5.3). */
 const NOT_LOGGED = new Set([
   // The grower closed "What's new": UI state, not a change.
@@ -1405,6 +1440,9 @@ const NOT_LOGGED = new Set([
   "POST /api/external/peek",
   "POST /api/external/browse",
   "POST /api/external/preview",
+  // Ask a camera for a picture: only its state in memory (or a refused login) changes.
+  "POST /api/cameras/test",
+  "POST /api/equipment/:id/camera/try",
 ]);
 
 const ids = async () => new Set((await t.db.select({ id: activity.id }).from(activity)).map((r) => r.id));

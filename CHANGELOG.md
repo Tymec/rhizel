@@ -2,6 +2,7 @@
 
 ## Coming next
 
+- Cameras: add a network camera that gives still pictures, see its newest picture and save one as a photo of a plant, system, vessel or seed batch it looks at. Assistants can save a picture too.
 - Write notes on a seed batch: they sit on the batch's page, and every plant graduated from it links to them from its History. Assistants can add and read them too.
 - Nodes and shelf products can have photos, for example how a node is wired or the dosing table on a label. Assistants can add and list them.
 - Opening Rhizel pages one after another in the same tab over plain HTTP no longer stalls for up to a minute now and then: a page you left lets go of its live connection.

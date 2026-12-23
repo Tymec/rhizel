@@ -111,6 +111,7 @@ export const ACTIVITY_ACTIONS = [
   "wish.delete",
   "equipment.create",
   "equipment.update",
+  "equipment.connect",
   "equipment.retire",
   "equipment.restore",
   "equipment.delete",

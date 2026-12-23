@@ -20,6 +20,7 @@ describe("reachText", () => {
 
   it("says so when it reaches nothing yet", () => {
     expect(reachText(equipment())).toBe("Reaches nothing yet");
+    expect(reachText(equipment({ kind: "camera" }))).toBe("Sees nothing yet");
   });
 
   it("copes with a pre-areas record from a phone's saved cache (no beside, reaches or whole_room)", () => {

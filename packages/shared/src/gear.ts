@@ -4,7 +4,7 @@ import type { CareKind, CareScope, MaintenanceEntry, RuleView } from "./care.js"
 import type { Photo } from "./photos.js";
 import { SPECIES_STAGES, type SpeciesStage } from "./species.js";
 
-export const EQUIPMENT_KINDS = ["light", "pump", "air_pump", "fan", "heater", "tool", "other"] as const;
+export const EQUIPMENT_KINDS = ["light", "pump", "air_pump", "fan", "heater", "camera", "tool", "other"] as const;
 export type EquipmentKind = (typeof EQUIPMENT_KINDS)[number];
 /** The app offers `fixed` and `none`; `metered` is reserved for smart plugs. */
 export const EQUIPMENT_POWER = ["fixed", "none", "metered"] as const;
@@ -164,7 +164,7 @@ export function containerWord(role: ProductRole, unit: ProductUnit): "bottle" | 
   return unit === "pcs" ? "pack" : unit === "g" || unit === "kg" ? "bag" : "bottle";
 }
 
-const EquipmentBase = z.object({
+export const EquipmentBase = z.object({
   location_id: z.uuid(),
   rack_id: z.uuid().nullable().optional(),
   kind: z.enum(EQUIPMENT_KINDS),
@@ -373,8 +373,10 @@ export type EquipmentView = {
   upkeep: EquipmentUpkeep | null;
   /** The newest photo's thumbnail. */
   photo_thumb: string | null;
+  /** Cameras with a picture address: how it is doing. Null for other kinds and for a camera without one yet. */
+  camera: import("./cameras.js").CameraInfo | null;
 };
-/** The kinds shown as gear icons, in the order they are drawn. Tools and "other" show none. */
+/** The kinds shown as gear icons, in the order they are drawn. Cameras, tools and "other" show none. */
 export const BADGE_KINDS = ["light", "heater", "air_pump", "pump", "fan"] as const;
 export type BadgeKind = (typeof BADGE_KINDS)[number];
 /**

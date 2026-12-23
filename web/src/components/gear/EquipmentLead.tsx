@@ -7,6 +7,7 @@ const KIND_ICON: Record<EquipmentKind, IconName> = {
   air_pump: "mist",
   fan: "turn",
   heater: "flame",
+  camera: "photo",
   tool: "calibrate",
   other: "settings",
 };

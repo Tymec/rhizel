@@ -6,6 +6,7 @@ import {
   AREA_KINDS,
   BATCH_STATUSES,
   BINDING_TARGET_TYPES,
+  CAMERA_LOGIN_KINDS,
   CARE_KINDS,
   CARE_SCOPES,
   type CalibrationPointView,
@@ -1188,6 +1189,32 @@ export const equipment = pgTable(
     check("equipment_measured_check", sql`${t.measuredWatts} is null or ${t.measuredWatts} > 0`),
     index("equipment_location_idx").on(t.locationId),
     index("equipment_rack_idx").on(t.rackId),
+  ],
+);
+
+/**
+ * A camera's connection (equipment of kind `camera`). `username` and `secret` (a password or token) are write-only:
+ * no answer, log, export or backup carries them. `refusedAt`: it refused this login, so it isn't asked again until
+ * the connection changes or the grower tests it (cameras lock out). Pictures and other state live in memory.
+ */
+export const camera = pgTable(
+  "camera",
+  {
+    equipmentId: uuid("equipment_id")
+      .primaryKey()
+      .references(() => equipment.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    loginKind: text("login_kind").notNull(),
+    username: text("username"),
+    secret: text("secret"),
+    refusedAt: ts("refused_at"),
+    createdAt: createdAt(),
+    updatedAt: ts("updated_at").notNull().defaultNow().$defaultFn(appNow),
+  },
+  (t) => [
+    check("camera_login_kind_check", oneOf(t.loginKind, CAMERA_LOGIN_KINDS)),
+    check("camera_login_check", sql`${t.loginKind} = 'password' or ${t.username} is null`),
+    check("camera_secret_check", sql`${t.loginKind} <> 'none' or ${t.secret} is null`),
   ],
 );
 

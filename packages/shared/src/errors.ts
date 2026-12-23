@@ -16,6 +16,10 @@ export const API_ERROR_CODES = [
   "unavailable",
   /** 409: another Rhizel on the same broker holds this external login; ask, then send `take_over: true` (MQ). */
   "held_elsewhere",
+  /** 422: the camera gave no picture; `issues.reason` says why (CameraErrorReason). */
+  "camera_failed",
+  /** 410: the camera picture to save is no longer held. */
+  "picture_gone",
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 

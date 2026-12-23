@@ -1,0 +1,446 @@
+import { createHash, randomBytes } from "node:crypto";
+import {
+  CAMERA_ERROR_MESSAGES,
+  CAMERA_MESSAGES,
+  CAMERA_STATE_AFTER,
+  type CameraConnection,
+  type CameraCreate,
+  type CameraDetail,
+  type CameraErrorReason,
+  type CameraInfo,
+  type CameraLive,
+  type CameraLogin,
+  type CameraLoginEdit,
+  type CameraLoginKind,
+  type CameraSave,
+  type CameraState,
+  type CameraTest,
+  EQUIPMENT_MESSAGES,
+  type EquipmentView,
+  type Photo,
+} from "@rhizel/shared";
+import { eq, inArray } from "drizzle-orm";
+import { record } from "../activity/record.js";
+import { clockNow } from "../clock.js";
+import type { Db, Executor, Tx } from "../db/client.js";
+import { camera, equipment } from "../db/schema.js";
+import { ConflictError, HttpError, invalid, NotFoundError } from "../errors.js";
+import { createEquipment, getEquipment } from "../gear/equipment.js";
+import { type ProcessedImage, processImage } from "../photos/process.js";
+import { storePhoto } from "../photos/service.js";
+import type { CameraNet } from "./address.js";
+import { CameraError } from "./error.js";
+import { type FetchLimits, fetchBytes } from "./fetch.js";
+import { toPicture } from "./picture.js";
+import { seenBy } from "./sees.js";
+
+type EquipmentRow = typeof equipment.$inferSelect;
+type CameraRow = typeof camera.$inferSelect;
+type Frame = { id: string; at: Date; jpeg: Buffer; heldSince: number };
+type Failure = { reason: CameraErrorReason };
+
+/** Timers and caches run on real time (clock.ts); a picture's own time is the app's. Tests change these. */
+export type CameraTiming = {
+  /** A picture this young is shown to everyone who asks. */
+  freshMs: number;
+  /** After a failure, how long until it is asked again by itself. */
+  retryMs: number;
+  /** How long an older picture can still be saved. */
+  holdMs: number;
+  /** With a picture to show, how long a viewer waits for a slow camera. */
+  patienceMs: number;
+};
+const TIMING: CameraTiming = { freshMs: 4_000, retryMs: 60_000, holdMs: 10 * 60_000, patienceMs: 2_500 };
+/** All cameras' older pictures together. Each camera's newest is always held. */
+const MAX_HELD_BYTES = 32 * 1024 * 1024;
+const MAX_FETCHES = 4;
+
+/** What is known of one connection, in memory only: gone after a restart, except a refused login (in its row). */
+type Live = {
+  /** Which connection this is about; another address or login starts over. */
+  key: string;
+  failure: Failure | null;
+  triedAt: number | null;
+  /** Oldest first. */
+  frames: Frame[];
+  inFlight: Promise<void> | null;
+};
+
+export type CameraOptions = { net: CameraNet; limits?: FetchLimits; timing?: Partial<CameraTiming> };
+
+/** The login a row holds; null when it lost its secret (a restore). */
+function loginOf(row: CameraRow): CameraLogin | null {
+  if (row.loginKind === "none") return { kind: "none" };
+  if (!row.secret) return null;
+  if (row.loginKind === "token") return { kind: "token", token: row.secret };
+  return row.username ? { kind: "password", username: row.username, password: row.secret } : null;
+}
+
+const loginColumns = (login: CameraLogin) => ({
+  loginKind: login.kind,
+  username: login.kind === "password" ? login.username : null,
+  secret: login.kind === "password" ? login.password : login.kind === "token" ? login.token : null,
+});
+
+const keyOf = (row: Pick<CameraRow, "url" | "loginKind" | "username" | "secret">) =>
+  createHash("sha256")
+    .update(JSON.stringify([row.url, row.loginKind, row.username, row.secret]))
+    .digest("hex");
+
+const pictureGone = () => new HttpError(410, "picture_gone", CAMERA_MESSAGES.pictureGone);
+
+/**
+ * Cameras: asks one for a picture only while someone looks, shares that picture between everyone who does, and keeps
+ * the last good one. Nothing here is read by alerts, rules or safety code.
+ */
+export class Cameras {
+  private readonly live = new Map<string, Live>();
+  private readonly timing: CameraTiming;
+  private running = 0;
+  private readonly queue: (() => void)[] = [];
+
+  constructor(
+    private readonly db: Db,
+    private readonly photoDir: string,
+    private readonly opts: CameraOptions,
+  ) {
+    this.timing = { ...TIMING, ...opts.timing };
+  }
+
+  // ------------------------------------------------------------------------------------------ asking a camera
+
+  /** One picture, whoever asks: at most MAX_FETCHES at a time. */
+  private async picture(url: string, login: CameraLogin): Promise<Buffer> {
+    if (this.running >= MAX_FETCHES) await new Promise<void>((go) => this.queue.push(go));
+    else this.running++;
+    try {
+      return await toPicture(await fetchBytes(new URL(url), login, this.opts.net, this.opts.limits));
+    } finally {
+      const next = this.queue.shift();
+      if (next) next();
+      else this.running--;
+    }
+  }
+
+  private entry(row: CameraRow): Live {
+    const key = keyOf(row);
+    const known = this.live.get(row.equipmentId);
+    if (known?.key === key) return known;
+    const fresh: Live = {
+      key,
+      failure: row.refusedAt ? { reason: "login_refused" } : null,
+      triedAt: null,
+      frames: [],
+      inFlight: null,
+    };
+    this.live.set(row.equipmentId, fresh);
+    return fresh;
+  }
+
+  private stateOf(row: CameraRow, live: Live): { state: CameraState; error: CameraErrorReason | null } {
+    if (!loginOf(row)) return { state: "login_missing", error: "login_missing" };
+    if (live.failure) return { state: CAMERA_STATE_AFTER[live.failure.reason], error: live.failure.reason };
+    return { state: live.frames.length ? "ok" : "waiting", error: null };
+  }
+
+  private addFrame(live: Live, jpeg: Buffer) {
+    live.failure = null;
+    live.frames.push({ id: randomBytes(12).toString("hex"), at: clockNow(), jpeg, heldSince: Date.now() });
+    this.trim();
+  }
+
+  /** Lets go of older pictures: past their time, then the oldest of all until the rest fit. */
+  private trim() {
+    const cutoff = Date.now() - this.timing.holdMs;
+    const older: { live: Live; frame: Frame }[] = [];
+    let bytes = 0;
+    for (const live of this.live.values()) {
+      live.frames = live.frames.filter((f, i, all) => i === all.length - 1 || f.heldSince >= cutoff);
+      for (const frame of live.frames.slice(0, -1)) {
+        older.push({ live, frame });
+        bytes += frame.jpeg.length;
+      }
+    }
+    older.sort((a, b) => a.frame.heldSince - b.frame.heldSince);
+    for (const { live, frame } of older) {
+      if (bytes <= MAX_HELD_BYTES) break;
+      live.frames = live.frames.filter((f) => f !== frame);
+      bytes -= frame.jpeg.length;
+    }
+  }
+
+  /**
+   * Remembers a refusal in the row (a restart must not ask again), or that it is over. Only for this connection,
+   * compared here and not in the query: a failed query's error carries its values, the secret must not be one.
+   */
+  private async markRefused(row: CameraRow, refused: boolean) {
+    await this.db.transaction(async (tx) => {
+      const [now] = await tx.select().from(camera).where(eq(camera.equipmentId, row.equipmentId)).for("update");
+      if (!now || keyOf(now) !== keyOf(row)) return;
+      await tx
+        .update(camera)
+        .set({ refusedAt: refused ? clockNow() : null })
+        .where(eq(camera.equipmentId, row.equipmentId));
+    });
+  }
+
+  private async fail(row: CameraRow, live: Live, err: unknown) {
+    if (!(err instanceof CameraError)) throw err;
+    live.failure = { reason: err.reason };
+    if (CAMERA_STATE_AFTER[err.reason] === "login_refused") await this.markRefused(row, true);
+  }
+
+  /**
+   * Asks the camera again when it is time: not while the newest picture is fresh, once a minute after a failure (at
+   * once with `now`), never after a refused login. Everyone who asks meanwhile waits for the same answer.
+   */
+  private async refresh(row: CameraRow, live: Live, now = false): Promise<void> {
+    if (live.inFlight) return live.inFlight;
+    const login = loginOf(row);
+    const { state } = this.stateOf(row, live);
+    if (!login || state === "login_refused") return;
+    const since = live.triedAt === null ? Number.POSITIVE_INFINITY : Date.now() - live.triedAt;
+    if (live.failure ? !now && since < this.timing.retryMs : since < this.timing.freshMs) return;
+    live.inFlight = (async () => {
+      try {
+        this.addFrame(live, await this.picture(row.url, login));
+      } catch (err) {
+        await this.fail(row, live, err);
+      } finally {
+        live.triedAt = Date.now();
+        live.inFlight = null;
+      }
+    })();
+    return live.inFlight;
+  }
+
+  /** Drops what is held of a camera that is no longer in use. */
+  forget(id: string) {
+    this.live.delete(id);
+  }
+
+  // ------------------------------------------------------------------------------------------ reading
+
+  private async equipmentRow(ex: Executor, id: string): Promise<EquipmentRow> {
+    const [row] = await ex.select().from(equipment).where(eq(equipment.id, id));
+    if (!row) throw new NotFoundError(EQUIPMENT_MESSAGES.noEquipment);
+    if (row.kind !== "camera") throw invalid(CAMERA_MESSAGES.notCamera);
+    return row;
+  }
+
+  private async rowOf(ex: Executor, id: string): Promise<CameraRow | null> {
+    const [row] = await ex.select().from(camera).where(eq(camera.equipmentId, id));
+    return row ?? null;
+  }
+
+  /** A camera in use with an address. */
+  private async inUse(ex: Executor, id: string): Promise<{ device: EquipmentRow; row: CameraRow }> {
+    const device = await this.equipmentRow(ex, id);
+    if (device.status !== "active") throw new ConflictError(CAMERA_MESSAGES.retired);
+    const row = await this.rowOf(ex, id);
+    if (!row) throw new NotFoundError(CAMERA_MESSAGES.notConnected);
+    return { device, row };
+  }
+
+  private info(row: CameraRow): CameraInfo {
+    const live = this.entry(row);
+    return { ...this.stateOf(row, live), last_picture_at: live.frames.at(-1)?.at.toISOString() ?? null };
+  }
+
+  /** For equipment views: never asks a camera. */
+  async infos(ex: Executor, ids: string[]): Promise<Map<string, CameraInfo>> {
+    const rows = await ex.select().from(camera).where(inArray(camera.equipmentId, ids));
+    return new Map(rows.map((r) => [r.equipmentId, this.info(r)]));
+  }
+
+  async detail(id: string): Promise<CameraDetail> {
+    const device = await this.equipmentRow(this.db, id);
+    const row = await this.rowOf(this.db, id);
+    if (!row) throw new NotFoundError(CAMERA_MESSAGES.notConnected);
+    return {
+      ...this.info(row),
+      url: row.url,
+      login_kind: row.loginKind as CameraLoginKind,
+      sees: await seenBy(this.db, device),
+    };
+  }
+
+  /** The newest picture for a viewer, asking the camera when it is time. `now`: the grower tapped Try now. */
+  async look(id: string, now = false): Promise<CameraLive> {
+    const { row } = await this.inUse(this.db, id);
+    const live = this.entry(row);
+    const asked = this.refresh(row, live, now);
+    if (live.frames.length && !now) {
+      let timer: NodeJS.Timeout | undefined;
+      const patience = new Promise<void>((done) => {
+        timer = setTimeout(done, this.timing.patienceMs);
+      });
+      // The answer still lands for the next look; a failure of ours then has nobody to tell.
+      asked.catch(() => undefined);
+      await Promise.race([asked, patience]).finally(() => clearTimeout(timer));
+    } else await asked;
+    const { state, error } = this.stateOf(row, live);
+    const newest = live.frames.at(-1);
+    const retries = live.failure && state !== "login_refused" && state !== "login_missing" && live.triedAt !== null;
+    return {
+      state,
+      error,
+      message: error && CAMERA_ERROR_MESSAGES[error],
+      frame: newest
+        ? { id: newest.id, at: newest.at.toISOString(), url: `/api/equipment/${id}/camera/frames/${newest.id}` }
+        : null,
+      retry_at: retries ? new Date(live.triedAt! + this.timing.retryMs).toISOString() : null,
+    };
+  }
+
+  /** A held picture of a camera; 410 when it has been let go. */
+  async frame(id: string, frameId: string): Promise<Buffer> {
+    await this.inUse(this.db, id);
+    const frame = this.held(id, frameId);
+    if (!frame) throw pictureGone();
+    return frame.jpeg;
+  }
+
+  private held(id: string, frameId: string): Frame | undefined {
+    return this.live.get(id)?.frames.find((f) => f.id === frameId);
+  }
+
+  // ------------------------------------------------------------------------------------------ the connection
+
+  /** The login to use: the one typed, or the saved one when the address is still the same scheme, host and port. */
+  private pickLogin(url: string, login: CameraLoginEdit, saved: CameraRow | null): CameraLogin {
+    if (login.kind !== "keep") return login;
+    if (saved?.loginKind === "none") return { kind: "none" };
+    const kept = saved && new URL(saved.url).origin === new URL(url).origin ? loginOf(saved) : null;
+    if (!kept) throw new CameraError("login_missing");
+    return kept;
+  }
+
+  /**
+   * Tries an address and login and gives the picture. Trying the saved connection again counts for the camera itself:
+   * a picture ends its refused login, and it is shown to whoever looks.
+   */
+  async test(input: CameraTest): Promise<Buffer> {
+    if (input.equipment_id) await this.equipmentRow(this.db, input.equipment_id);
+    const saved = input.equipment_id ? await this.rowOf(this.db, input.equipment_id) : null;
+    const login = this.pickLogin(input.url, input.login, saved);
+    const same = saved && keyOf({ url: input.url, ...loginColumns(login) }) === keyOf(saved) ? saved : null;
+    try {
+      const jpeg = await this.picture(input.url, login);
+      if (same) {
+        const live = this.entry(same);
+        this.addFrame(live, jpeg);
+        live.triedAt = Date.now();
+        await this.markRefused(same, false);
+      }
+      return jpeg;
+    } catch (err) {
+      if (same) {
+        const live = this.entry(same);
+        await this.fail(same, live, err);
+        live.triedAt = Date.now();
+      }
+      throw err;
+    }
+  }
+
+  /** The picture that proved a connection is the first one shown. */
+  private seed(row: CameraRow, jpeg: Buffer) {
+    this.forget(row.equipmentId);
+    const live = this.entry(row);
+    this.addFrame(live, jpeg);
+    live.triedAt = Date.now();
+  }
+
+  /** Adds a camera. It is asked once here, so nothing is saved that doesn't give a picture. */
+  async create(input: CameraCreate, today: string): Promise<EquipmentView> {
+    const { connection, ...fields } = input;
+    const jpeg = await this.picture(connection.url, connection.login);
+    const { id, row } = await this.db.transaction(async (tx) => {
+      const made = await createEquipment(tx, { ...fields, kind: "camera" }, today);
+      const [row] = await tx
+        .insert(camera)
+        .values({ equipmentId: made.id, url: connection.url, ...loginColumns(connection.login) })
+        .returning();
+      return { id: made.id, row: row! };
+    });
+    this.seed(row, jpeg);
+    return getEquipment(this.db, id);
+  }
+
+  /** Sets or changes a camera's address and login, asked once first like a new one's. */
+  async connect(id: string, input: CameraConnection): Promise<EquipmentView> {
+    await this.equipmentRow(this.db, id);
+    const saved = await this.rowOf(this.db, id);
+    const login = this.pickLogin(input.url, input.login, saved);
+    const jpeg = await this.picture(input.url, login);
+    const row = await this.db.transaction(async (tx) => {
+      const [device] = await tx.select().from(equipment).where(eq(equipment.id, id)).for("update");
+      if (!device) throw new NotFoundError(EQUIPMENT_MESSAGES.noEquipment);
+      if (device.kind !== "camera") throw invalid(CAMERA_MESSAGES.notCamera);
+      const values = { url: input.url, ...loginColumns(login), refusedAt: null, updatedAt: clockNow() };
+      const [row] = await tx
+        .insert(camera)
+        .values({ equipmentId: id, ...values })
+        .onConflictDoUpdate({ target: camera.equipmentId, set: values })
+        .returning();
+      await record(tx, {
+        action: "equipment.connect",
+        target: { type: "equipment", id, label: device.name },
+        placeId: device.locationId,
+      });
+      return row!;
+    });
+    this.seed(row, jpeg);
+    return getEquipment(this.db, id);
+  }
+
+  // ------------------------------------------------------------------------------------------ saving a picture
+
+  /**
+   * The picture on the screen, ready to store: call it before a transaction (resizing takes a moment), then
+   * `savePicture` in it. Null when it is no longer held.
+   */
+  async prepare(id: string, frameId: string): Promise<PreparedPicture | null> {
+    const frame = this.held(id, frameId);
+    return frame ? { img: await processImage(frame.jpeg), at: frame.at } : null;
+  }
+
+  /** Stores a prepared picture as an ordinary photo of one thing the camera looks at. */
+  async savePicture(
+    ex: Db | Tx,
+    id: string,
+    picture: PreparedPicture | null,
+    { target, caption }: Pick<CameraSave, "target" | "caption">,
+    written: string[] = [],
+  ): Promise<Photo> {
+    const { device } = await this.inUse(ex, id);
+    if (!picture) throw pictureGone();
+    if (!(await seenBy(ex, device)).some((s) => s.type === target.type && s.id === target.id))
+      throw invalid(CAMERA_MESSAGES.notSeen);
+    const taken = { taken_at: picture.at.toISOString(), ...(caption && { caption }) };
+    return storePhoto(
+      ex,
+      this.photoDir,
+      picture.img,
+      { owner_type: target.type, owner_id: target.id, ...taken },
+      written,
+    );
+  }
+
+  /** For the assistant: a fresh picture under the same limits as the app's, saved at once. */
+  async saveFresh(id: string, save: Pick<CameraSave, "target" | "caption">): Promise<Photo> {
+    const { device, row } = await this.inUse(this.db, id);
+    if (!(await seenBy(this.db, device)).some((s) => s.type === save.target.type && s.id === save.target.id))
+      throw invalid(CAMERA_MESSAGES.notSeen);
+    const live = this.entry(row);
+    await this.refresh(row, live);
+    const { state, error } = this.stateOf(row, live);
+    const newest = live.frames.at(-1);
+    if (error) throw new CameraError(error);
+    if (state !== "ok" || !newest) throw new ConflictError(CAMERA_MESSAGES.noPicture);
+    return this.savePicture(this.db, id, { img: await processImage(newest.jpeg), at: newest.at }, save);
+  }
+}
+
+export type PreparedPicture = { img: ProcessedImage; at: Date };

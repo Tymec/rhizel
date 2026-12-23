@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { RouterProvider } from "react-router";
 import { ApiRequestError } from "./api/client";
 import { ToastProvider } from "./components/Toast";
-import { CACHE_MAX_AGE, persister } from "./offline/persist";
+import { CACHE_MAX_AGE, isKept, persister } from "./offline/persist";
 import { startReapply } from "./offline/reapply";
 import { startSender } from "./offline/sender";
 import { router } from "./routes";
@@ -38,8 +38,6 @@ const queryClient = new QueryClient({
  * fed to a page that expects the new shape. Kept across ordinary deploys, so an update doesn't empty the app offline.
  */
 const CACHE_VERSION = "2";
-/** Not kept on the phone: big, or only useful live. */
-const NOT_KEPT = new Set(["activity", "search", "backups", "gallery"]);
 
 export function App() {
   // Changes made offline go out once there's a connection (design: offline queue).
@@ -59,7 +57,7 @@ export function App() {
         maxAge: CACHE_MAX_AGE,
         buster: CACHE_VERSION,
         dehydrateOptions: {
-          shouldDehydrateQuery: (q) => q.state.status === "success" && !NOT_KEPT.has(String(q.queryKey[0])),
+          shouldDehydrateQuery: (q) => q.state.status === "success" && isKept(q.queryKey),
         },
       }}
     >

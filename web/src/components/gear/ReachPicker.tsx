@@ -7,6 +7,9 @@ import { coveredKeys, type RoomThings, reachKey, type Thing } from "./reach";
 const S = strings.gear.equipment;
 
 type Props = {
+  /** The field's name and the whole-room note, where they aren't about reaching (a camera looks). */
+  label?: string;
+  wholeNote?: string;
   roomName: string;
   things: RoomThings;
   wholeRoom: boolean;
@@ -62,6 +65,8 @@ function PickRow({
 
 /** What a device reaches: the whole room, or picked places (areas first, single pots and trays under a fold). */
 export function ReachPicker({
+  label = S.reachField,
+  wholeNote,
   roomName,
   things,
   wholeRoom,
@@ -107,9 +112,9 @@ export function ReachPicker({
 
   return (
     <div className="field reach">
-      <span className="field-label">{S.reachField}</span>
+      <span className="field-label">{label}</span>
       <Segmented
-        label={S.reachField}
+        label={label}
         value={wholeRoom ? "whole" : "picked"}
         options={[
           { value: "whole", label: S.reachWhole },
@@ -118,7 +123,7 @@ export function ReachPicker({
         onChange={(v) => onWholeRoom(v === "whole")}
       />
       {wholeRoom ? (
-        <p className="muted small">{S.wholeRoomNote(roomName)}</p>
+        <p className="muted small">{wholeNote ?? S.wholeRoomNote(roomName)}</p>
       ) : (
         <>
           {empty && stale.length === 0 && <p className="muted small">{S.servesNone}</p>}

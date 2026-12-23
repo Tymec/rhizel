@@ -28,6 +28,7 @@ const KINDS: Record<EquipmentKind, string> = {
   air_pump: "Air pump",
   fan: "Fan",
   heater: "Heater",
+  camera: "Camera",
   tool: "Tool",
   other: "Other",
 };
@@ -146,6 +147,7 @@ export const gear = {
       reachWords: {
         wholeRoom: "Whole room",
         nothing: "Reaches nothing yet",
+        seesNothing: "Sees nothing yet",
         beside: (n: number) => `${n} beside`,
       },
       alsoOver: (names: string[]) => `also over ${names.join(", ")}`,

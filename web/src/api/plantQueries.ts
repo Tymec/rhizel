@@ -501,7 +501,7 @@ export function entryRef(e: TimelineEvent): EntryRef | null {
 }
 
 /** Everything a photo shows up in. */
-function invalidatePhotoViews(qc: QueryClient) {
+export function invalidatePhotoViews(qc: QueryClient) {
   for (const k of [
     "plants",
     "systems",

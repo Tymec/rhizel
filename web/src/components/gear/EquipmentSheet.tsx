@@ -18,6 +18,7 @@ import { useLocations, useRacks } from "../../api/queries";
 import { usedWattsPreview } from "../../energy";
 import { aliasesChanged } from "../../lib/aliases";
 import { strings } from "../../strings";
+import { CameraSheet } from "../cameras/CameraSheet";
 import { useToday } from "../care/careWords";
 import { PriceBox, priceOk, useEditPrice, useSaveNewPrice } from "../costs/PriceField";
 import { DateField } from "../DateField";
@@ -151,6 +152,7 @@ function EquipmentForm({
   equipment,
   preServe,
   onDone,
+  onCamera,
   renderLayout,
 }: {
   locationId: string;
@@ -158,6 +160,8 @@ function EquipmentForm({
   equipment?: EquipmentView;
   preServe?: { type: ServeTarget; id: string };
   onDone: () => void;
+  /** A new item's kind was set to camera: it has its own form. */
+  onCamera: (name: string) => void;
   renderLayout?: (body: ReactNode, actions: ReactNode) => ReactNode;
 }) {
   const create = useCreateEquipment();
@@ -249,6 +253,7 @@ function EquipmentForm({
           v={v}
           set={set}
           equipment={equipment}
+          onCamera={onCamera}
           roomName={roomName}
           fromThing={Boolean(preServe)}
           today={today}
@@ -270,7 +275,9 @@ function Fields({
   today,
   initial,
   editPrice,
+  onCamera,
 }: {
+  onCamera: (name: string) => void;
   v: Values;
   set: (v: Values) => void;
   equipment?: EquipmentView;
@@ -332,15 +339,18 @@ function Fields({
         <SelectField
           label={S.kind}
           value={v.kind}
-          onChange={(kind) =>
+          // A camera with a picture address stays a camera.
+          disabled={Boolean(equipment?.camera)}
+          onChange={(kind) => {
+            if (kind === "camera" && !equipment) return onCamera(v.name);
             // A new fan starts on the whole room, anything else on picks, until the grower chooses.
             set({
               ...v,
               kind: kind as EquipmentKind,
               lv: levelForKind(kind as EquipmentKind, v.lv),
               ...(v.reachTouched ? {} : { wholeRoom: kind === "fan" }),
-            })
-          }
+            });
+          }}
         >
           {EQUIPMENT_KINDS.map((k) => (
             <option key={k} value={k}>
@@ -396,6 +406,9 @@ function Fields({
       {v.power === "metered" && !tool && <p className="muted small">{strings.external.plug.power.estimateHint}</p>}
       {!tool && (
         <ReachPicker
+          {...(v.kind === "camera"
+            ? { label: strings.cameras.looksAt, wholeNote: strings.cameras.wholeRoomNote(roomName) }
+            : {})}
           roomName={roomName}
           things={things}
           wholeRoom={v.wholeRoom}
@@ -548,6 +561,22 @@ export function EquipmentSheet({
   equipment?: EquipmentView;
   preServe?: { type: ServeTarget; id: string };
 }) {
+  const [camera, setCamera] = useState<string | null>(null);
+  const close = () => {
+    setCamera(null);
+    onClose();
+  };
+  if (camera !== null && open)
+    return (
+      <CameraSheet
+        open
+        locationId={locationId}
+        roomName={roomName}
+        initialName={camera}
+        preServe={preServe}
+        onClose={close}
+      />
+    );
   return (
     <Sheet open={open} title={equipment ? S.editTitle : S.add} sub={roomName} onClose={onClose}>
       {open && (
@@ -558,6 +587,7 @@ export function EquipmentSheet({
             equipment={equipment}
             preServe={preServe}
             onDone={onClose}
+            onCamera={setCamera}
             renderLayout={(body, footer) => (
               <>
                 {body}
