@@ -18,8 +18,8 @@ export const POLL_MS = 5000;
 /** A test or a save asks the camera while the grower waits; the server gives up sooner than this. */
 const SLOW_MS = 30_000;
 
+/** Its address may hold a password: never written to the phone, like the live pictures (offline/persist.ts). */
 const detailKey = (id: string) => ["camera", id] as const;
-/** Live pictures: never written to the phone (see NOT_KEPT in App). */
 export const liveKey = (id: string) => ["camera-live", id] as const;
 
 const detailQuery = (id: string) => ({

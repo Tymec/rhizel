@@ -3,7 +3,7 @@ import type { Executor } from "../db/client.js";
 
 /**
  * How equipment of kind camera is doing, from a module this one must not import (gear code is reachable from the
- * safety side, and nothing there may read a camera: 06 WS-DET-10). Without the hook no camera has a state.
+ * safety side, and nothing there may read a camera: spec 07 section 1). Without the hook no camera has a state.
  */
 export type CameraHook = {
   /** Each of these cameras that has a picture address. */

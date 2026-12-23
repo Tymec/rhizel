@@ -828,8 +828,8 @@ export async function deleteEquipment(db: Db, photoDir: string, id: string): Pro
     const own = and(eq(maintenance.scopeType, "equipment"), eq(maintenance.scopeId, id));
     // Its periods go with it: the seed batches it warmed keep their heat record from this entry.
     const heat = row.kind === "heater" ? await runsToKeep(tx, row) : [];
-    // Only a camera's connection has a foreign key to it (cascade); everything else goes here, in this transaction. Uses on its care
-    // log go with the log (cascade); the ones recorded on their own are removed beside them.
+    // Only a camera's connection has a foreign key to it (cascade); everything else goes here, in this transaction.
+    // Uses on its care log go with the log (cascade); the ones recorded on their own are removed beside them.
     await tx.delete(task).where(and(eq(task.scopeType, "equipment"), eq(task.scopeId, id)));
     await tx.delete(careRule).where(and(eq(careRule.scopeType, "equipment"), eq(careRule.scopeId, id)));
     await tx.delete(maintenance).where(own);

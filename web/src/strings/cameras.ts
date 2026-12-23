@@ -92,6 +92,8 @@ export const cameras = {
     pictureAlt: (name: string) => `Picture from ${name}`,
     waiting: "Waiting for the first picture",
     waitingSub: "This can take a few seconds.",
+    failed: "Couldn't load the picture",
+    retryingSoon: "Trying again.",
     cantReach: (name: string) => `Can't reach ${name}`,
     lastPicture: (iso: string) => `Last picture ${when(iso)}.`,
     pluggedIn: "Is it plugged in and on the Wi-Fi?",

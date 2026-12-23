@@ -3,7 +3,7 @@ import https from "node:https";
 import { isIP } from "node:net";
 import type { CameraLogin } from "@rhizel/shared";
 import type { Address, CameraNet } from "./address.js";
-import { answerChallenge } from "./auth.js";
+import { answerChallenge, isStale } from "./auth.js";
 import { CameraError } from "./error.js";
 
 /** For everything one picture takes: the name lookup, the login's second request and the whole body. */
@@ -55,6 +55,8 @@ function ask(url: URL, at: Address, authorization: string | null, signal: AbortS
     req.once("response", resolve);
     // Stays on: an aborted request can report more than one error.
     req.on("error", reject);
+    // Always the last event. Some answers (101, a switch to another protocol) end without a response or an error.
+    req.once("close", () => reject(new CameraError("unreachable")));
     req.end();
   });
 }
@@ -62,21 +64,26 @@ function ask(url: URL, at: Address, authorization: string | null, signal: AbortS
 const authHeaders = (res: IncomingMessage) =>
   res.rawHeaders.filter((_, i, all) => i % 2 === 1 && all[i - 1]!.toLowerCase() === "www-authenticate");
 
-/** A login goes only where it was asked for: a password after a 401 that names how, a token at once. */
+/**
+ * A login goes only where it was asked for: a password after a 401 that names how, a token at once. It is given once
+ * more only when the camera says the password was right and its Digest nonce had run out.
+ */
 async function askWithLogin(url: URL, at: Address, login: CameraLogin, signal: AbortSignal): Promise<IncomingMessage> {
   const res = await ask(url, at, login.kind === "token" ? `Bearer ${login.token}` : null, signal);
   if (res.statusCode !== 401 && res.statusCode !== 403) return res;
   res.destroy();
   if (login.kind === "none") throw new CameraError("login_needed");
   if (login.kind === "token") throw new CameraError("login_refused");
-  const answer = res.statusCode === 401 && answerChallenge(authHeaders(res), login, url.pathname + url.search);
-  if (!answer) throw new CameraError("login_unsupported");
-  const second = await ask(url, at, answer, signal);
-  if (second.statusCode === 401 || second.statusCode === 403) {
-    second.destroy();
-    throw new CameraError("login_refused");
+  let asked = res;
+  for (let tries = 0; tries < 2; tries++) {
+    const answer = asked.statusCode === 401 && answerChallenge(authHeaders(asked), login, url.pathname + url.search);
+    if (!answer) break;
+    asked = await ask(url, at, answer, signal);
+    if (asked.statusCode !== 401 && asked.statusCode !== 403) return asked;
+    asked.destroy();
+    if (asked.statusCode === 403 || !isStale(authHeaders(asked))) throw new CameraError("login_refused");
   }
-  return second;
+  throw new CameraError(asked === res ? "login_unsupported" : "login_refused");
 }
 
 function checkAnswer(res: IncomingMessage, maxBytes: number) {

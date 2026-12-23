@@ -3,7 +3,7 @@ import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ApiRequestError, apiFetch } from "../src/api/client";
 import { OfflineLine } from "../src/components/OfflineLine";
-import { clearPersistedCache, persister } from "../src/offline/persist";
+import { clearPersistedCache, isKept, persister } from "../src/offline/persist";
 import { mockApi, renderAt } from "./render";
 
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -16,6 +16,12 @@ describe("offline", () => {
     mockApi({});
     renderAt(<OfflineLine />, { path: "/", url: "/", client: qc });
     expect(await screen.findByText("Offline · as of 14:02")).toBeInTheDocument();
+  });
+
+  it("keeps no camera address on the phone: it may hold a password", () => {
+    expect(isKept(["camera", "x"])).toBe(false);
+    expect(isKept(["camera-live", "x"])).toBe(false);
+    expect(isKept(["equipment", {}])).toBe(true);
   });
 
   it("says nothing while online", async () => {

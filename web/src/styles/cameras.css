@@ -8,11 +8,17 @@
 .cam-frame {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
-  aspect-ratio: 16 / 9;
-  /* The message and its button are never clipped: a narrow card grows instead. */
-  min-height: min-content;
   background: var(--surface-2);
+}
+
+/* Holds the 16:9 shape in the message's own cell, so a long message on a narrow card makes the frame grow. */
+.cam-frame::before {
+  grid-area: 1 / 1;
+  width: 100%;
+  padding-top: 56.25%;
+  content: "";
 }
 
 .cam-frame img {
@@ -54,6 +60,7 @@
 
 .cam-state {
   position: relative;
+  grid-area: 1 / 1;
   display: grid;
   justify-items: center;
   gap: 8px;

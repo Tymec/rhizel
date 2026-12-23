@@ -63,13 +63,16 @@ export const CAMERA_ERROR_MESSAGES: Record<CameraErrorReason, string> = {
   untrusted_certificate: "The camera's https certificate isn't trusted. Try its http address",
 };
 
-/** The state a failed fetch leaves the camera in. */
+/**
+ * The state a failed fetch leaves the camera in. Only a login that was sent and refused is `login_refused` and never
+ * tried again by itself; without one there is nothing to be locked out for, and a busy camera may just say 403.
+ */
 export const CAMERA_STATE_AFTER: Record<CameraErrorReason, Exclude<CameraState, "ok" | "waiting">> = {
   not_a_picture: "not_a_picture",
   unreachable: "unreachable",
   login_refused: "login_refused",
-  login_needed: "login_refused",
-  login_unsupported: "login_refused",
+  login_needed: "not_a_picture",
+  login_unsupported: "not_a_picture",
   login_missing: "login_missing",
   video_stream: "not_a_picture",
   bad_image: "not_a_picture",

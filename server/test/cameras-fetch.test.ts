@@ -174,6 +174,17 @@ describe("connecting", () => {
     expect(await why(get("http://x.example/", NONE, { totalMs: 100 }, stuck))).toBe("unreachable");
   });
 
+  it("an answer that switches protocol ends too, before and after a login", async () => {
+    const switching = "HTTP/1.1 101 Switching Protocols\r\nupgrade: x\r\nconnection: upgrade\r\n\r\n";
+    cam.handle = (req) => void req.socket.write(switching);
+    expect(await why(get("/", NONE, { totalMs: 300 }))).toBe("unreachable");
+    cam.handle = (req, res) =>
+      req.headers.authorization
+        ? void req.socket.write(switching)
+        : res.writeHead(401, { "www-authenticate": 'Basic realm="cam"' }).end();
+    expect(await why(get("/", PASSWORD, { totalMs: 300 }))).toBe("unreachable");
+  });
+
   it("https with a certificate nobody vouches for has its own reason, and gets no login", async () => {
     const dir = await mkdtemp(join(tmpdir(), "rhizel-cam-"));
     const [key, cert] = [join(dir, "key.pem"), join(dir, "cert.pem")];
@@ -309,6 +320,24 @@ describe("the login", () => {
       expect((await get("/snap.jpg?channel=1&q=a%20b", PASSWORD)).length).toBeGreaterThan(100);
       expect(cam.asked).toHaveLength(2);
     });
+
+  it("gives the password once more when only the nonce had run out, and no more than that", async () => {
+    let n = 0;
+    const ask = (stale: boolean) => ({
+      "www-authenticate": `Digest realm="", nonce="n${++n}", qop="auth"${stale ? ", stale=TRUE" : ""}`,
+    });
+    cam.handle = (req, res) =>
+      req.headers.authorization?.includes('nonce="n2"')
+        ? cam.jpeg(req, res)
+        : res.writeHead(401, ask(req.headers.authorization !== undefined)).end();
+    expect((await get("/", PASSWORD)).length).toBeGreaterThan(100);
+    expect(cam.asked).toHaveLength(3);
+
+    cam.asked.length = 0;
+    cam.handle = (_req, res) => res.writeHead(401, ask(true)).end();
+    expect(await why(get("/", PASSWORD))).toBe("login_refused");
+    expect(cam.asked).toHaveLength(3);
+  });
 
   it("matches the RFC 7616 example, prefers SHA-256 and leaves out what it can't do", () => {
     const params =

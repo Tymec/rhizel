@@ -47,4 +47,4 @@ A board whose program serves a still picture, such as the Arduino `CameraWebServ
 - **The login is refused:** type it again. Rhizel does not retry a refused login by itself, so a camera does not lock you out.
 - **A web page, not a picture:** you have the camera's web page, not its still picture address.
 
-The login is stored on the server and never shown again. It is not in backups or exports, so type it again after a restore.
+The login is stored on the server and never shown again. It is not in backups or exports, so type it again after a restore. The address is in both: if your camera takes a password inside the address (`?user=…&pwd=…`), anyone with a backup file can read it.

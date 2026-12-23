@@ -147,6 +147,7 @@ export const gear = {
       reachWords: {
         wholeRoom: "Whole room",
         nothing: "Reaches nothing yet",
+        seesNothing: "Sees nothing yet",
         beside: (n: number) => `${n} beside`,
       },
       alsoOver: (names: string[]) => `also over ${names.join(", ")}`,

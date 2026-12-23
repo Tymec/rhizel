@@ -312,6 +312,31 @@ describe("looking", () => {
     expect((await t.db.select().from(camera).where(eq(camera.equipmentId, id)))[0]!.refusedAt).toBeNull();
   });
 
+  it("a camera that says no before any login was sent is asked again after a while", async () => {
+    for (const login of [NONE, LOGIN]) {
+      cam.handle = cam.jpeg;
+      const { id } = await add({}, login);
+      await sleep(FRESH + 20);
+      cam.handle = (_req, res) => res.writeHead(403).end();
+      const out = await live(id);
+      expect([out.state, out.retry_at]).toEqual(["not_a_picture", expect.any(String)]);
+      expect((await t.db.select().from(camera).where(eq(camera.equipmentId, id)))[0]!.refusedAt).toBeNull();
+      cam.handle = cam.jpeg;
+      expect((await tryNow(id)).state).toBe("ok");
+    }
+  });
+
+  it("four that never finish their answer don't stop the others", async () => {
+    const { id } = await add();
+    const stuck = await Promise.all(Array.from({ length: 4 }, async () => (await add()).id));
+    await sleep(FRESH + 20);
+    cam.handle = (req) =>
+      void req.socket.write("HTTP/1.1 101 Switching Protocols\r\nupgrade: x\r\nconnection: upgrade\r\n\r\n");
+    for (const out of await Promise.all(stuck.map(tryNow))) expect(out.state).toBe("unreachable");
+    cam.handle = cam.jpeg;
+    expect((await tryNow(id)).state).toBe("ok");
+  });
+
   it("a new login ends a refused one", async () => {
     cam.handle = locked;
     const { id } = await add({}, LOGIN);

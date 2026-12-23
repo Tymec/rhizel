@@ -3,10 +3,16 @@ import { strings } from "../../strings";
 
 const W = strings.gear.equipment.reachWords;
 
-/** What a device reaches, in words for its row: "Whole room", "Grow shelf, Cube tray" or "Reaches nothing yet". */
-export function reachText(e: Pick<EquipmentView, "whole_room" | "serves" | "beside">): string {
+/** What a device reaches, in words for its row: "Whole room", "Grow shelf, Cube tray" or "Reaches nothing yet" (a camera "Sees nothing yet"). */
+export function reachText(e: Pick<EquipmentView, "kind" | "whole_room" | "serves" | "beside">): string {
   // `beside` and `whole_room` may be missing in an answer saved on the phone before areas existed.
-  const reach = e.whole_room ? W.wholeRoom : e.serves.length > 0 ? e.serves.map((s) => s.name).join(", ") : W.nothing;
+  const reach = e.whole_room
+    ? W.wholeRoom
+    : e.serves.length > 0
+      ? e.serves.map((s) => s.name).join(", ")
+      : e.kind === "camera"
+        ? W.seesNothing
+        : W.nothing;
   const beside = e.beside?.length ?? 0;
   return beside > 0 ? `${reach} · ${W.beside(beside)}` : reach;
 }

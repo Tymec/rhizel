@@ -29,7 +29,7 @@ const HASHES: Record<string, "md5" | "sha256"> = { md5: "md5", "sha-256": "sha25
 type Digest = { hash: "md5" | "sha256"; session: boolean; qop: "auth" | null; params: Record<string, string> };
 
 function digestOf(c: Challenge): Digest | null {
-  if (c.scheme !== "digest" || !c.params.realm || !c.params.nonce) return null;
+  if (c.scheme !== "digest" || c.params.realm === undefined || !c.params.nonce) return null;
   const algorithm = (c.params.algorithm ?? "MD5").toLowerCase();
   const session = algorithm.endsWith("-sess");
   const hash = HASHES[session ? algorithm.slice(0, -5) : algorithm];
@@ -39,6 +39,10 @@ function digestOf(c: Challenge): Digest | null {
   if (offered && !offered.includes("auth")) return null;
   return { hash, session, qop: offered ? "auth" : null, params: c.params };
 }
+
+/** The password was right, only the nonce it was made with had run out (RFC 7616, 3.3). */
+export const isStale = (headers: string[]): boolean =>
+  parseChallenges(headers).some((c) => c.scheme === "digest" && c.params.stale?.toLowerCase() === "true");
 
 /** A header value holds one byte per character: UTF-8 text is passed byte by byte. */
 const headerText = (s: string) => Buffer.from(s, "utf8").toString("latin1");

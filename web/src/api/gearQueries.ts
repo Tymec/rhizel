@@ -129,6 +129,7 @@ export function useChangeEquipment<I, O>(fn: (input: I) => Promise<O>) {
       for (const k of [
         "equipment",
         "equipment-detail",
+        "camera",
         "light",
         "affects",
         "costs",

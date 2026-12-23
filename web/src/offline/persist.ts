@@ -7,6 +7,10 @@ const KEY = "rz-query-cache";
 
 export const CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 
+/** Not kept on the phone: big, only useful live, or (a camera's address) able to hold a password. */
+const NOT_KEPT = new Set(["activity", "search", "backups", "gallery", "camera", "camera-live"]);
+export const isKept = (queryKey: readonly unknown[]): boolean => !NOT_KEPT.has(String(queryKey[0]));
+
 export const persister = createAsyncStoragePersister({
   storage: {
     getItem: (k) => get<string>(k, store).then((v) => v ?? null),

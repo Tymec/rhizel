@@ -59,7 +59,8 @@ export function CameraCard({
   const state = live.data?.state ?? camera.camera?.state ?? "waiting";
   const lastAt = picture.frame?.at ?? camera.camera?.last_picture_at;
   const sees = detail.data?.sees ?? [];
-  const dim = !online || state !== "ok";
+  // Rhizel itself didn't give an answer about the camera: what was last known of it may no longer hold.
+  const dim = !online || state !== "ok" || live.isError;
 
   let problem: { title: string; sub?: string; action?: "try" | "login" } | null = null;
   if (!connected) problem = { title: S.noAddress };
@@ -78,6 +79,7 @@ export function CameraCard({
         .join(" "),
       action: "try",
     };
+  else if (live.isError) problem = { title: S.failed, sub: S.retryingSoon };
   else if (state === "waiting" || !picture.src) problem = { title: S.waiting, sub: S.waitingSub };
 
   const save = sees.length > 0 && picture.frame && (

@@ -2,6 +2,7 @@ import { CAMERA_ERROR_MESSAGES, CAMERA_ERRORS, CAMERA_MESSAGES } from "@rhizel/s
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useChangeEquipment } from "../src/api/gearQueries";
 import { CameraCard } from "../src/components/cameras/CameraCard";
 import { CameraSheet, ConnectSheet } from "../src/components/cameras/CameraSheet";
 import { RoomCameras, ThingCameras } from "../src/components/cameras/ThingCameras";
@@ -247,6 +248,15 @@ const card = (routes: Record<string, unknown> = {}, over: Record<string, unknown
   });
   return calls;
 };
+/** Any equipment change, such as another choice of what it looks at. */
+function Change() {
+  const change = useChangeEquipment(async () => null);
+  return (
+    <button type="button" onClick={() => change.mutate(undefined)}>
+      change
+    </button>
+  );
+}
 const tick = () => act(() => vi.advanceTimersByTimeAsync(5100));
 
 describe("The camera card", () => {
@@ -293,6 +303,29 @@ describe("The camera card", () => {
     expect(screen.queryByRole("button", { name: S.open("Shelf camera") })).toBeNull();
     if (action) expect(button(action)).toBeInTheDocument();
     else expect(screen.queryByRole("button", { name: S.tryNow })).toBeNull();
+  });
+
+  it("says so when Rhizel gives no answer about it", async () => {
+    // No such route: a 404, as any failed request.
+    card({ [`GET ${BASE}/camera/live`]: undefined });
+    expect(await screen.findByText(S.failed)).toBeInTheDocument();
+    expect(screen.queryByText(S.waiting)).toBeNull();
+    expect(screen.queryByText(S.every)).toBeNull();
+  });
+
+  it("reads what it sees again after an equipment change", async () => {
+    const calls = api({ [`GET ${BASE}/camera`]: detail(), [`GET ${BASE}/camera/live`]: live() });
+    renderAt(
+      <>
+        <CameraCard camera={camera() as never} />
+        <Change />
+      </>,
+      { path: "/", url: "/" },
+    );
+    await screen.findByAltText(S.pictureAlt("Shelf camera"));
+    const before = paths(calls, `${BASE}/camera`).length;
+    await userEvent.click(button("change"));
+    await waitFor(() => expect(paths(calls, `${BASE}/camera`).length).toBeGreaterThan(before));
   });
 
   it("says how often only while pictures come", async () => {
