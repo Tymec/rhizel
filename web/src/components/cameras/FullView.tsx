@@ -22,7 +22,9 @@ function Full({ camera, sees, target, onClose }: Props) {
   const [menu, setMenu] = useState(false);
   const [saving, setSaving] = useState<NonNullable<ReturnType<typeof useFrame>["frame"]> | null>(null);
   const navigate = useNavigate();
-  const live = useCameraLive(camera.id, visible && online && !saving);
+  const everyS = camera.camera?.show_every_s ?? 5;
+  const canSave = camera.camera?.save_pictures ?? false;
+  const live = useCameraLive(camera.id, visible && online && !saving, everyS);
   const picture = useFrame(camera.id, live.data?.frame ?? null);
   const state = live.data?.state;
   const timelapse = useTimelapse(camera.id);
@@ -43,8 +45,8 @@ function Full({ camera, sees, target, onClose }: Props) {
       ? S.retryingSoon
       : state === "ok"
         ? picture.frame && !picture.frame.current
-          ? S.checked
-          : S.every
+          ? S.checked(everyS)
+          : S.every(everyS)
         : state === "login_refused" || state === "login_missing"
           ? S.notRetrying
           : state === "unreachable" || state === "not_a_picture"
@@ -75,7 +77,7 @@ function Full({ camera, sees, target, onClose }: Props) {
         {about && <p className="muted small">{about}</p>}
         {picture.src && <p className="muted small cam-pinch">{S.pinch}</p>}
         <div className="cam-full-actions">
-          {sees.length > 0 && (
+          {canSave && sees.length > 0 && (
             <button
               type="button"
               className="button-main"

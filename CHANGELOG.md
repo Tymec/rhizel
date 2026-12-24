@@ -2,12 +2,13 @@
 
 ## Coming next
 
+- Each camera has its own options: how often its picture refreshes, whether pictures can be saved, how often its timelapse takes one and how long it keeps them, whether they are in backups, and a link to a timelapse the camera makes itself. All timelapses together stay under a storage limit you set, and you can free up space per camera.
+
 ## 0.8.0 — 2026-12-24
 
 - Cameras: add a network camera that gives still pictures, see its newest picture with the time it was taken and save one as a photo of a plant, system, vessel or seed batch it looks at. Assistants can save a picture too.
 - A camera that announces itself over MQTT shows up in Add camera, ready to add with one tap.
 - A camera can keep a timelapse: one picture each hour the light is on, for 90 days, then one a day. Assistants can list the pictures by day.
-- Each camera has its own options: how often its picture refreshes, whether pictures can be saved, how often its timelapse takes one and how long it keeps them, whether they are in backups, and a link to a timelapse the camera makes itself. All timelapses together stay under a storage limit you set, and you can free up space per camera.
 - Write notes on a seed batch: they sit on the batch's page, and every plant graduated from it links to them from its History. Assistants can add and read them too.
 - Nodes and shelf products can have photos, for example how a node is wired or the dosing table on a label. Assistants can add and list them.
 - Opening Rhizel pages one after another in the same tab over plain HTTP no longer stalls for up to a minute now and then: a page you left lets go of its live connection.
