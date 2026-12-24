@@ -15,6 +15,7 @@ import { homeNet } from "./cameras/address.js";
 import { cameraRoutes } from "./cameras/routes.js";
 import { type CameraOptions, Cameras } from "./cameras/service.js";
 import { countStills, deleteStills } from "./cameras/stills.js";
+import type { StorageDeps } from "./cameras/storage.js";
 import { Timelapse } from "./cameras/timelapse.js";
 import { deviceSoilHook, potHooks } from "./care/potTasks.js";
 import { careRoutes } from "./care/routes.js";
@@ -141,6 +142,8 @@ export type AppDeps = {
   bus?: EventBus;
   /** How cameras are reached: home-network addresses only, unless a test brings its own camera and clock. */
   cameras?: Partial<CameraOptions>;
+  /** The photos disk and the full notice of their timelapses: the real ones, unless a test brings its own. */
+  cameraStorage?: Pick<StorageDeps, "disk" | "notify">;
 };
 
 export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyInstance> {
@@ -224,12 +227,19 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   });
   app.decorate("lights", new LightSync());
   app.decorate("cameras", new Cameras(deps.db, config.photoDir, { net: homeNet, ...deps.cameras }));
-  app.decorate("timelapse", new Timelapse({ db: deps.db, config, cameras: app.cameras, lock: app.backupLock }));
+  app.decorate(
+    "timelapse",
+    new Timelapse({ db: deps.db, config, cameras: app.cameras, lock: app.backupLock, ...deps.cameraStorage }),
+  );
   registerCameraHook({
     infos: (ex, ids) => app.cameras.infos(ex, ids),
     forget: (id) => app.cameras.forget(id),
     countStills,
-    deleteStills,
+    // A backup being made reads the files: the timelapse's sweep removes them after it.
+    deleteStills: async (tx, id) => {
+      const files = await deleteStills(tx, id);
+      return app.backupLock.busy() ? [] : files;
+    },
   });
   app.addHook("onClose", async () => app.sims.close());
   app.addHook("onRoute", (r) => {

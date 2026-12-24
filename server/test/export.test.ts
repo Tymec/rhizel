@@ -124,6 +124,8 @@ describe("export", () => {
       "away",
       "backup_keep",
       "backup_time",
+      "camera_storage_full",
+      "camera_storage_mb",
       "currency",
       "developer_mode",
       "digest_time",

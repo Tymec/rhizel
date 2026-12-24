@@ -163,9 +163,11 @@ function Pictures({ camera, summary, sees }: { camera: EquipmentView; summary: T
             <p className="muted small">
               {summary.next_at
                 ? S.first(summary.next_at)
-                : !summary.on && camera.status === "active"
-                  ? S.off
-                  : S.noneComing}
+                : summary.stopped
+                  ? S.full[summary.stopped.reason]
+                  : !summary.on && camera.status === "active"
+                    ? S.off
+                    : S.noneComing}
             </p>
           </div>
         </Card>

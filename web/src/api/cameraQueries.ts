@@ -3,7 +3,12 @@ import type {
   CameraCreate,
   CameraDetail,
   CameraLive,
+  CameraPatch,
   CameraSave,
+  CameraSpace,
+  CameraSpaceAction,
+  CameraSpaceView,
+  CameraStorageView,
   CamerasFoundView,
   CameraTest,
   EquipmentView,
@@ -72,10 +77,10 @@ export function useCamerasSeeing(type: CameraSave["target"]["type"], id: string)
 }
 
 /**
- * The newest picture, asked every 5 s while `active` (the card on screen, the page visible). One query per camera,
+ * The newest picture, asked every `everyS` seconds (the camera's own choice) while `active` (the card on screen, the page visible). One query per camera,
  * whoever shows it. A refused or missing login isn't asked about again.
  */
-export function useCameraLive(id: string, active: boolean) {
+export function useCameraLive(id: string, active: boolean, everyS?: number) {
   return useQuery({
     queryKey: liveKey(id),
     queryFn: () => apiFetch<CameraLive>(`/api/equipment/${id}/camera/live`, { timeoutMs: SLOW_MS }),
@@ -84,7 +89,11 @@ export function useCameraLive(id: string, active: boolean) {
     staleTime: 0,
     refetchInterval: (q) => {
       const state = q.state.data?.state;
-      return !active || state === "login_refused" || state === "login_missing" ? false : POLL_MS;
+      return !active || state === "login_refused" || state === "login_missing"
+        ? false
+        : everyS
+          ? everyS * 1000
+          : POLL_MS;
     },
   });
 }
@@ -194,14 +203,44 @@ export const useTimelapses = (enabled: boolean) =>
     enabled,
   });
 
-export function useSetTimelapse(id: string) {
+/** Any of its options. The answer is the camera's detail, which is where its own timelapse's link lives. */
+export function useSetCameraOptions(id: string) {
+  const qc = useQueryClient();
+  const change = useChangeEquipment((patch: CameraPatch) =>
+    apiFetch<CameraDetail>(`/api/equipment/${id}/camera`, { method: "PATCH", json: patch }),
+  );
+  return useMutation({
+    mutationFn: (patch: CameraPatch) => change.mutateAsync(patch),
+    onSuccess: (detail) => qc.setQueryData(detailKey(id), detail),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["activity"] }),
+  });
+}
+
+// ---------------------------------------------------------------------------------------------- storage
+
+export const useCameraStorage = (enabled = true) =>
+  useQuery({
+    queryKey: ["camera", "storage"],
+    queryFn: () => apiFetch<CameraStorageView>("/api/cameras/storage"),
+    enabled,
+  });
+
+export const useCameraSpace = (id: string) =>
+  useQuery({
+    queryKey: ["camera", id, "space"],
+    queryFn: () => apiFetch<CameraSpaceView>(`/api/equipment/${id}/camera/space`),
+  });
+
+export function useFreeSpace(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (timelapse: boolean) =>
-      apiFetch<CameraDetail>(`/api/equipment/${id}/camera`, { method: "PATCH", json: { timelapse } }),
-    onSuccess: (detail) => qc.setQueryData(detailKey(id), detail),
+    mutationFn: (action: CameraSpaceAction) =>
+      apiFetch<CameraSpace>(`/api/equipment/${id}/camera/space`, {
+        method: "POST",
+        json: { action },
+        timeoutMs: SLOW_MS,
+      }),
     onSettled: () => {
-      // The camera's own queries, the Gallery's list and the line in Activity.
       void qc.invalidateQueries({ queryKey: ["camera"] });
       void qc.invalidateQueries({ queryKey: ["activity"] });
     },

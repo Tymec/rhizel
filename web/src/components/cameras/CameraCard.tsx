@@ -23,7 +23,7 @@ const seesLine = (camera: EquipmentView, names: string[]) => {
 };
 
 /**
- * One camera's picture: asked again every 5 s only while on screen, the page is shown and there's a connection.
+ * One camera's picture: asked again at its own pace (its "Show pictures" option) only while on screen, the page is shown and there's a connection.
  */
 export function CameraCard({
   camera,
@@ -51,8 +51,10 @@ export function CameraCard({
   const [saving, setSaving] = useState<NonNullable<ReturnType<typeof useFrame>["frame"]> | null>(null);
   const navigate = useNavigate();
   const connected = camera.camera !== null;
+  const everyS = detail.data?.show_every_s ?? camera.camera?.show_every_s ?? 5;
+  const canSave = detail.data?.save_pictures ?? camera.camera?.save_pictures ?? false;
   // The full view and the save sheet cover the card: the card then waits.
-  const live = useCameraLive(id, connected && onScreen && visible && online && !full && !saving);
+  const live = useCameraLive(id, connected && onScreen && visible && online && !full && !saving, everyS);
   const tryNow = useTryNow(id);
   const frame = live.data?.frame ?? null;
   const picture = useFrame(id, frame);
@@ -83,7 +85,7 @@ export function CameraCard({
   else if (live.isError) problem = { title: S.failed, sub: S.retryingSoon };
   else if (state === "waiting" || !picture.src) problem = { title: S.waiting, sub: S.waitingSub };
 
-  const save = sees.length > 0 && picture.frame && (
+  const save = canSave && sees.length > 0 && picture.frame && (
     <button type="button" className="link-button cam-save" onClick={() => setSaving(picture.frame!)}>
       {S.savePicture}
     </button>
@@ -97,8 +99,8 @@ export function CameraCard({
     : problem
       ? null
       : picture.frame?.current
-        ? S.every
-        : S.checked;
+        ? S.every(everyS)
+        : S.checked(everyS);
   return (
     <section className="stack-tight cam-section" aria-label={camera.name} ref={ref}>
       {heading && (

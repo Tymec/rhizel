@@ -122,7 +122,7 @@
 
 .cam-card-pad {
   margin: 0;
-  padding: 12px 16px;
+  padding: 12px 14px;
 }
 
 @media (pointer: coarse), (max-width: 899px) {
@@ -286,12 +286,7 @@
   padding: 0 14px;
 }
 
-/* Timelapse: its card, its page and the Gallery's rows. */
-.cam-tl-when {
-  margin: 0;
-  padding: 0 14px 8px;
-}
-
+/* Timelapse: its page and the Gallery's rows. */
 .cam-tl-scrub {
   display: grid;
   padding: 4px 16px 12px;
@@ -330,8 +325,128 @@
   object-fit: cover;
 }
 
-/* In a card the switch is one of its rows, not a tile of its own. */
-.kit-card > .switch-row {
+/* A camera's options and the storage limit: rows of one card, a hairline between them. */
+.cam-options {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
   border: 0;
+}
+
+.cam-options > * + *:not(.kit-row + .kit-row) {
+  border-top: 1px solid var(--line);
+}
+
+/* Dims offline; the delay keeps a quick save from flashing the whole card. */
+.cam-options:disabled {
+  opacity: 0.55;
+  transition: opacity 0.15s 0.4s;
+}
+
+/* A group's name belongs to its first choice. */
+.cam-options > b.cam-card-pad + *:not(.kit-row + .kit-row) {
+  border-top: 0;
+}
+
+/* The ways out of a storage notice, and Cancel beside Delete. */
+.notice-warn .row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.notice-warn .row-actions > * {
+  flex: 1 1 0;
+  width: auto;
+  max-width: 200px;
+}
+
+/* In a card the switch is one of its rows, not a tile of its own. */
+.cam-options > .switch-row {
+  border-width: 1px 0 0;
+  border-radius: 0;
   background: transparent;
+}
+
+.cam-options > .switch-row:first-child {
+  border: 0;
+}
+
+.cam-choice,
+.cam-opt-note {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+.cam-opt-note {
+  gap: 4px;
+}
+
+/* Five choices fit a phone. */
+.cam-choice > * {
+  min-width: 0;
+}
+
+.cam-choice .segmented button {
+  min-height: var(--tap);
+  padding-inline: 4px;
+}
+
+.cam-bar-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.cam-custom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cam-custom .button-soft,
+.cam-own .button-soft {
+  width: auto;
+}
+
+.cam-options > b {
+  display: block;
+}
+
+.cam-custom input {
+  width: 7em;
+  min-height: var(--tap);
+}
+
+.cam-custom p {
+  width: 100%;
+  margin: 0;
+}
+
+.cam-custom .button-soft,
+.cam-own .button-soft,
+.cam-own .link-button {
+  min-height: var(--tap);
+}
+
+.cam-own {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+}
+
+/* Long choices and names wrap rather than being cut. */
+.cam-wrap .ellipsis {
+  overflow: visible;
+  white-space: normal;
+}
+
+@media (max-width: 420px) {
+  .cam-choice .segmented button {
+    font-size: var(--fs-sm);
+  }
 }

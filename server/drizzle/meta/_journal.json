@@ -295,6 +295,13 @@
       "when": 1798041461556,
       "tag": "0041_camera_timelapse",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798127566568,
+      "tag": "0042_camera_options",
+      "breakpoints": true
     }
   ]
 }

@@ -3,8 +3,6 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   CAMERA_MESSAGES,
-  type CameraDetail,
-  inQuietHours,
   localClock,
   type Photo,
   TIMELAPSE_HOURS,
@@ -14,7 +12,7 @@ import {
   type TimelapseSave,
   type TimelapseSummary,
 } from "@rhizel/shared";
-import { and, asc, count, desc, eq, isNotNull, isNull, max, min } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, isNotNull, lt, max, min, sum } from "drizzle-orm";
 import sharp from "sharp";
 import { z } from "zod";
 import type { BackupLock } from "../backup/lock.js";
@@ -25,27 +23,20 @@ import { camera, cameraStill, equipment } from "../db/schema.js";
 import { invalid, NotFoundError } from "../errors.js";
 import { hhmm } from "../gear/energy.js";
 import { processImage, serial } from "../photos/process.js";
-import { removePhotoFiles, writeAtomic } from "../photos/store.js";
+import { writeAtomic } from "../photos/store.js";
 import { timezoneFor } from "../settings/service.js";
 import { seenBy } from "./sees.js";
-import { type Cameras, type PreparedPicture, recordTimelapse } from "./service.js";
-import { FULL_DAYS, listStills, pictureView, stillFile, thinStills } from "./stills.js";
+import type { Cameras, PreparedPicture } from "./service.js";
+import { dueSlot, type Hours, nextSlot, type Slot } from "./slots.js";
+import { dropOldest, listStills, noteFile, pictureView, stillFile, strikeFile, usedBytes } from "./stills.js";
+import { CameraStorage, type StorageDeps } from "./storage.js";
 
 type EquipmentRow = typeof equipment.$inferSelect;
-type Hours = { from: string; to: string };
+type CameraRow = typeof camera.$inferSelect;
 type Light = TimelapseSummary["lights"][number];
 
-const HOUR_MS = 3_600_000;
-/** How long into an hour its picture can still be taken. */
-const DUE_MS = 20 * 60_000;
 const MAX_WIDTH = 1280;
 
-const hourOf = (t: Date) => new Date(Math.floor(t.getTime() / HOUR_MS) * HOUR_MS);
-/** Local time decides, so the hours follow the clock change with the light's timer. */
-const inHours = (at: Date, tz: string, hours: Hours[]) => {
-  const { time } = localClock(at, tz);
-  return hours.some((h) => inQuietHours(time, h));
-};
 const hoursOf = (lights: Light[]): Hours[] =>
   lights.length ? lights.map((l) => ({ from: l.on_at, to: l.off_at })) : [{ ...TIMELAPSE_HOURS }];
 
@@ -77,115 +68,155 @@ async function lightsOver(db: Executor, device: EquipmentRow): Promise<Light[]> 
   return out;
 }
 
-type Deps = { db: Db; config: Config; cameras: Cameras; lock: BackupLock };
+/** Whether a camera has a picture in a slot already, whatever its interval was then. */
+async function taken(db: Executor, equipmentId: string, slot: Pick<Slot, "from" | "until">): Promise<boolean> {
+  const { hourAt } = cameraStill;
+  const [row] = await db
+    .select({ id: cameraStill.id })
+    .from(cameraStill)
+    .where(and(eq(cameraStill.equipmentId, equipmentId), gte(hourAt, slot.from), lt(hourAt, slot.until)))
+    .limit(1);
+  return !!row;
+}
+
+type Deps = { db: Db; config: Config; cameras: Cameras; lock: BackupLock } & Pick<StorageDeps, "disk" | "notify">;
 
 /**
- * Timelapses: one picture an hour while the light over what a camera sees is on, asked for by the scheduler through
- * the same queue, shared picture and limits as a viewer's. Its pictures are for looking at only, like all of a camera's.
+ * Timelapses: a picture every so often while the light over what a camera sees is on, asked for by the scheduler
+ * through the same queue, shared picture and limits as a viewer's. Its pictures are for looking at only, like all of
+ * a camera's.
  */
 export class Timelapse {
   /** The local date older days were last thinned on. */
   private thinnedOn: string | null = null;
 
-  constructor(private readonly deps: Deps) {}
+  readonly storage: CameraStorage;
+
+  constructor(private readonly deps: Deps) {
+    this.storage = new CameraStorage(deps);
+  }
 
   // ------------------------------------------------------------------------------------------ taking pictures
 
-  /** One scheduler tick: takes the pictures that are due and, once a day, thins the old days. */
+  /**
+   * One scheduler tick: removes files left over, thins the old days once a day, then takes the pictures that are due
+   * unless storage is full. One of these failing holds up none of the others.
+   */
   async tick(now: Date): Promise<void> {
-    const tz = await timezoneFor(this.deps.db, this.deps.config);
-    const results = await Promise.allSettled([this.thin(now, tz), this.takeDue(now, tz)]);
-    for (const r of results) if (r.status === "rejected") throw r.reason;
+    const { db, config, lock } = this.deps;
+    // A restore rewrites every table.
+    if (lock.busy() === "restore") return;
+    const errors: unknown[] = [];
+    const attempt = async <T>(fn: () => Promise<T>): Promise<T | undefined> => {
+      try {
+        return await fn();
+      } catch (err) {
+        errors.push(err);
+        return undefined;
+      }
+    };
+    const done = lock.enterWrite();
+    let room: { state: { stopped: boolean } | null } | undefined;
+    const tz = await timezoneFor(db, config).catch((err: unknown) => {
+      done();
+      throw err;
+    });
+    try {
+      await attempt(() => this.thin(now, tz));
+      await attempt(() => this.storage.sweep());
+      room = await attempt(() => this.storage.exclusive(() => this.storage.check(now)));
+    } finally {
+      done();
+    }
+    // Full: no camera is asked for a picture that can't be kept.
+    if (room && !room.state?.stopped) await attempt(() => this.takeDue(now, tz));
+    if (lock.busy() !== "restore") await attempt(() => this.storage.flush(now));
+    if (errors.length) throw errors[0];
   }
 
   private async takeDue(now: Date, tz: string): Promise<void> {
-    const { db } = this.deps;
-    const hour = hourOf(now);
-    if (now.getTime() - hour.getTime() >= DUE_MS) return;
-    const due = await db
-      .select({ device: equipment })
+    const on = await this.deps.db
+      .select({ device: equipment, row: camera })
       .from(equipment)
       .innerJoin(camera, eq(camera.equipmentId, equipment.id))
-      .leftJoin(cameraStill, and(eq(cameraStill.equipmentId, equipment.id), eq(cameraStill.hourAt, hour)))
-      .where(and(eq(equipment.status, "active"), eq(camera.timelapse, true), isNull(cameraStill.id)));
-    const results = await Promise.allSettled(due.map(({ device }) => this.take(device, hour, now, tz)));
+      .where(and(eq(equipment.status, "active"), eq(camera.timelapse, true)));
+    const results = await Promise.allSettled(on.map(({ device, row }) => this.take(device, row, now, tz)));
     for (const r of results) if (r.status === "rejected") throw r.reason;
   }
 
-  private async take(device: EquipmentRow, hour: Date, now: Date, tz: string): Promise<void> {
-    const hours = hoursOf(await lightsOver(this.deps.db, device));
-    if (!inHours(hour, tz, hours) || !inHours(now, tz, hours)) return;
+  private async take(device: EquipmentRow, row: CameraRow, now: Date, tz: string): Promise<void> {
+    const { db, cameras } = this.deps;
+    const slot = dueSlot(now, tz, row.timelapseEveryMin, hoursOf(await lightsOver(db, device)));
+    if (!slot || (await taken(db, device.id, slot))) return;
     // Null when the camera gave none. The next tick asks again when the camera's own waiting time allows it.
-    const frame = await this.deps.cameras.pictureSince(device.id, hour);
-    if (frame) await this.store(device.id, hour, frame);
+    const frame = await cameras.pictureSince(device.id, slot.at);
+    if (frame) await this.store(device.id, slot, frame, now);
   }
 
-  private async store(equipmentId: string, hour: Date, frame: { jpeg: Buffer; at: Date }): Promise<void> {
-    const { db, config, lock } = this.deps;
+  private async store(equipmentId: string, slot: Slot, frame: { jpeg: Buffer; at: Date }, now: Date): Promise<void> {
     const { data, info } = await serial(() =>
       sharp(frame.jpeg)
         .resize({ width: MAX_WIDTH, withoutEnlargement: true })
         .jpeg({ quality: 80, mozjpeg: true })
         .toBuffer({ resolveWithObject: true }),
     );
-    // A restore rewrites every table. Checked here too: the camera may have taken a while.
-    if (lock.busy() === "restore") return;
-    const done = lock.enterWrite();
-    const id = randomUUID();
-    const file = stillFile(id, hour);
-    let kept = false;
+    const size = { width: info.width, height: info.height, bytes: data.length };
+    const made = await this.storage.exclusive(() => this.keep(equipmentId, slot, frame.at, data, size, now));
+    // Its own file when it wasn't kept, and those of the pictures that made room.
+    if (made !== "kept") await this.storage.sweep();
+  }
+
+  /** Alone in `exclusive`: writes the file and its row, both or neither, and makes room when that is the setting. */
+  private async keep(
+    equipmentId: string,
+    slot: Slot,
+    takenAt: Date,
+    data: Buffer,
+    size: { width: number; height: number; bytes: number },
+    now: Date,
+  ): Promise<"kept" | "made room" | "left out"> {
+    const { db, config, lock } = this.deps;
+    // Checked here too: the camera may have taken a while.
+    if (lock.busy() === "restore") return "left out";
+    const written = lock.enterWrite();
+    let deleted: (() => void) | null = null;
     try {
+      const { state, action, limit, used } = await this.storage.check(now, { need: size.bytes });
+      if (state?.stopped) return "left out";
+      const makeRoom = action === "delete_oldest" && used + size.bytes > limit;
+      // Nothing is deleted while a backup reads the files: the next tick tries again.
+      if (makeRoom) {
+        deleted = lock.enterDelete();
+        if (!deleted) return "left out";
+      }
+      const id = randomUUID();
+      const file = stillFile(id, slot.at);
+      await noteFile(db, file);
       await writeAtomic(join(config.photoDir, file), data);
-      kept = await db.transaction(async (tx) => {
+      return await db.transaction(async (tx) => {
         // Locked, so a camera deleted, retired or switched off meanwhile gets no picture, and no file is left behind.
         const [device] = await tx.select().from(equipment).where(eq(equipment.id, equipmentId)).for("share");
         const [row] = await tx.select().from(camera).where(eq(camera.equipmentId, equipmentId)).for("share");
-        if (device?.status !== "active" || !row?.timelapse) return false;
-        const size = { width: info.width, height: info.height, bytes: data.length };
-        const made = await tx
-          .insert(cameraStill)
-          .values({ id, equipmentId, hourAt: hour, takenAt: frame.at, file, ...size })
-          .onConflictDoNothing()
-          .returning({ id: cameraStill.id });
-        return made.length > 0;
+        if (device?.status !== "active" || !row?.timelapse || (await taken(tx, equipmentId, slot))) return "left out";
+        // Measured again here: a camera deleted since then has made room already.
+        const gone = makeRoom ? await dropOldest(tx, (await usedBytes(tx)) + size.bytes - limit) : null;
+        await tx.insert(cameraStill).values({ id, equipmentId, hourAt: slot.at, takenAt, file, ...size });
+        await strikeFile(tx, file);
+        return gone?.pictures ? "made room" : "kept";
       });
     } finally {
-      if (!kept) await removePhotoFiles(config.photoDir, [file]);
-      done();
+      deleted?.();
+      written();
     }
   }
 
   private async thin(now: Date, tz: string): Promise<void> {
-    const { db, config, lock } = this.deps;
     const { date } = localClock(now, tz);
-    // A backup being made reads the files it listed at its start: the next tick thins.
-    if (this.thinnedOn === date || lock.busy()) return;
-    const done = lock.enterWrite();
-    try {
-      const before = new Date(Date.parse(date) - FULL_DAYS * 24 * HOUR_MS).toISOString().slice(0, 10);
-      await removePhotoFiles(config.photoDir, await thinStills(db, tz, before));
-      this.thinnedOn = date;
-    } finally {
-      done();
-    }
+    // A backup being made reads the files it listed at its start: a later tick thins.
+    if (this.thinnedOn !== date && (await this.storage.thin(tz, date))) this.thinnedOn = date;
   }
 
   // ------------------------------------------------------------------------------------------ the app
-
-  /** Turns the timelapse on or off. Never asks the camera; its pictures stay. */
-  async set(id: string, on: boolean): Promise<CameraDetail> {
-    const { db, cameras } = this.deps;
-    await cameras.equipmentRow(db, id);
-    await db.transaction(async (tx) => {
-      const [device] = await tx.select().from(equipment).where(eq(equipment.id, id)).for("share");
-      const [row] = await tx.select().from(camera).where(eq(camera.equipmentId, id)).for("update");
-      if (!device || !row) throw new NotFoundError(CAMERA_MESSAGES.notConnected);
-      if (row.timelapse === on) return;
-      await tx.update(camera).set({ timelapse: on, updatedAt: clockNow() }).where(eq(camera.equipmentId, id));
-      await recordTimelapse(tx, device, on);
-    });
-    return cameras.detail(id);
-  }
 
   async summary(id: string): Promise<TimelapseSummary> {
     const { db, config, cameras } = this.deps;
@@ -195,6 +226,7 @@ export class Timelapse {
     const [have] = await db
       .select({
         n: count(),
+        bytes: sum(cameraStill.bytes),
         first: min(cameraStill.takenAt),
         last: max(cameraStill.takenAt),
         lastHour: max(cameraStill.hourAt),
@@ -205,10 +237,17 @@ export class Timelapse {
     const hours = hoursOf(lights);
     const { state } = cameras.info(row);
     const takes = row.timelapse && device.status === "active" && state !== "login_refused" && state !== "login_missing";
-    const next = takes ? nextHour(clockNow(), await timezoneFor(db, config), hours, have?.lastHour ?? null) : null;
+    const storage = await this.storage.state();
+    const stopped = storage?.stopped ? storage : null;
+    const next =
+      takes && !stopped
+        ? nextSlot(clockNow(), await timezoneFor(db, config), row.timelapseEveryMin, hours, have?.lastHour ?? null)
+        : null;
     return {
       on: row.timelapse,
       count: have?.n ?? 0,
+      bytes: Number(have?.bytes ?? 0),
+      stopped,
       first_at: have?.first?.toISOString() ?? null,
       last_at: have?.last?.toISOString() ?? null,
       lights,
@@ -312,17 +351,4 @@ export class Timelapse {
     const { cameras } = this.deps;
     return cameras.saveOn(ex, await cameras.equipmentRow(ex, id), picture, save, written);
   }
-}
-
-/** The hour of the next picture: this one while it can still be taken, else the first full hour in `hours`. */
-function nextHour(now: Date, tz: string, hours: Hours[], lastHour: Date | null): Date | null {
-  const current = hourOf(now);
-  const due = now.getTime() - current.getTime() < DUE_MS && (lastHour === null || lastHour < current);
-  if (due && inHours(current, tz, hours) && inHours(now, tz, hours)) return current;
-  // Two days, for an hour the clock change skips. None at all: the light is never on at a full hour.
-  for (let i = 1; i <= 48; i++) {
-    const hour = new Date(current.getTime() + i * HOUR_MS);
-    if (inHours(hour, tz, hours)) return hour;
-  }
-  return null;
 }

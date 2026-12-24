@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import type { CameraLive, EquipmentView } from "@rhizel/shared";
+import { CAMERA_OPTION_DEFAULTS, type CameraLive, type EquipmentView } from "@rhizel/shared";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { USER, withActor } from "../src/activity/context.js";
@@ -67,7 +67,7 @@ beforeAll(async () => {
       name: "Tray camera",
       power: "none",
       serves: [{ type: "vessel", id: tray }],
-      connection: { url: `${cam.origin}${PATH}`, login: LOGIN },
+      connection: { url: `${cam.origin}${PATH}`, login: LOGIN, save_pictures: true },
     },
     201,
   );
@@ -136,7 +136,14 @@ describe("the assistant", () => {
     const list = await call("list_equipment", { location_id: home });
     const [row] = JSON.parse(list.text);
     expect(row).toMatchObject({ id: made.id, kind: "camera", serves: [{ type: "vessel", id: tray }] });
-    expect(row.camera).toEqual({ state: expect.any(String), error: null, last_picture_at: expect.any(String) });
+    const { timelapse_link: _, ...shown } = CAMERA_OPTION_DEFAULTS;
+    expect(row.camera).toEqual({
+      state: expect.any(String),
+      error: null,
+      last_picture_at: expect.any(String),
+      ...shown,
+      save_pictures: true,
+    });
     expect([leaks(list.all), list.all.includes(PATH), list.all.includes(String(cam.port))]).toEqual([[], false, false]);
     expect(cam.asked).toEqual([]);
   });

@@ -232,6 +232,7 @@ async function seedEverything() {
     username: "viewer",
     secret: "cam-secret",
     timelapse: true,
+    inBackups: true,
   });
   const still = "stills/2026/06/0b0e8a52-7a55-4c1c-9f0e-5a3c1d2e4f60.jpg";
   await mkdir(join(src.photoDir, "stills/2026/06"), { recursive: true });
@@ -326,6 +327,8 @@ async function seedEverything() {
     digest_time: "09:15",
     backup_keep: 7,
     light_display: "both",
+    camera_storage_mb: 2048,
+    camera_storage_full: "delete_oldest",
   });
   await a.ok("PATCH", "/api/settings", { extras: { costs: true, supplies: false } });
   await a.ok("PUT", "/api/away", { until: addDays(todayIn("Europe/Warsaw"), 5) });
@@ -570,6 +573,8 @@ describe("restore", () => {
     expect(await kept(dst, "extras")).toMatchObject({ costs: true, supplies: false });
     expect(await kept(dst, "welcome_done")).toBe(true);
     expect(await kept(dst, "light_display")).toBe("both");
+    expect(await kept(dst, "camera_storage_mb")).toBe(2048);
+    expect(await kept(dst, "camera_storage_full")).toBe("delete_oldest");
     // Gear data: levels, times, measured watts, set point, probe and lux readings (with their lights) and periods.
     const light = got.equipment!.find((r) => r.name === "Dimmed light")!;
     expect(light).toMatchObject({

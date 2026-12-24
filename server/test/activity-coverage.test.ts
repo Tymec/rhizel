@@ -1369,7 +1369,7 @@ const newCamera = (location_id: string) => ({
   name: uniq("Camera"),
   power: "none",
   whole_room: true,
-  connection: { url: `${cam.origin}/snap.jpg`, login: { kind: "none" } },
+  connection: { url: `${cam.origin}/snap.jpg`, login: { kind: "none" }, save_pictures: true },
 });
 CASES["POST /api/cameras"] = {
   setup: async () => ({ room: await room() }),
@@ -1386,8 +1386,19 @@ CASES["PUT /api/equipment/:id/camera"] = {
 CASES["PATCH /api/equipment/:id/camera"] = {
   setup: async () => ({ id: (await api("POST", "/api/cameras", newCamera(await room()))).id }),
   url: (i) => `/api/equipment/${i.id}/camera`,
-  body: () => ({ timelapse: true }),
-  expect: ["equipment.timelapse"],
+  body: () => ({ timelapse: true, keep_days: 30 }),
+  expect: ["equipment.timelapse", "equipment.camera_options"],
+};
+CASES["POST /api/equipment/:id/camera/space"] = {
+  setup: async () => {
+    const { id } = await api("POST", "/api/cameras", newCamera(await room()));
+    await api("PATCH", `/api/equipment/${id}/camera`, { timelapse: true });
+    await t.app.timelapse.tick(new Date("2026-01-05T12:00:00Z"));
+    return { id };
+  },
+  url: (i) => `/api/equipment/${i.id}/camera/space`,
+  body: () => ({ action: "all" }),
+  expect: ["equipment.free_space"],
 };
 CASES["POST /api/equipment/:id/camera/timelapse/pictures/:picture/save"] = {
   setup: async () => {

@@ -12,6 +12,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { type RestoreSource, useBackupNow, useBackups, usePreviewRestore, useRestore } from "../../api/backupQueries";
 import { usePatchSettings, useSettings } from "../../api/careQueries";
+import { sizeText } from "../../components/bytes";
 import { Icon } from "../../components/icons";
 import { MiniStepper } from "../../components/MiniStepper";
 import { errorText, loadErrorText } from "../../components/SaveForm";
@@ -21,6 +22,7 @@ import { Switch } from "../../components/Switch";
 import { TimeField } from "../../components/TimeField";
 import { useToast } from "../../components/Toast";
 import { strings } from "../../strings";
+import { CameraStorage } from "./CameraStorage";
 import { Export } from "./Export";
 
 const D = strings.data;
@@ -43,12 +45,6 @@ function whenText(iso: string, tz: string, now = new Date()): string {
 }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
-/** "48 MB", "312 KB". */
-function sizeText(bytes: number): string {
-  if (bytes >= 1024 * 1024) return `${Math.round(bytes / (1024 * 1024))} MB`;
-  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-}
 
 /** The backup's time from its name (local time in the Settings timezone); its mtime changes when it's copied. */
 const fileTime = (f: BackupFile, tz: string) => {
@@ -85,6 +81,7 @@ export function Data() {
       {!b.empty && <small className="muted small">{D.onlyEmpty}</small>}
       <h2 className="settings-group-title">{D.export}</h2>
       <Export />
+      <CameraStorage />
     </>
   );
 }

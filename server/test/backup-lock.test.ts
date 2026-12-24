@@ -24,4 +24,35 @@ describe("backup lock", () => {
     release();
     expect(lock.busy()).toBe(null);
   });
+
+  it("nothing is deleted while a job runs, and a backup waits for a deletion but not for other writes", async () => {
+    const lock = createBackupLock();
+    const written = lock.enterWrite();
+    const deleted = lock.enterDelete()!;
+    let started = false;
+    const backup = lock.run("backup", async () => {
+      started = true;
+      expect(lock.enterDelete()).toBeNull();
+    });
+    expect(lock.enterDelete()).toBeNull();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(started).toBe(false);
+    deleted();
+    deleted(); // counts once
+    await backup;
+    expect(started).toBe(true);
+
+    // A deletion is a write too, so a restore waits for both.
+    const again = lock.enterDelete()!;
+    let restored = false;
+    const restore = lock.run("restore", async () => {
+      restored = true;
+    });
+    again();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(restored).toBe(false);
+    written();
+    await restore;
+    expect(restored).toBe(true);
+  });
 });

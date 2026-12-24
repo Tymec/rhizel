@@ -22,7 +22,6 @@ import {
   useCameraTest,
 } from "./connection";
 import { FoundCameras } from "./FoundCameras";
-import { TimelapseSwitch } from "./TimelapseSwitch";
 
 const S = strings.cameras;
 
@@ -123,7 +122,6 @@ function AddForm({
   const [draft, setDraft] = useState<Draft>(draftOf());
   const [wholeRoom, setWholeRoom] = useState(false);
   const [serves, setServes] = useState<string[]>(preServe ? [reachKey(preServe.type, preServe.id)] : []);
-  const [timelapse, setTimelapse] = useState(false);
   const rooms = useLocations();
   const room = roomName ?? rooms.data?.find((r) => r.id === locationId)?.name ?? "";
   const { things, ready } = useRoomThings(locationId);
@@ -156,7 +154,7 @@ function AddForm({
         location_id: locationId,
         name: name.trim(),
         power: "fixed",
-        connection: { url: connection.url, login: connection.login, timelapse },
+        connection: { url: connection.url, login: connection.login },
         ...(wholeRoom ? { whole_room: true } : { serves: serves.map(unkey) }),
       },
       { onSuccess: onClose },
@@ -220,7 +218,6 @@ function AddForm({
                 onServes={(next) => setServes(ready ? cleanServes({ wholeRoom, serves: next }, things) : next)}
               />
               {!wholeRoom && serves.length === 0 && <p className="muted small">{S.nothingTicked(room)}</p>}
-              <TimelapseSwitch on={timelapse} line={S.timelapse.line} onChange={setTimelapse} />
             </>
           )}
           {create.error && (

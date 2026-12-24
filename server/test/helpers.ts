@@ -61,6 +61,9 @@ const TEST_MQTT = {
 
 export const SPECIES_DATA_DIR = fileURLToPath(new URL("../../data/species", import.meta.url));
 
+/** Timelapse pictures stop on a nearly full disk, which the tests' own may be. */
+export const ROOMY = { disk: async () => ({ free: 100 * 1024 ** 3, total: 200 * 1024 ** 3 }) };
+
 /**
  * Fresh database per call (call it once per test file), with a logged-in session cookie.
  * `species: true` loads the built-in species.
@@ -74,6 +77,7 @@ export async function makeTestApp(
     devClock?: boolean;
     devSimNodes?: boolean;
     cameras?: AppDeps["cameras"];
+    cameraStorage?: AppDeps["cameraStorage"];
   } = {},
 ): Promise<TestApp> {
   const baseUrl = inject("pgUrl");
@@ -102,7 +106,7 @@ export async function makeTestApp(
       devClock: opts.devClock,
       ...(opts.devSimNodes && { devSimNodes: true }),
     },
-    { db, nodes, cameras: opts.cameras },
+    { db, nodes, cameras: opts.cameras, cameraStorage: { ...ROOMY, ...opts.cameraStorage } },
   );
 
   const res = await app.inject({ method: "POST", url: "/api/auth/login", payload: { password: TEST_PASSWORD } });

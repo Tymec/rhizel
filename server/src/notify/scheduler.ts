@@ -25,7 +25,7 @@ type Deps = {
   nodes?: () => NodesRuntime | null;
   /** The sensor check (M5a): swept every tick. */
   rules?: () => { sweep(now: Date): Promise<void> } | null;
-  /** Cameras' hourly timelapse pictures. */
+  /** Cameras' timelapse pictures. */
   timelapse?: () => { tick(now: Date): Promise<void> } | null;
   rollUpImpl?: typeof rollUp;
   rollUpExternalImpl?: typeof rollUpExternal;

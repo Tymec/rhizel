@@ -2,7 +2,6 @@ import type { TimelapsePicture, TimelapseSummary } from "@rhizel/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CameraSheet } from "../src/components/cameras/CameraSheet";
 import { STEP_MS } from "../src/components/cameras/useFlipbook";
 import { reportReachable, reportUnreachable } from "../src/offline/online";
 import { isKept } from "../src/offline/persist";
@@ -57,6 +56,8 @@ const HOURS = [picture(9, 9), picture(9), picture(10, 9), picture(10), picture(1
 const summary = (over: Partial<TimelapseSummary> = {}): TimelapseSummary => ({
   on: true,
   count: HOURS.length,
+  bytes: HOURS.length * 200_000,
+  stopped: null,
   first_at: HOURS[0]!.taken_at,
   last_at: HOURS.at(-1)!.taken_at,
   lights: [{ id: "l1", name: "Shelf light", on_at: "06:00", off_at: "22:00" }],
@@ -85,7 +86,14 @@ const detail = (over: Record<string, unknown> = {}) => ({
   last_picture_at: null,
   url: "http://192.168.1.40/capture",
   login_kind: "none",
+  timelapse_link: null,
+  show_every_s: 5,
+  save_pictures: true,
   timelapse: true,
+  timelapse_every_min: 60,
+  keep_days: 90,
+  then_daily: true,
+  in_backups: false,
   sees: [{ type: "vessel", id: VESSEL_ID, name: "Basil tray" }],
   ...over,
 });
@@ -307,18 +315,18 @@ describe("The camera page's timelapse", () => {
         return detail({ timelapse: on });
       },
     });
-    const card = await screen.findByRole("region", { name: S.title });
-    const toggle = await within(card).findByRole("switch", { name: S.keep });
+    const card = await screen.findByRole("region", { name: C.options.title });
+    const toggle = await within(card).findByRole("switch", { name: S.title });
     expect(toggle).toBeChecked();
-    expect(await within(card).findByText(`${S.line} · ${S.since(6, HOURS[0]!.taken_at)}`)).toBeInTheDocument();
+    expect(await within(card).findByText(`${S.pace(60)} · ${C.options.holds(6, "1 MB")}`)).toBeInTheDocument();
     await userEvent.click(toggle);
-    expect(await within(card).findByText(S.kept(6))).toBeInTheDocument();
+    expect(await within(card).findByText(`${S.kept(6)} · 1 MB`)).toBeInTheDocument();
     expect(within(card).getByRole("link", { name: S.watch })).toHaveAttribute(
       "href",
       `/equipment/${EQUIPMENT_ID}/timelapse`,
     );
-    await userEvent.click(within(card).getByRole("switch", { name: S.keep }));
-    await waitFor(() => expect(within(card).queryByText(S.kept(6))).toBeNull());
+    await userEvent.click(within(card).getByRole("switch", { name: S.title }));
+    await waitFor(() => expect(within(card).queryByText(`${S.kept(6)} · 1 MB`)).toBeNull());
     expect(calls.filter((c) => c.method === "PATCH").map((c) => c.body)).toEqual([
       { timelapse: false },
       { timelapse: true },
@@ -330,7 +338,7 @@ describe("The camera page's timelapse", () => {
       { [`GET ${BASE}/camera`]: detail(), [`GET ${BASE}/camera/timelapse`]: summary({ next_at: null }) },
       { status: "retired" },
     );
-    const card = await screen.findByRole("region", { name: S.title });
+    const card = await screen.findByRole("region", { name: C.options.title });
     expect(await within(card).findByText(S.unused(6))).toBeInTheDocument();
     expect(within(card).queryByRole("switch")).toBeNull();
     expect(within(card).getByRole("link", { name: S.watch })).toBeInTheDocument();
@@ -350,31 +358,6 @@ describe("The camera page's timelapse", () => {
     await userEvent.click(await screen.findByRole("button", { name: strings.actions.edit }));
     await userEvent.click(await screen.findByRole("button", { name: strings.gear.equipment.delete }));
     expect(screen.getByText(/Its 212 timelapse pictures go too\./)).toBeInTheDocument();
-  });
-});
-
-describe("Adding a camera with a timelapse", () => {
-  it.each([false, true])("sends the switch (%s)", async (keep) => {
-    const calls = mockApi({ "GET /api/locations": [ROOM], "POST /api/cameras": camera() });
-    URL.createObjectURL = vi.fn(() => "blob:1");
-    URL.revokeObjectURL = vi.fn();
-    const json = globalThis.fetch;
-    vi.stubGlobal("fetch", async (input: string, init?: RequestInit) =>
-      input === "/api/cameras/test" ? new Response("jpeg", { status: 200 }) : json(input, init),
-    );
-    renderAt(<CameraSheet open locationId={ROOM.id} roomName={ROOM.name} onClose={() => {}} />, {
-      path: "/",
-      url: "/",
-    });
-    await userEvent.type(screen.getByLabelText(C.name), "Shelf camera");
-    await userEvent.type(screen.getByLabelText(C.address), "http://192.168.1.40/capture");
-    await userEvent.click(button(C.test));
-    const toggle = await screen.findByRole("switch", { name: S.keep });
-    expect(toggle).not.toBeChecked();
-    if (keep) await userEvent.click(toggle);
-    await userEvent.click(button(C.save));
-    await waitFor(() => expect(calls.find((c) => c.path === "/api/cameras")).toBeDefined());
-    expect(calls.find((c) => c.path === "/api/cameras")!.body).toMatchObject({ connection: { timelapse: keep } });
   });
 });
 

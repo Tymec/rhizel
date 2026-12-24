@@ -24,7 +24,16 @@ const lightList = (lights: { name: string; on_at: string; off_at: string }[]) =>
   const all = lights.map((l) => `${l.name} is on (${l.on_at} to ${l.off_at})`);
   return all.length < 2 ? all.join("") : `${all.slice(0, -1).join(", ")} or ${all.at(-1)}`;
 };
-const noLight = "No light on a schedule reaches what it sees, so pictures are taken on the hour from 08:00 to 20:00.";
+const noLight = "No light on a schedule reaches what it sees, so pictures are taken from 08:00 to 20:00.";
+
+/** "5 seconds", "minute", "2 hours": what follows "every". */
+const span = (s: number) => {
+  const [n, unit] = s % 3600 === 0 ? [s / 3600, "hour"] : s % 60 === 0 ? [s / 60, "minute"] : [s, "second"];
+  return n === 1 ? unit : `${n} ${unit}s`;
+};
+/** A timelapse's pace in one line. */
+const pace = (min: number) =>
+  min === 1440 ? "One picture a day" : `One picture ${min === 60 ? "each" : "every"} ${span(min * 60)} the light is on`;
 
 /** What to do about a reason there's no picture, where CAMERA_ERROR_MESSAGES doesn't already say it. */
 const ADVICE: Partial<Record<CameraErrorReason, string>> = {
@@ -103,8 +112,8 @@ export const cameras = {
 
     cardNow: "Now",
     cardThen: (iso: string) => when(iso).replace(/^t/, "T"),
-    every: "New picture every 5 seconds",
-    checked: "Checked for a new picture every 5 seconds",
+    every: (s: number) => `New picture every ${span(s)}`,
+    checked: (s: number) => `Checked for a new picture every ${span(s)}`,
     open: (name: string) => `Open ${name}`,
     pictureAlt: (name: string) => `Picture from ${name}`,
     waiting: "Waiting for the first picture",
@@ -154,17 +163,148 @@ export const cameras = {
     connection: "Connection",
     addressRow: "Picture address",
 
+    options: {
+      title: "Options",
+      custom: "Custom",
+      set: "Save",
+      range: (limits: string) => `From ${limits}.`,
+      outOfRange: (limits: string) => `Type a whole number from ${limits}.`,
+      outOfRangeSize: (limits: string) => `Type a size from ${limits}.`,
+      show: "Show pictures",
+      showLine: "A new picture while you look · Nothing stored",
+      showChoices: [
+        { value: 5, label: "5 s" },
+        { value: 10, label: "10 s" },
+        { value: 30, label: "30 s" },
+        { value: 60, label: "1\u00a0min" },
+      ],
+      seconds: "seconds",
+      showLimits: "2 to 3600 seconds (1 hour)",
+      save: "Save pictures",
+      saveLine: (on: boolean) => `A Save this picture button${on ? "" : " · Nothing stored"}`,
+      timelapse: "Timelapse",
+      offLine: "Keeps pictures over time · Nothing stored",
+      holds: (n: number, size: string) => `${count(n, "picture")}, ${size}`,
+      stopped: "Stopped",
+      stoppedLine: {
+        limit: "Stopped: storage is full",
+        disk: "Stopped: the server's disk is nearly full",
+      },
+      howOften: "How often",
+      howOftenLine: "While the light is on",
+      howOftenChoices: [
+        { value: 60, label: "Every hour" },
+        { value: 180, label: "3 hours" },
+        { value: 1440, label: "Once a day" },
+      ],
+      minutes: "minutes",
+      howOftenLimits: "10 to 1440 minutes (1 day)",
+      keep: "Keep every picture for",
+      keepChoices: [
+        { value: 30, label: "30 days" },
+        { value: 90, label: "90 days" },
+      ],
+      days: "days",
+      keepLimits: "1 to 3650 days",
+      daily: "Then keep one a day",
+      dailyOn: "Older days keep one picture each",
+      dailyOff: "Older pictures are deleted",
+      askKeep: {
+        daily: (days: number) => `Keep only one picture a day after ${count(days, "day")}?`,
+        none: (days: number) => `Delete every picture older than ${count(days, "day")}?`,
+      },
+      askKeepHint: "Pictures you have now are deleted too, at the next daily clean-up.",
+      backups: "Put in backups",
+      backupsOff: "Not included: backups stay small",
+      backupsOn: (size: string, n: number) => `About ${size} more in your ${count(n, "backup")}`,
+      estimate: (size: string, days: number) => `About ${size} after ${count(days, "day")}`,
+      estimateAfter: (size: string) => `Then about ${size} more each day`,
+      server: "Server",
+      disk: (free: string, total: string) => `${free} free of ${total}`,
+      allCameras: "All cameras",
+      used: (used: string, limit: string) => `${used} of ${limit}`,
+      own: "Its own timelapse",
+      ownLine: "My camera makes its own timelapse",
+      ownLinked: "Opens the camera's page, outside Rhizel · Nothing stored",
+      addLink: "Add link",
+      open: "Open",
+      openName: "Open the camera's timelapse page",
+      changeLink: "Change link",
+      removeLink: "Remove link",
+      linkLabel: "Address of the camera's page",
+      linkHint: "The page on the camera's own computer where you watch its timelapse.",
+      linkNote: "Opens outside Rhizel. Nothing is stored here.",
+    },
+    storage: {
+      title: "Camera storage",
+      all: "All cameras together",
+      free: (size: string) => `${size} free on the server`,
+      cameraLine: (n: number, active: boolean) => `Timelapse · ${count(n, "picture")}${active ? "" : " · not in use"}`,
+      limit: "Limit for all cameras",
+      limitLine: "Timelapse pictures count. Saved photos don't.",
+      limitChoices: [
+        { value: 500, label: "500\u00a0MB" },
+        { value: 1024, label: "1\u00a0GB" },
+        { value: 2048, label: "2\u00a0GB" },
+        { value: 5120, label: "5\u00a0GB" },
+      ],
+      limitUnit: "GB",
+      limitLimits: "0.1 to 1024 GB (1 TB)",
+      atLimit: "At the limit",
+      actions: {
+        stop: { title: "Stop taking new pictures and tell me", sub: "Never deletes on its own" },
+        delete_oldest: { title: "Delete the oldest pictures to make room", sub: undefined },
+        warn: { title: "Only warn me and keep taking", sub: undefined },
+      },
+      askOldest: (size: string) => `Delete about ${size} of the oldest pictures?`,
+      askOldestHint: "The timelapses take more than this limit, so the oldest pictures of all cameras go first.",
+      floor: "Whatever you choose, it stops when the server has under 2 GB free.",
+      full: "Camera storage is full",
+      over: "Camera storage is over its limit",
+      diskFull: "The server's disk is nearly full",
+      stoppedSince: (iso: string) => `No new timelapse pictures since ${when(iso)}. Nothing was deleted.`,
+      deletingSince: (iso: string) => `Since ${when(iso)} the oldest timelapse pictures make room for new ones.`,
+      warnSince: (iso: string) => `Since ${when(iso)}. New timelapse pictures are still taken.`,
+      diskSince: (iso: string) =>
+        `No new timelapse pictures since ${when(iso)}, until 2 GB is free. Nothing was deleted.`,
+      freeUp: "Free up space",
+      changeLimit: "Change limit",
+      space: {
+        keep_daily: {
+          title: "Keep one picture a day",
+          ask: "Keep one picture a day?",
+          hint: "The other pictures are deleted.",
+        },
+        older_than_30: {
+          title: "Delete pictures older than 30 days",
+          ask: "Delete pictures older than 30 days?",
+          hint: "Newer pictures stay.",
+        },
+        all: {
+          title: "Delete the whole timelapse",
+          ask: "Delete the whole timelapse?",
+          hint: "Every timelapse picture of this camera is deleted.",
+        },
+      },
+      frees: (size: string) => `Frees about ${size}`,
+      freesAll: (size: string) => `Frees ${size}`,
+      nothing: "Nothing to free",
+      asksFirst: "Each one asks before it deletes.",
+      stays: "Photos you saved stay. This can't be undone.",
+      delete: "Delete",
+      freed: (n: number, size: string) => `Freed ${size}: ${count(n, "picture")} deleted.`,
+    },
+
     timelapse: {
       title: "Timelapse",
       many: "Timelapses",
-      keep: "Keep a timelapse",
-      line: "One picture each hour the light is on",
+      pace,
       since: (n: number, iso: string) => `${count(n, "picture")} since ${day(new Date(iso))}`,
-      kept: (n: number) => `Off. The ${n === 1 ? "picture is" : `${n} pictures are`} kept.`,
+      kept: (n: number) => `Disabled. The ${n === 1 ? "picture is" : `${n} pictures are`} kept`,
       unused: (n: number) => `Not in use. The ${n === 1 ? "picture is" : `${n} pictures are`} kept.`,
       watch: "Watch the timelapse",
       hours: (lights: { name: string; on_at: string; off_at: string }[]) =>
-        lights.length ? `Pictures are taken on the hour while ${lightList(lights)}.` : noLight,
+        lights.length ? `Pictures are taken while ${lightList(lights)}.` : noLight,
       noLightToo: "With no light on a schedule: 08:00 to 20:00.",
       next: (iso: string) => {
         const d = new Date(iso);
@@ -185,14 +325,18 @@ export const cameras = {
       pause: "Pause",
       modes: "Which pictures",
       day: "One a day",
-      hour: "Every hour",
+      hour: "Every picture",
       empty: "No pictures yet",
       first: (iso: string) => {
         const d = new Date(iso);
         if (d.getTime() <= Date.now()) return "The first picture is being taken now.";
         return `The first picture is taken ${isToday(d) ? "" : `on ${day(d)} `}at ${time.format(d)}.`;
       },
-      off: "Keep a timelapse is off.",
+      off: "Timelapse is disabled.",
+      full: {
+        limit: "Storage is full, so no pictures are being taken.",
+        disk: "The server's disk is nearly full, so no pictures are being taken.",
+      },
       noneComing: "No pictures are being taken.",
       offlineSub: "The timelapse needs a connection.",
       broken: "Couldn't load this picture",

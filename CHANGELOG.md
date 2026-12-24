@@ -2,6 +2,8 @@
 
 ## Coming next
 
+- Each camera has its own options: how often its picture refreshes, whether pictures can be saved, how often its timelapse takes one and how long it keeps them, whether they are in backups, and a link to a timelapse the camera makes itself. All timelapses together stay under a storage limit you set, and you can free up space per camera.
+
 ## 0.8.0 — 2026-12-24
 
 - Cameras: add a network camera that gives still pictures, see its newest picture with the time it was taken and save one as a photo of a plant, system, vessel or seed batch it looks at. Assistants can save a picture too.

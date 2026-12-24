@@ -66,6 +66,7 @@ export const backupRoutes: FastifyPluginAsyncZod = async (app) => {
     // released and activity logged, so whatever the browser does next sees it finished.
     (async () => {
       try {
+        await lock.deletesDone();
         const manifest = await writeBackup(db, config, inner, now);
         await record(db, { action: "backup.create", data: { how: "download", file: name, counts: manifest.counts } });
       } finally {

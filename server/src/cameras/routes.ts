@@ -3,6 +3,7 @@ import {
   CameraCreateSchema,
   CameraPatchSchema,
   CameraSaveSchema,
+  CameraSpaceSchema,
   CameraTestSchema,
   TimelapseQuerySchema,
   TimelapseSaveSchema,
@@ -54,7 +55,7 @@ export const cameraRoutes: FastifyPluginAsyncZod = async (app) => {
     cameras.connect(req.params.id, req.body),
   );
   app.patch("/api/equipment/:id/camera", { schema: { params: IdParams, body: CameraPatchSchema } }, async (req) =>
-    timelapse.set(req.params.id, req.body.timelapse),
+    cameras.setOptions(req.params.id, req.body),
   );
   app.get("/api/equipment/:id/camera/live", { schema: { params: IdParams } }, async (req) =>
     cameras.look(req.params.id),
@@ -89,6 +90,13 @@ export const cameraRoutes: FastifyPluginAsyncZod = async (app) => {
     },
   );
 
+  app.get("/api/cameras/storage", async () => timelapse.storage.view());
+  app.get("/api/equipment/:id/camera/space", { schema: { params: IdParams } }, async (req) =>
+    timelapse.storage.space(req.params.id),
+  );
+  app.post("/api/equipment/:id/camera/space", { schema: { params: IdParams, body: CameraSpaceSchema } }, async (req) =>
+    timelapse.storage.free(req.params.id, req.body.action),
+  );
   app.get("/api/cameras/timelapses", async () => timelapse.all());
   app.get("/api/equipment/:id/camera/timelapse", { schema: { params: IdParams } }, async (req) =>
     timelapse.summary(req.params.id),

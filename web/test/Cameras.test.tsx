@@ -85,7 +85,18 @@ function api(routes: Record<string, unknown>, test: () => Answer | null = () => 
   return calls;
 }
 
-const info = (state = "ok") => ({ state, error: null, last_picture_at: "2026-12-20T14:02:00Z" });
+const info = (state = "ok") => ({
+  state,
+  error: null,
+  last_picture_at: "2026-12-20T14:02:00Z",
+  show_every_s: 5,
+  save_pictures: true,
+  timelapse: false,
+  timelapse_every_min: 60,
+  keep_days: 90,
+  then_daily: true,
+  in_backups: false,
+});
 const camera = (over: Record<string, unknown> = {}) =>
   equipment({ kind: "camera", name: "Shelf camera", watts: null, hours_per_day: null, camera: info(), ...over });
 const frame = (id = "f1") => ({ id, at: "2026-12-20T14:02:05Z", current: true, url: `${BASE}/camera/frame/${id}` });
@@ -102,6 +113,7 @@ const detail = (over: Record<string, unknown> = {}) => ({
   ...info(),
   url: URL_A,
   login_kind: "none",
+  timelapse_link: null,
   sees: seen,
   ...over,
 });
@@ -377,7 +389,7 @@ describe("The camera card", () => {
   ])("says so when it is %s", async (state, title, action) => {
     card({ [`GET ${BASE}/camera/live`]: live({ state, frame: state === "waiting" ? null : frame() }) });
     expect(await screen.findByText(title)).toBeInTheDocument();
-    expect(screen.queryByText(S.every)).toBeNull();
+    expect(screen.queryByText(S.every(5))).toBeNull();
     expect(screen.queryByRole("button", { name: S.open("Shelf camera") })).toBeNull();
     if (action) expect(button(action)).toBeInTheDocument();
     else expect(screen.queryByRole("button", { name: S.tryNow })).toBeNull();
@@ -388,7 +400,7 @@ describe("The camera card", () => {
     card({ [`GET ${BASE}/camera/live`]: undefined });
     expect(await screen.findByText(S.failed)).toBeInTheDocument();
     expect(screen.queryByText(S.waiting)).toBeNull();
-    expect(screen.queryByText(S.every)).toBeNull();
+    expect(screen.queryByText(S.every(5))).toBeNull();
   });
 
   it("offers the login when the camera starts asking for one", async () => {
@@ -415,9 +427,9 @@ describe("The camera card", () => {
   it("says how often only while pictures come", async () => {
     card();
     expect(await screen.findByRole("button", { name: S.open("Shelf camera") })).toBeInTheDocument();
-    expect(screen.getByText(S.every)).toBeInTheDocument();
+    expect(screen.getByText(S.every(5))).toBeInTheDocument();
     act(() => reportUnreachable());
-    expect(screen.queryByText(S.every)).toBeNull();
+    expect(screen.queryByText(S.every(5))).toBeNull();
     expect(screen.queryByRole("button", { name: S.open("Shelf camera") })).toBeNull();
   });
 
@@ -426,12 +438,12 @@ describe("The camera card", () => {
     card({ [`GET ${BASE}/camera/live`]: live({ frame: old }) });
     const open = await screen.findByRole("button", { name: S.open("Shelf camera") });
     expect(screen.getByText(S.cardThen(old.at))).toBeInTheDocument();
-    expect(screen.getByText(S.checked)).toBeInTheDocument();
+    expect(screen.getByText(S.checked(5))).toBeInTheDocument();
     expect(screen.queryByText(S.cardNow)).toBeNull();
     await userEvent.click(open);
     const full = screen.getByRole("dialog", { name: "Shelf camera" });
     expect(within(full).getByText(S.time(old.at))).toBeInTheDocument();
-    expect(within(full).getByText(new RegExp(S.checked))).toBeInTheDocument();
+    expect(within(full).getByText(new RegExp(S.checked(5)))).toBeInTheDocument();
   });
 
   it("says in the full picture when Rhizel gives no answer", async () => {
@@ -444,7 +456,7 @@ describe("The camera card", () => {
     await userEvent.click(open);
     const full = screen.getByRole("dialog", { name: "Shelf camera" });
     expect(await within(full).findByText(S.failed)).toBeInTheDocument();
-    expect(within(full).queryByText(new RegExp(S.every))).toBeNull();
+    expect(within(full).queryByText(new RegExp(S.every(5)))).toBeNull();
   });
 
   it("says in the full picture that it is trying again", async () => {
@@ -459,7 +471,7 @@ describe("The camera card", () => {
     await userEvent.click(open);
     const full = screen.getByRole("dialog", { name: "Shelf camera" });
     expect(await within(full).findByText(new RegExp(S.retrying))).toBeInTheDocument();
-    expect(within(full).queryByText(new RegExp(S.every))).toBeNull();
+    expect(within(full).queryByText(new RegExp(S.every(5)))).toBeNull();
   });
 
   it("saves the picture on screen at the tap, with Undo", async () => {

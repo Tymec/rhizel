@@ -113,6 +113,8 @@ export const ACTIVITY_ACTIONS = [
   "equipment.update",
   "equipment.connect",
   "equipment.timelapse",
+  "equipment.camera_options",
+  "equipment.free_space",
   "equipment.retire",
   "equipment.restore",
   "equipment.delete",

@@ -9,6 +9,7 @@ import {
   type BackupManifest,
   BackupManifestSchema,
   CAMERA_LOGIN_KINDS,
+  CameraOptionsSchema,
   cameraUrlProblem,
   type RestoreReport,
   type SetUpAgain,
@@ -18,6 +19,7 @@ import {
 import { eq, getTableName, isNull, ne, sql } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import * as tar from "tar-stream";
+import { z } from "zod";
 import { record } from "../activity/record.js";
 import { isStillFile } from "../cameras/stills.js";
 import { clockNow } from "../clock.js";
@@ -147,13 +149,16 @@ function externalValid(tables: BackupData): boolean {
   );
 }
 
+/** A camera's options, named as its columns; an older backup has none or some. Its page link is shown as a link. */
+const StoredOptions = z.object(CameraOptionsSchema.partial().shape);
 /** A camera's address is asked for pictures later, so it passes the same check as a typed one. */
 const camerasValid = (tables: BackupData): boolean =>
   (tables.cameras ?? []).every(
     (c) =>
       typeof c.url === "string" &&
       cameraUrlProblem(c.url) === null &&
-      (CAMERA_LOGIN_KINDS as readonly unknown[]).includes(c.login_kind),
+      (CAMERA_LOGIN_KINDS as readonly unknown[]).includes(c.login_kind) &&
+      StoredOptions.safeParse(c).success,
   );
 
 /** A timelapse picture's row names its own file, never a grower's photo: thinning deletes these. */
@@ -441,7 +446,8 @@ const LOCAL_TABLES: [PgTable, string][] = [
   [s.notifyTarget, "id"],
   [s.pushDevice, "id"],
   [s.accessKey, "id"],
-  [s.notifyLog, "id"],
+  [s.notifyLog, "key"],
+  [s.cameraStillLeftover, "file"],
   [s.activity, "id"],
   [s.feedback, "id"],
 ];
