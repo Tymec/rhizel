@@ -6,6 +6,8 @@ Add one from a room: **Add › Equipment**, kind **Camera**. Type the address, c
 
 The addresses below are examples: change the IP address and the names to yours. These recipes follow each project's documentation; they are not a list of tested hardware.
 
+Any web server that offers the newest picture as a file works too, for example a computer that saves one every few minutes. Rhizel then shows when the picture was taken instead of "Now". For a timelapse the file must be renewed at least every 20 minutes. Give the address it ends up at: one that sends on from `http://` to `https://` is not followed.
+
 ## Home Assistant
 
 Any camera that Home Assistant already shows.

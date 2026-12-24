@@ -42,7 +42,9 @@ function Full({ camera, sees, target, onClose }: Props) {
     : live.isError
       ? S.retryingSoon
       : state === "ok"
-        ? S.every
+        ? picture.frame && !picture.frame.current
+          ? S.checked
+          : S.every
         : state === "login_refused" || state === "login_missing"
           ? S.notRetrying
           : state === "unreachable" || state === "not_a_picture"
@@ -58,7 +60,7 @@ function Full({ camera, sees, target, onClose }: Props) {
         size="wide"
         className="cam-full"
         title={camera.name}
-        sub={picture.frame && `${stale ? "" : `${S.cardNow} · `}${S.time(picture.frame.at)}`}
+        sub={picture.frame && `${stale || !picture.frame.current ? "" : `${S.cardNow} · `}${S.time(picture.frame.at)}`}
         closeLabel={strings.actions.close}
         onClose={onClose}
       >

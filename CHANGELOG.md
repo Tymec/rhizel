@@ -2,7 +2,7 @@
 
 ## Coming next
 
-- Cameras: add a network camera that gives still pictures, see its newest picture and save one as a photo of a plant, system, vessel or seed batch it looks at. Assistants can save a picture too.
+- Cameras: add a network camera that gives still pictures, see its newest picture with the time it was taken and save one as a photo of a plant, system, vessel or seed batch it looks at. Assistants can save a picture too.
 - A camera that announces itself over MQTT shows up in Add camera, ready to add with one tap.
 - A camera can keep a timelapse: one picture each hour the light is on, for 90 days, then one a day. Assistants can list the pictures by day.
 - Write notes on a seed batch: they sit on the batch's page, and every plant graduated from it links to them from its History. Assistants can add and read them too.

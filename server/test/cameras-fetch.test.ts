@@ -135,7 +135,7 @@ describe("connecting", () => {
         ? cam.jpeg(req, res)
         : res.writeHead(401, { "www-authenticate": 'Basic realm="cam"' }).end();
     const url = new URL(`http://cam.example:${cam.port}/snap.jpg`);
-    expect((await fetchBytes(url, PASSWORD, camNet)).length).toBeGreaterThan(100);
+    expect((await fetchBytes(url, PASSWORD, camNet)).bytes.length).toBeGreaterThan(100);
     // Both requests, the login's too, went to the one address looked up.
     expect(lookups).toBe(1);
     expect(cam.asked.map((a) => a.host)).toEqual([`cam.example:${cam.port}`, `cam.example:${cam.port}`]);
@@ -147,7 +147,7 @@ describe("connecting", () => {
     expect(await why(to("out"))).toBe("address_refused");
     expect(await why(to("meta"))).toBe("address_refused");
     expect(cam.asked).toEqual([]);
-    expect((await to("both")).length).toBeGreaterThan(100);
+    expect((await to("both")).bytes.length).toBeGreaterThan(100);
   });
 
   it("never follows a redirect", async () => {
@@ -317,7 +317,7 @@ describe("the login", () => {
           })
           .end();
       };
-      expect((await get("/snap.jpg?channel=1&q=a%20b", PASSWORD)).length).toBeGreaterThan(100);
+      expect((await get("/snap.jpg?channel=1&q=a%20b", PASSWORD)).bytes.length).toBeGreaterThan(100);
       expect(cam.asked).toHaveLength(2);
     });
 
@@ -330,7 +330,7 @@ describe("the login", () => {
       req.headers.authorization?.includes('nonce="n2"')
         ? cam.jpeg(req, res)
         : res.writeHead(401, ask(req.headers.authorization !== undefined)).end();
-    expect((await get("/", PASSWORD)).length).toBeGreaterThan(100);
+    expect((await get("/", PASSWORD)).bytes.length).toBeGreaterThan(100);
     expect(cam.asked).toHaveLength(3);
 
     cam.asked.length = 0;
@@ -397,5 +397,34 @@ describe("the picture", () => {
       .png()
       .toBuffer();
     expect(await why(toPicture(huge))).toBe("bad_image");
+  });
+});
+
+describe("when the picture was taken", () => {
+  const dated = (headers: Record<string, string>) => async () => {
+    const jpeg = await picture();
+    cam.handle = (_req, res) => {
+      res.sendDate = false;
+      res.writeHead(200, { "content-type": "image/jpeg", ...headers }).end(jpeg);
+    };
+    return (await get()).ageMs;
+  };
+  const DATE = "Thu, 24 Dec 2015 14:20:00 GMT";
+
+  it("is told by the camera's own clock, even a wrong one", async () => {
+    expect(await dated({ date: DATE, "last-modified": "Thu, 24 Dec 2015 14:10:00 GMT" })()).toBe(600_000);
+  });
+
+  it("isn't known without both times, or when they can't be right", async () => {
+    const modified = "Thu, 24 Dec 2015 14:10:00 GMT";
+    for (const headers of [
+      {},
+      { date: DATE },
+      { "last-modified": modified },
+      { date: DATE, "last-modified": "yesterday" },
+      { date: DATE, "last-modified": "Thu, 24 Dec 2015 14:20:01 GMT" },
+      { date: DATE, "last-modified": "Thu, 01 Jan 1970 00:00:00 GMT" },
+    ])
+      expect(await dated(headers as Record<string, string>)()).toBeNull();
   });
 });

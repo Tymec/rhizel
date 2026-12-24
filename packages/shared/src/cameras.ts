@@ -241,8 +241,10 @@ export type CameraInfo = {
 };
 export type CameraFrame = {
   id: string;
-  /** When it was taken. */
+  /** When it was taken: the camera's own word where it gives one, else when it was asked for. */
   at: string;
+  /** Taken within the last minute. */
+  current: boolean;
   /** Its image, while it is held (some minutes). */
   url: string;
 };

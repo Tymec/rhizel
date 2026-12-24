@@ -96,7 +96,9 @@ export function CameraCard({
       )
     : problem
       ? null
-      : S.every;
+      : picture.frame?.current
+        ? S.every
+        : S.checked;
   return (
     <section className="stack-tight cam-section" aria-label={camera.name} ref={ref}>
       {heading && (
@@ -118,7 +120,9 @@ export function CameraCard({
                     aria-label={S.open(camera.name)}
                     onClick={() => setFull(true)}
                   />
-                  <span className="cam-tag">{S.cardNow}</span>
+                  <span className="cam-tag">
+                    {picture.frame && !picture.frame.current ? S.cardThen(picture.frame.at) : S.cardNow}
+                  </span>
                 </>
               )}
             </>

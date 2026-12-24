@@ -4,7 +4,7 @@ import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { Cameras } from "../src/cameras/service.js";
 import { camera } from "../src/db/schema.js";
-import { type FakeCamera, fakeCamera, testNet } from "./cameraHelpers.js";
+import { type FakeCamera, fakeCamera, picture, testNet } from "./cameraHelpers.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, type TestApp } from "./helpers.js";
 
@@ -485,5 +485,48 @@ describe("among the other equipment", () => {
     const { id } = await add({ power: "fixed", watts: 6, hours_per_day: 24, in_use_since: "2026-01-01" });
     const { electricity } = await ok("GET", "/api/costs/summary?range=all");
     expect(electricity.find((e: { equipment_id: string }) => e.equipment_id === id)).toMatchObject({ watts: 6 });
+  });
+});
+
+describe("a camera that serves a file it renews now and then", () => {
+  /** The newest file: `color` says which picture, saved at `savedAt`. */
+  const serve = async (color: string, savedAt: number) => {
+    const jpeg = await picture(color);
+    cam.handle = (_req, res) =>
+      res.writeHead(200, { "content-type": "image/jpeg", "last-modified": new Date(savedAt).toUTCString() }).end(jpeg);
+  };
+  const ago = (iso: string) => Math.round((Date.now() - Date.parse(iso)) / 10_000) * 10;
+
+  it("dates the picture when it was saved, not when it was asked for", async () => {
+    const { id } = await add();
+    await serve("#a33", Date.now() - 600_000);
+    await sleep(FRESH + 20);
+    await live(id);
+    await sleep(FRESH + 20);
+    const old = await live(id);
+    expect([old.state, old.frame?.current, ago(old.frame!.at)]).toEqual(["ok", false, 600]);
+    // The same file again is the same picture.
+    await sleep(FRESH + 20);
+    expect((await live(id)).frame).toEqual(old.frame);
+    expect(cam.asked.length).toBeGreaterThan(1);
+
+    await serve("#33a", Date.now());
+    await sleep(FRESH + 20);
+    await live(id);
+    const renewed = await live(id);
+    expect(renewed.frame?.current).toBe(true);
+    expect(renewed.frame?.id).not.toBe(old.frame?.id);
+  });
+
+  it("doesn't believe a time that stays the same while the picture changes", async () => {
+    const { id } = await add();
+    const never = Date.now() - 30 * 86_400_000;
+    for (const color of ["#a33", "#33a"]) {
+      await serve(color, never);
+      await sleep(FRESH + 20);
+      await live(id);
+      await sleep(50);
+    }
+    expect((await live(id)).frame?.current).toBe(true);
   });
 });

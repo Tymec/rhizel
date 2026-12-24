@@ -88,7 +88,7 @@ function api(routes: Record<string, unknown>, test: () => Answer | null = () => 
 const info = (state = "ok") => ({ state, error: null, last_picture_at: "2026-12-20T14:02:00Z" });
 const camera = (over: Record<string, unknown> = {}) =>
   equipment({ kind: "camera", name: "Shelf camera", watts: null, hours_per_day: null, camera: info(), ...over });
-const frame = (id = "f1") => ({ id, at: "2026-12-20T14:02:05Z", url: `${BASE}/camera/frame/${id}` });
+const frame = (id = "f1") => ({ id, at: "2026-12-20T14:02:05Z", current: true, url: `${BASE}/camera/frame/${id}` });
 const live = (over: Record<string, unknown> = {}) => ({
   state: "ok",
   error: null,
@@ -419,6 +419,19 @@ describe("The camera card", () => {
     act(() => reportUnreachable());
     expect(screen.queryByText(S.every)).toBeNull();
     expect(screen.queryByRole("button", { name: S.open("Shelf camera") })).toBeNull();
+  });
+
+  it("shows when an older picture was taken instead of Now", async () => {
+    const old = { ...frame(), current: false };
+    card({ [`GET ${BASE}/camera/live`]: live({ frame: old }) });
+    const open = await screen.findByRole("button", { name: S.open("Shelf camera") });
+    expect(screen.getByText(S.cardThen(old.at))).toBeInTheDocument();
+    expect(screen.getByText(S.checked)).toBeInTheDocument();
+    expect(screen.queryByText(S.cardNow)).toBeNull();
+    await userEvent.click(open);
+    const full = screen.getByRole("dialog", { name: "Shelf camera" });
+    expect(within(full).getByText(S.time(old.at))).toBeInTheDocument();
+    expect(within(full).getByText(new RegExp(S.checked))).toBeInTheDocument();
   });
 
   it("says in the full picture when Rhizel gives no answer", async () => {

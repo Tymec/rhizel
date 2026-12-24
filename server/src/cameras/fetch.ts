@@ -108,27 +108,43 @@ async function readBody(res: IncomingMessage, maxBytes: number): Promise<Buffer>
   return Buffer.concat(chunks);
 }
 
+const HEADER_MAX_AGE_MS = 365 * 24 * 60 * 60_000;
+
+/**
+ * How long ago the camera says it took the picture, in ms: `Last-Modified` against the camera's own `Date`, so a
+ * camera with a wrong clock still gives the right age. Null when it doesn't say, or says something impossible.
+ */
+function ageOf(res: IncomingMessage): number | null {
+  const age = Date.parse(res.headers.date ?? "") - Date.parse(res.headers["last-modified"] ?? "");
+  return age >= 0 && age < HEADER_MAX_AGE_MS ? age : null;
+}
+
+export type Fetched = { bytes: Buffer; ageMs: number | null; lastModified: string | null };
+
 /** Certificate problems by Node's codes (self-signed, expired, another name, unknown issuer). */
 const isCertificate = (err: unknown) =>
   /CERT|SELF_SIGNED|UNABLE_TO_(GET|VERIFY)/.test(String((err as { code?: unknown } | null)?.code ?? ""));
 
 /**
- * One GET of a camera's address: the raw bytes, not yet known to be a picture. Fails with a CameraError only, so
- * nothing of the address, the login or the answer can end up in a message or a log. Never follows a redirect.
+ * One GET of a camera's address: the raw bytes, not yet known to be a picture, and how old the camera says they are.
+ * Fails with a CameraError only, so nothing of the address, the login or the answer can end up in a message or a log.
+ * Never follows a redirect.
  */
 export async function fetchBytes(
   url: URL,
   login: CameraLogin,
   net: CameraNet,
   { totalMs = TOTAL_MS, maxBytes = MAX_BYTES }: FetchLimits = {},
-): Promise<Buffer> {
+): Promise<Fetched> {
   const signal = AbortSignal.timeout(totalMs);
   let res: IncomingMessage | null = null;
   try {
     const at = await resolve(url, net, signal);
     res = await askWithLogin(url, at, login, signal);
     checkAnswer(res, maxBytes);
-    return await readBody(res, maxBytes);
+    const ageMs = ageOf(res);
+    const lastModified = ageMs === null ? null : res.headers["last-modified"]!;
+    return { bytes: await readBody(res, maxBytes), ageMs, lastModified };
   } catch (err) {
     if (err instanceof CameraError) throw err;
     throw new CameraError(isCertificate(err) ? "untrusted_certificate" : "unreachable");
