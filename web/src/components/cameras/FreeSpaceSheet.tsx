@@ -58,7 +58,7 @@ export function FreeSpaceSheet({ id, name, onClose }: { id: string; name: string
               <Row
                 key={a}
                 title={S.space[a].title}
-                sub={some ? S.frees(sizeText(v.frees[a].bytes)) : S.nothing}
+                sub={some ? (a === "all" ? S.freesAll : S.frees)(sizeText(v.frees[a].bytes)) : S.nothing}
                 dim={!some}
                 chevron={some}
                 onClick={
@@ -76,6 +76,7 @@ export function FreeSpaceSheet({ id, name, onClose }: { id: string; name: string
       ) : (
         !space.error && <Skeleton kind="rows" rows={3} />
       )}
+      {!asking && v && <p className="muted small">{S.asksFirst}</p>}
       {(free.error || space.error) && (
         <p className="form-error" role="alert">
           {free.error ? errorText(free.error) : loadErrorText(space.error)}

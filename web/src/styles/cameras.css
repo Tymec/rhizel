@@ -333,7 +333,7 @@
   border: 0;
 }
 
-.cam-options > * + * {
+.cam-options > * + *:not(.kit-row + .kit-row) {
   border-top: 1px solid var(--line);
 }
 
@@ -359,6 +359,16 @@
   gap: 4px;
 }
 
+/* Five choices fit a phone. */
+.cam-choice > * {
+  min-width: 0;
+}
+
+.cam-choice .segmented button {
+  min-height: var(--tap);
+  padding-inline: 4px;
+}
+
 .cam-bar-head {
   display: flex;
   flex-wrap: wrap;
@@ -371,6 +381,15 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.cam-custom .button-soft,
+.cam-own .button-soft {
+  width: auto;
+}
+
+.cam-options > b {
+  display: block;
 }
 
 .cam-custom input {
