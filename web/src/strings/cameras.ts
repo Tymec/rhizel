@@ -102,7 +102,9 @@ export const cameras = {
     otherSub: "Look for “snapshot” or “still image” in its manual",
 
     cardNow: "Now",
+    cardThen: (iso: string) => when(iso).replace(/^t/, "T"),
     every: "New picture every 5 seconds",
+    checked: "Checked for a new picture every 5 seconds",
     open: (name: string) => `Open ${name}`,
     pictureAlt: (name: string) => `Picture from ${name}`,
     waiting: "Waiting for the first picture",

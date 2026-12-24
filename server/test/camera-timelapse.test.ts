@@ -189,6 +189,25 @@ describe("taking a picture", () => {
     expect((await t.db.select().from(activity)).length).toBe(before);
   });
 
+  it("waits for a picture from this hour when the camera still serves an older one", async () => {
+    const { id } = await add(await room());
+    const saved = (minutesAgo: number): FakeCamera["handle"] => {
+      const time = new Date(Date.now() - minutesAgo * 60_000).toUTCString();
+      return (req, res) => {
+        res.setHeader("last-modified", time);
+        return cam.jpeg(req, res);
+      };
+    };
+    cam.handle = saved(9);
+    await tick("2026-06-10T10:05:00Z");
+    expect(await stills(id)).toEqual([]);
+    cam.handle = saved(2);
+    await sleep(RETRY + 50);
+    await tick("2026-06-10T10:12:00Z");
+    const [still] = await stills(id);
+    expect(still?.takenAt.toISOString().slice(0, 15)).toBe("2026-06-10T10:1");
+  });
+
   it("never asks a camera that refused its login, nor one without a login", async () => {
     const { id } = await add(await room(), {}, { login: LOGIN });
     cam.handle = refusing;

@@ -30,13 +30,15 @@ import { type ProcessedImage, processImage } from "../photos/process.js";
 import { storePhoto } from "../photos/service.js";
 import type { CameraNet } from "./address.js";
 import { CameraError } from "./error.js";
-import { type FetchLimits, fetchBytes } from "./fetch.js";
+import { type Fetched, type FetchLimits, fetchBytes } from "./fetch.js";
 import { toPicture } from "./picture.js";
 import { seenBy } from "./sees.js";
 
 type EquipmentRow = typeof equipment.$inferSelect;
 type CameraRow = typeof camera.$inferSelect;
-type Frame = { id: string; at: Date; jpeg: Buffer; heldSince: number };
+/** What a camera gave: `lastModified` and `ageMs` when it says when the picture was taken. */
+type Picture = Omit<Fetched, "bytes"> & { jpeg: Buffer };
+type Frame = { id: string; at: Date; jpeg: Buffer; heldSince: number; lastModified: string | null };
 type Failure = { reason: CameraErrorReason };
 
 /** Timers and caches run on real time (clock.ts); a picture's own time is the app's. Tests change these. */
@@ -54,6 +56,8 @@ const TIMING: CameraTiming = { freshMs: 4_000, retryMs: 60_000, holdMs: 10 * 60_
 /** All cameras' older pictures together. Each camera's newest is always held. */
 const MAX_HELD_BYTES = 32 * 1024 * 1024;
 const MAX_FETCHES = 4;
+/** A picture taken this recently is shown as the camera's view now. */
+const CURRENT_MS = 60_000;
 
 /** What is known of one connection, in memory only: gone after a restart, except a refused login (in its row). */
 type Live = {
@@ -63,6 +67,8 @@ type Live = {
   triedAt: number | null;
   /** Oldest first. */
   frames: Frame[];
+  /** It gave two different pictures the same time, so the time it gives means nothing. */
+  wrongTimes: boolean;
   inFlight: Promise<void> | null;
 };
 
@@ -128,11 +134,12 @@ export class Cameras {
   // ------------------------------------------------------------------------------------------ asking a camera
 
   /** One picture, whoever asks: at most MAX_FETCHES at a time. */
-  private async picture(url: string, login: CameraLogin): Promise<Buffer> {
+  private async picture(url: string, login: CameraLogin): Promise<Picture> {
     if (this.running >= MAX_FETCHES) await new Promise<void>((go) => this.queue.push(go));
     else this.running++;
     try {
-      return await toPicture(await fetchBytes(new URL(url), login, this.opts.net, this.opts.limits));
+      const { bytes, ...time } = await fetchBytes(new URL(url), login, this.opts.net, this.opts.limits);
+      return { jpeg: await toPicture(bytes), ...time };
     } finally {
       const next = this.queue.shift();
       if (next) next();
@@ -149,6 +156,7 @@ export class Cameras {
       failure: row.refusedAt ? { reason: "login_refused" } : null,
       triedAt: null,
       frames: [],
+      wrongTimes: false,
       inFlight: null,
     };
     this.live.set(row.equipmentId, fresh);
@@ -161,9 +169,19 @@ export class Cameras {
     return { state: live.frames.length ? "ok" : "waiting", error: null };
   }
 
-  private addFrame(live: Live, jpeg: Buffer) {
+  /** Dated when the camera says it was taken, which can be long before it was asked for; else now. */
+  private addFrame(live: Live, { jpeg, ageMs, lastModified }: Picture) {
     live.failure = null;
-    live.frames.push({ id: randomBytes(12).toString("hex"), at: clockNow(), jpeg, heldSince: Date.now() });
+    const newest = live.frames.at(-1);
+    if (lastModified && newest?.lastModified === lastModified && !live.wrongTimes) {
+      if (newest.jpeg.equals(jpeg)) {
+        newest.heldSince = Date.now();
+        return;
+      }
+      live.wrongTimes = true;
+    }
+    const at = new Date(clockNow().getTime() - (live.wrongTimes ? 0 : (ageMs ?? 0)));
+    live.frames.push({ id: randomBytes(12).toString("hex"), at, jpeg, heldSince: Date.now(), lastModified });
     this.trim();
   }
 
@@ -309,7 +327,12 @@ export class Cameras {
       error,
       message: error && CAMERA_ERROR_MESSAGES[error],
       frame: newest
-        ? { id: newest.id, at: newest.at.toISOString(), url: `/api/equipment/${id}/camera/frames/${newest.id}` }
+        ? {
+            id: newest.id,
+            at: newest.at.toISOString(),
+            current: clockNow().getTime() - newest.at.getTime() < CURRENT_MS,
+            url: `/api/equipment/${id}/camera/frames/${newest.id}`,
+          }
         : null,
       retry_at: retries ? new Date(live.triedAt! + this.timing.retryMs).toISOString() : null,
     };
@@ -361,14 +384,14 @@ export class Cameras {
     const login = this.pickLogin(input.url, input.login, saved);
     const same = saved && keyOf({ url: input.url, ...loginColumns(login) }) === keyOf(saved) ? saved : null;
     try {
-      const jpeg = await this.picture(input.url, login);
+      const picture = await this.picture(input.url, login);
       if (same) {
         const live = this.entry(same);
-        this.addFrame(live, jpeg);
+        this.addFrame(live, picture);
         live.triedAt = Date.now();
         await this.markRefused(same, false);
       }
-      return jpeg;
+      return picture.jpeg;
     } catch (err) {
       if (same) {
         const live = this.entry(same);
@@ -380,17 +403,17 @@ export class Cameras {
   }
 
   /** The picture that proved a connection is the first one shown. */
-  private seed(row: CameraRow, jpeg: Buffer) {
+  private seed(row: CameraRow, picture: Picture) {
     this.forget(row.equipmentId);
     const live = this.entry(row);
-    this.addFrame(live, jpeg);
+    this.addFrame(live, picture);
     live.triedAt = Date.now();
   }
 
   /** Adds a camera. It is asked once here, so nothing is saved that doesn't give a picture. */
   async create(input: CameraCreate, today: string): Promise<EquipmentView> {
     const { connection, ...fields } = input;
-    const jpeg = await this.picture(connection.url, connection.login);
+    const picture = await this.picture(connection.url, connection.login);
     const { id, row } = await this.db.transaction(async (tx) => {
       const made = await createEquipment(tx, { ...fields, kind: "camera" }, today);
       const [row] = await tx
@@ -405,7 +428,7 @@ export class Cameras {
       if (connection.timelapse) await recordTimelapse(tx, { ...made, locationId: made.location_id }, true);
       return { id: made.id, row: row! };
     });
-    this.seed(row, jpeg);
+    this.seed(row, picture);
     return getEquipment(this.db, id);
   }
 
@@ -414,7 +437,7 @@ export class Cameras {
     await this.equipmentRow(this.db, id);
     const saved = await this.rowOf(this.db, id);
     const login = this.pickLogin(input.url, input.login, saved);
-    const jpeg = await this.picture(input.url, login);
+    const picture = await this.picture(input.url, login);
     const row = await this.db.transaction(async (tx) => {
       const [device] = await tx.select().from(equipment).where(eq(equipment.id, id)).for("update");
       if (!device) throw new NotFoundError(EQUIPMENT_MESSAGES.noEquipment);
@@ -435,7 +458,7 @@ export class Cameras {
       if (timelapse !== (before?.timelapse ?? false)) await recordTimelapse(tx, device, timelapse);
       return row!;
     });
-    this.seed(row, jpeg);
+    this.seed(row, picture);
     return getEquipment(this.db, id);
   }
 
