@@ -1208,8 +1208,18 @@ export const camera = pgTable(
     username: text("username"),
     secret: text("secret"),
     refusedAt: ts("refused_at"),
-    /** Keep a picture every hour the light is on (camera_still). */
+    /** Its options (CameraOptions). `timelapse`: keep a picture every `timelapse_every_min` while the light is on. */
     timelapse: boolean("timelapse").notNull().default(false),
+    showEveryS: integer("show_every_s").notNull().default(5),
+    savePictures: boolean("save_pictures").notNull().default(false),
+    timelapseEveryMin: integer("timelapse_every_min").notNull().default(60),
+    /** Days every picture is kept; after them one a day (`then_daily`) or none. */
+    keepDays: integer("keep_days").notNull().default(90),
+    thenDaily: boolean("then_daily").notNull().default(true),
+    /** Off: backups leave its camera_still rows and files out. */
+    inBackups: boolean("in_backups").notNull().default(false),
+    /** A page of the camera's own, only shown as a link. */
+    timelapseLink: text("timelapse_link"),
     createdAt: createdAt(),
     updatedAt: ts("updated_at").notNull().defaultNow().$defaultFn(appNow),
   },
@@ -1217,12 +1227,16 @@ export const camera = pgTable(
     check("camera_login_kind_check", oneOf(t.loginKind, CAMERA_LOGIN_KINDS)),
     check("camera_login_check", sql`${t.loginKind} = 'password' or ${t.username} is null`),
     check("camera_secret_check", sql`${t.loginKind} <> 'none' or ${t.secret} is null`),
+    check("camera_show_every_check", sql`${t.showEveryS} between 2 and 3600`),
+    check("camera_timelapse_every_check", sql`${t.timelapseEveryMin} between 10 and 1440`),
+    check("camera_keep_days_check", sql`${t.keepDays} between 1 and 3650`),
   ],
 );
 
 /**
- * A camera's timelapse: one picture for each hour (`hour_at`, a full UTC hour), its file in the photos folder under
- * `stills/`. Apart from ordinary photos: thinned to one a day after 90 days, and gone with the camera.
+ * A camera's timelapse: one picture for each step of its interval, `hour_at` being the step's time (a full hour while
+ * it is hourly), its file in the photos folder under `stills/`. Apart from ordinary photos: thinned out after
+ * `keep_days`, and gone with the camera.
  */
 export const cameraStill = pgTable(
   "camera_still",
@@ -1240,6 +1254,13 @@ export const cameraStill = pgTable(
   },
   (t) => [uniqueIndex("camera_still_hour_idx").on(t.equipmentId, t.hourAt)],
 );
+
+/**
+ * Files under `stills/` that no camera_still row has, or has yet: written down in the transaction that deletes the row,
+ * or before a new file is written, and struck off once the file is gone or its row is in. What a crash leaves here is
+ * removed later. This instance's own, like the notify log: in no export or backup.
+ */
+export const cameraStillLeftover = pgTable("camera_still_leftover", { file: text("file").primaryKey() });
 
 export const equipmentServes = pgTable(
   "equipment_serves",

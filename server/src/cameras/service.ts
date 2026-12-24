@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import {
   CAMERA_ERROR_MESSAGES,
   CAMERA_MESSAGES,
+  CAMERA_OPTION_DEFAULTS,
   CAMERA_STATE_AFTER,
   type CameraConnection,
   type CameraCreate,
@@ -12,15 +13,17 @@ import {
   type CameraLogin,
   type CameraLoginEdit,
   type CameraLoginKind,
+  type CameraPatch,
   type CameraSave,
   type CameraState,
   type CameraTest,
   EQUIPMENT_MESSAGES,
   type EquipmentView,
+  type CameraOptions as Options,
   type Photo,
 } from "@rhizel/shared";
 import { eq, inArray } from "drizzle-orm";
-import { record } from "../activity/record.js";
+import { changes, record } from "../activity/record.js";
 import { clockNow } from "../clock.js";
 import type { Db, Executor, Tx } from "../db/client.js";
 import { camera, equipment } from "../db/schema.js";
@@ -43,8 +46,8 @@ type Failure = { reason: CameraErrorReason };
 
 /** Timers and caches run on real time (clock.ts); a picture's own time is the app's. Tests change these. */
 export type CameraTiming = {
-  /** A picture this young is shown to everyone who asks. */
-  freshMs: number;
+  /** A picture this young is shown to everyone who asks: a little less than the camera's own interval by default. */
+  freshMs: number | null;
   /** After a failure, how long until it is asked again by itself. */
   retryMs: number;
   /** How long an older picture can still be saved. */
@@ -52,12 +55,14 @@ export type CameraTiming = {
   /** With a picture to show, how long a viewer waits for a slow camera. */
   patienceMs: number;
 };
-const TIMING: CameraTiming = { freshMs: 4_000, retryMs: 60_000, holdMs: 10 * 60_000, patienceMs: 2_500 };
+const TIMING: CameraTiming = { freshMs: null, retryMs: 60_000, holdMs: 10 * 60_000, patienceMs: 2_500 };
 /** All cameras' older pictures together. Each camera's newest is always held. */
 const MAX_HELD_BYTES = 32 * 1024 * 1024;
 const MAX_FETCHES = 4;
 /** A picture taken this recently is shown as the camera's view now. */
 const CURRENT_MS = 60_000;
+/** Who asks for a picture now (Try now, the assistant's) gets none older than this, however slow the interval. */
+const SOON_MS = 4_000;
 
 /** What is known of one connection, in memory only: gone after a restart, except a refused login (in its row). */
 type Live = {
@@ -82,6 +87,7 @@ function loginOf(row: CameraRow): CameraLogin | null {
   return row.username ? { kind: "password", username: row.username, password: row.secret } : null;
 }
 
+const OPTIONS = Object.keys(CAMERA_OPTION_DEFAULTS) as (keyof Options)[];
 const loginColumns = (login: CameraLogin) => ({
   loginKind: login.kind,
   username: login.kind === "password" ? login.username : null,
@@ -93,8 +99,34 @@ const keyOf = (row: Pick<CameraRow, "url" | "loginKind" | "username" | "secret">
     .update(JSON.stringify([row.url, row.loginKind, row.username, row.secret]))
     .digest("hex");
 
+const optionsOf = (row: CameraRow): Options => ({
+  show_every_s: row.showEveryS,
+  save_pictures: row.savePictures,
+  timelapse: row.timelapse,
+  timelapse_every_min: row.timelapseEveryMin,
+  keep_days: row.keepDays,
+  then_daily: row.thenDaily,
+  in_backups: row.inBackups,
+  timelapse_link: row.timelapseLink,
+});
+const optionColumns = (o: Options) => ({
+  showEveryS: o.show_every_s,
+  savePictures: o.save_pictures,
+  timelapse: o.timelapse,
+  timelapseEveryMin: o.timelapse_every_min,
+  keepDays: o.keep_days,
+  thenDaily: o.then_daily,
+  inBackups: o.in_backups,
+  timelapseLink: o.timelapse_link,
+});
+/** The options with what `given` says, a field left out as it was. */
+const withOptions = (o: Options, given: CameraPatch): Options => ({
+  ...o,
+  ...Object.fromEntries(Object.entries(given).filter(([, v]) => v !== undefined)),
+});
+
 /** The timelapse switch in Activity; its single pictures aren't recorded. */
-export const recordTimelapse = (
+const recordTimelapse = (
   tx: Executor,
   device: Pick<EquipmentRow, "id" | "name" | "locationId">,
   on: boolean,
@@ -229,9 +261,13 @@ export class Cameras {
   /**
    * Asks the camera again when it is time: not while the newest picture is fresh, once a minute after a failure (at
    * once with `now`), never after a refused login. Everyone who asks meanwhile waits for the same answer. A picture
-   * older than `notBefore` is never fresh.
+   * older than `notBefore` is never fresh, nor one older than SOON_MS with `soon`.
    */
-  private async refresh(row: CameraRow, live: Live, now = false, notBefore?: Date): Promise<void> {
+  private async refresh(
+    row: CameraRow,
+    live: Live,
+    { now = false, soon = now, notBefore }: { now?: boolean; soon?: boolean; notBefore?: Date } = {},
+  ): Promise<void> {
     if (live.inFlight) return live.inFlight;
     const login = loginOf(row);
     const { state } = this.stateOf(row, live);
@@ -239,7 +275,7 @@ export class Cameras {
     const since = live.triedAt === null ? Number.POSITIVE_INFINITY : Date.now() - live.triedAt;
     const newest = live.frames.at(-1);
     const stale = !!notBefore && !!newest && newest.at < notBefore;
-    if (live.failure ? !now && since < this.timing.retryMs : !stale && since < this.timing.freshMs) return;
+    if (live.failure ? !now && since < this.timing.retryMs : !stale && since < this.freshMs(row, soon)) return;
     live.inFlight = (async () => {
       try {
         this.addFrame(live, await this.picture(row.url, login));
@@ -251,6 +287,12 @@ export class Cameras {
       }
     })();
     return live.inFlight;
+  }
+
+  /** A viewer asks every `show_every_s`: a second less, so each asking brings a new picture. */
+  private freshMs(row: CameraRow, soon: boolean): number {
+    const fresh = this.timing.freshMs ?? Math.max(1_000, row.showEveryS * 1_000 - 1_000);
+    return soon ? Math.min(fresh, SOON_MS) : fresh;
   }
 
   /** Drops what is held of a camera that is no longer in use. */
@@ -283,7 +325,8 @@ export class Cameras {
 
   info(row: CameraRow): CameraInfo {
     const live = this.entry(row);
-    return { ...this.stateOf(row, live), last_picture_at: live.frames.at(-1)?.at.toISOString() ?? null };
+    const last = live.frames.at(-1)?.at.toISOString() ?? null;
+    return { ...this.stateOf(row, live), last_picture_at: last, ...optionsOf(row) };
   }
 
   /** For equipment views: never asks a camera. */
@@ -300,7 +343,6 @@ export class Cameras {
       ...this.info(row),
       url: row.url,
       login_kind: row.loginKind as CameraLoginKind,
-      timelapse: row.timelapse,
       sees: await seenBy(this.db, device),
     };
   }
@@ -309,7 +351,7 @@ export class Cameras {
   async look(id: string, now = false): Promise<CameraLive> {
     const { row } = await this.inUse(this.db, id);
     const live = this.entry(row);
-    const asked = this.refresh(row, live, now);
+    const asked = this.refresh(row, live, { now });
     if (live.frames.length && !now) {
       let timer: NodeJS.Timeout | undefined;
       const patience = new Promise<void>((done) => {
@@ -330,7 +372,7 @@ export class Cameras {
         ? {
             id: newest.id,
             at: newest.at.toISOString(),
-            current: clockNow().getTime() - newest.at.getTime() < CURRENT_MS,
+            current: clockNow().getTime() - newest.at.getTime() < Math.max(CURRENT_MS, (row.showEveryS + 30) * 1_000),
             url: `/api/equipment/${id}/camera/frames/${newest.id}`,
           }
         : null,
@@ -346,7 +388,7 @@ export class Cameras {
     const row = await this.rowOf(this.db, id);
     if (!row) return null;
     const live = this.entry(row);
-    await this.refresh(row, live, false, since);
+    await this.refresh(row, live, { notBefore: since });
     const newest = live.frames.at(-1);
     return newest && !live.failure && newest.at >= since ? newest : null;
   }
@@ -413,19 +455,16 @@ export class Cameras {
   /** Adds a camera. It is asked once here, so nothing is saved that doesn't give a picture. */
   async create(input: CameraCreate, today: string): Promise<EquipmentView> {
     const { connection, ...fields } = input;
-    const picture = await this.picture(connection.url, connection.login);
+    const { url, login, ...given } = connection;
+    const options = withOptions(CAMERA_OPTION_DEFAULTS, given);
+    const picture = await this.picture(url, login);
     const { id, row } = await this.db.transaction(async (tx) => {
       const made = await createEquipment(tx, { ...fields, kind: "camera" }, today);
       const [row] = await tx
         .insert(camera)
-        .values({
-          equipmentId: made.id,
-          url: connection.url,
-          ...loginColumns(connection.login),
-          timelapse: connection.timelapse ?? false,
-        })
+        .values({ equipmentId: made.id, url, ...loginColumns(login), ...optionColumns(options) })
         .returning();
-      if (connection.timelapse) await recordTimelapse(tx, { ...made, locationId: made.location_id }, true);
+      if (options.timelapse) await recordTimelapse(tx, { ...made, locationId: made.location_id }, true);
       return { id: made.id, row: row! };
     });
     this.seed(row, picture);
@@ -462,6 +501,35 @@ export class Cameras {
     return getEquipment(this.db, id);
   }
 
+  /** Changes some of a camera's options. Never asks the camera; its pictures stay. */
+  async setOptions(id: string, patch: CameraPatch): Promise<CameraDetail> {
+    await this.equipmentRow(this.db, id);
+    await this.db.transaction(async (tx) => {
+      const [device] = await tx.select().from(equipment).where(eq(equipment.id, id)).for("share");
+      const [row] = await tx.select().from(camera).where(eq(camera.equipmentId, id)).for("update");
+      if (!device || !row) throw new NotFoundError(CAMERA_MESSAGES.notConnected);
+      const before = optionsOf(row);
+      const after = withOptions(before, patch);
+      const { timelapse, ...diff } = changes(before, after, OPTIONS) ?? {};
+      // The page's address isn't for Activity, which every assistant can read.
+      if (diff.timelapse_link) diff.timelapse_link = [!!before.timelapse_link, !!after.timelapse_link];
+      if (!timelapse && !Object.keys(diff).length) return;
+      await tx
+        .update(camera)
+        .set({ ...optionColumns(after), updatedAt: clockNow() })
+        .where(eq(camera.equipmentId, id));
+      if (timelapse) await recordTimelapse(tx, device, after.timelapse);
+      if (Object.keys(diff).length)
+        await record(tx, {
+          action: "equipment.camera_options",
+          target: { type: "equipment", id, label: device.name },
+          placeId: device.locationId,
+          data: { changes: diff },
+        });
+    });
+    return this.detail(id);
+  }
+
   // ------------------------------------------------------------------------------------------ saving a picture
 
   /**
@@ -481,7 +549,8 @@ export class Cameras {
     save: Pick<CameraSave, "target" | "caption">,
     written: string[] = [],
   ): Promise<Photo> {
-    const { device } = await this.inUse(ex, id);
+    const { device, row } = await this.inUse(ex, id);
+    if (!row.savePictures) throw new ConflictError(CAMERA_MESSAGES.saveOff);
     if (!picture) throw pictureGone();
     return this.saveOn(ex, device, picture, save, written);
   }
@@ -509,10 +578,11 @@ export class Cameras {
   /** For the assistant: a fresh picture under the same limits as the app's, saved at once. */
   async saveFresh(id: string, save: Pick<CameraSave, "target" | "caption">): Promise<Photo> {
     const { device, row } = await this.inUse(this.db, id);
+    if (!row.savePictures) throw new ConflictError(CAMERA_MESSAGES.saveOff);
     if (!(await seenBy(this.db, device)).some((s) => s.type === save.target.type && s.id === save.target.id))
       throw invalid(CAMERA_MESSAGES.notSeen);
     const live = this.entry(row);
-    await this.refresh(row, live);
+    await this.refresh(row, live, { soon: true });
     const { state, error } = this.stateOf(row, live);
     const newest = live.frames.at(-1);
     if (error) throw new CameraError(error);

@@ -90,7 +90,7 @@ export function registerPhotoTools(server: McpServer, { db, config, photoTickets
     {
       title: "Save camera picture",
       description:
-        "Take a picture with one of the grower's cameras (equipment of kind camera, ids from list_equipment) and keep it as a photo of one thing the camera looks at (exactly one id): a plant, a system, a vessel, or a seed batch in a vessel it looks at. It's the camera's picture of now, or one a few seconds old. A camera that didn't answer is asked again once a minute at most, and one that refused its login not until the grower fixes it in the app: tell them instead of trying again. The answer is the stored photo; the image never goes through you.",
+        "Take a picture with one of the grower's cameras (equipment of kind camera, ids from list_equipment) and keep it as a photo of one thing the camera looks at (exactly one id): a plant, a system, a vessel, or a seed batch in a vessel it looks at. It's the camera's picture of now, or one a few seconds old. A camera that didn't answer is asked again once a minute at most, and one that refused its login not until the grower fixes it in the app: tell them instead of trying again. It is refused for a camera whose save_pictures is off (list_equipment); only the grower switches that on, in the app. The answer is the stored photo; the image never goes through you.",
       inputSchema: {
         camera_id: z.uuid(),
         plant_id: z.uuid().optional(),
@@ -124,7 +124,7 @@ export function registerPhotoTools(server: McpServer, { db, config, photoTickets
     {
       title: "List photos",
       description:
-        "Photos newest first, at most one filter: a kind, or one plant, seed batch, system, vessel, node or shelf product (a plant's photos include its notes' and health issues' photos, a batch's its notes'). Node and product photos come only by their id: they aren't in the unfiltered list, as in the app's Gallery. camera_id lists that camera's timelapse instead (the pictures it takes by itself every hour the light is on, if the grower turned that on in the app): the one nearest noon of each day, or with day every picture of that day. Each has its caption, when it was taken, what it belongs to, and moved_from. Page with before = the answer's next. Only lists: adding is add_photo; captions and deleting stay in the app.",
+        "Photos newest first, at most one filter: a kind, or one plant, seed batch, system, vessel, node or shelf product (a plant's photos include its notes' and health issues' photos, a batch's its notes'). Node and product photos come only by their id: they aren't in the unfiltered list, as in the app's Gallery. camera_id lists that camera's timelapse instead (the pictures it takes by itself while the light is on, every hour or as the grower set it, if the grower turned that on in the app): the one nearest noon of each day, or with day every picture of that day. Each has its caption, when it was taken, what it belongs to, and moved_from. Page with before = the answer's next. Only lists: adding is add_photo; captions and deleting stay in the app.",
       inputSchema: {
         plant_id: z.uuid().optional(),
         batch_id: z.uuid().optional(),

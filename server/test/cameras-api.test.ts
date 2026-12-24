@@ -49,7 +49,13 @@ const add = async (extra: object = {}, login: object = NONE): Promise<EquipmentV
   const made = await ok(
     "POST",
     "/api/cameras",
-    { location_id: await room(), name: "Shelf camera", power: "none", connection: { url: url(), login }, ...extra },
+    {
+      location_id: await room(),
+      name: "Shelf camera",
+      power: "none",
+      connection: { url: url(), login, save_pictures: true },
+      ...extra,
+    },
     201,
   );
   cam.asked.length = 0;

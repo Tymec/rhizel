@@ -19,7 +19,7 @@ import { makeTick } from "../src/notify/scheduler.js";
 import { readTarGz, sink, writeTarGz } from "./backupHelpers.js";
 import { type FakeCamera, fakeCamera, testNet } from "./cameraHelpers.js";
 import { careApi } from "./careHelpers.js";
-import { makeTestApp, type TestApp } from "./helpers.js";
+import { makeTestApp, ROOMY, type TestApp } from "./helpers.js";
 import { makeKey, mcpClient } from "./mcpClient.js";
 
 const RETRY = 300;
@@ -138,7 +138,8 @@ describe("taking a picture", () => {
     await tick("2026-06-10T10:02:00Z");
     // A restart: nothing is held in memory.
     const { db, config, backupLock: lock } = t.app;
-    const fresh = () => new Timelapse({ db, config, lock, cameras: new Cameras(db, config.photoDir, cameras) });
+    const fresh = () =>
+      new Timelapse({ ...ROOMY, db, config, lock, cameras: new Cameras(db, config.photoDir, cameras) });
     await tick("2026-06-10T10:03:00Z", fresh());
     expect(cam.asked).toHaveLength(1);
     const [row, ...more] = await stills(id);
@@ -203,7 +204,8 @@ describe("taking a picture", () => {
     expect(await stills(id)).toEqual([]);
     cam.handle = saved(2);
     await sleep(RETRY + 50);
-    await tick("2026-06-10T10:12:00Z");
+    // Half a minute in: the camera's times are in whole seconds, so the picture's own can be one earlier.
+    await tick("2026-06-10T10:12:30Z");
     const [still] = await stills(id);
     expect(still?.takenAt.toISOString().slice(0, 15)).toBe("2026-06-10T10:1");
   });
@@ -218,7 +220,7 @@ describe("taking a picture", () => {
     const { db, config, backupLock: lock } = t.app;
     await tick("2026-06-10T10:05:00Z");
     await tick("2026-06-10T11:01:00Z");
-    const restarted = new Timelapse({ db, config, lock, cameras: new Cameras(db, config.photoDir, cameras) });
+    const restarted = new Timelapse({ ...ROOMY, db, config, lock, cameras: new Cameras(db, config.photoDir, cameras) });
     await tick("2026-06-10T12:01:00Z", restarted);
     expect(cam.asked).toEqual([]);
     expect(await summary(id)).toMatchObject({ on: true, count: 0, next_at: null });
@@ -385,7 +387,7 @@ describe("old days", () => {
 
     // 90 days back from 1 August is 3 May.
     const { db, config, backupLock: lock } = t.app;
-    const fresh = new Timelapse({ db, config, lock, cameras: t.app.cameras });
+    const fresh = new Timelapse({ ...ROOMY, db, config, lock, cameras: t.app.cameras });
     // Not while a backup reads the files; the next tick does it.
     await tick("2026-08-01T10:29:00Z", fresh).finally(lock.take("backup"));
     expect(await stills(id)).toHaveLength(8);
@@ -560,7 +562,7 @@ describe("a backup", () => {
   afterAll(async () => rm(work, { recursive: true, force: true }));
 
   it("brings the pictures back, refuses a row naming another file, and older ones have none", async () => {
-    const { id } = await add(await room());
+    const { id } = await add(await room(), {}, { in_backups: true });
     const still = await put(id, "2026-07-01T10:00:00Z");
     const out = sink();
     await writeBackup(t.db, t.app.config, out.stream);

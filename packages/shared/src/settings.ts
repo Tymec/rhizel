@@ -1,5 +1,6 @@
 import { StatusLightColorsSchema } from "@rhizel/protocol";
 import { z } from "zod";
+import { CAMERA_STORAGE_ACTIONS, CAMERA_STORAGE_DEFAULT_MB, CAMERA_STORAGE_LIMITS } from "./cameras.js";
 import { isCurrency } from "./currencies.js";
 import { TDS_FACTOR_DEFAULT, TDS_FACTOR_MAX, TDS_FACTOR_MIN } from "./nodes.js";
 import { HHMM, QuietHoursSchema } from "./notify.js";
@@ -70,6 +71,10 @@ export const SettingsSchema = z.object({
   light_display: z.enum(LIGHT_DISPLAYS),
   /** Suggest a plant's dry level from how dry the pot read when it was watered. */
   suggest_dry_levels: z.boolean(),
+  /** The most all cameras' timelapses take together, in MB of 1024 x 1024 bytes. */
+  camera_storage_mb: z.number().int().min(CAMERA_STORAGE_LIMITS.min).max(CAMERA_STORAGE_LIMITS.max),
+  /** What happens at that limit. */
+  camera_storage_full: z.enum(CAMERA_STORAGE_ACTIONS),
   /** Away mode: care reminders pause through `until`, both days in the app's time zone. Set on /api/away only. */
   away: z.object({ from: z.iso.date(), until: z.iso.date() }).nullable(),
 });
@@ -112,5 +117,7 @@ export const SETTINGS_DEFAULTS: Omit<Settings, "timezone"> = {
   extras: { costs: true, supplies: true, nodes: true, assistants: true },
   light_display: "lux",
   suggest_dry_levels: true,
+  camera_storage_mb: CAMERA_STORAGE_DEFAULT_MB,
+  camera_storage_full: "stop",
   away: null,
 };

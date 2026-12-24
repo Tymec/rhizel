@@ -96,6 +96,8 @@ export const CAMERA_MESSAGES = {
   badPassword: "A password can't have control characters",
   badToken: "A token has no spaces or special characters",
   noStill: "That picture is no longer in the timelapse",
+  saveOff: "Saving pictures is switched off for this camera. Switch it on in the camera's options",
+  noChange: "Give at least one option to change",
 } as const;
 
 /** The one global this package needs that every browser and Node have (it is built without either's types). */
@@ -131,6 +133,55 @@ export const CameraUrlSchema = z
     url.hash = "";
     return url.href;
   });
+
+/** The page where a camera's own timelapse is watched: only kept and shown, never asked. `#` parts stay. */
+export const PageLinkSchema = z
+  .string()
+  .trim()
+  .superRefine((raw, ctx) => {
+    const message = cameraUrlProblem(raw);
+    if (message) ctx.addIssue({ code: "custom", message });
+  })
+  .transform((raw) => (cameraUrlProblem(raw) ? raw : new URL(raw).href));
+
+/** Seconds between pictures while someone looks: the choices offered, and the limits of another one. */
+export const SHOW_EVERY_S = [5, 10, 30, 60] as const;
+export const SHOW_EVERY_LIMITS = { min: 2, max: 3600 } as const;
+/** Minutes between timelapse pictures. 1440 is once a day, the picture nearest 12:00 while the light is on. */
+export const TIMELAPSE_EVERY_MIN = [60, 180, 1440] as const;
+export const TIMELAPSE_EVERY_LIMITS = { min: 10, max: 1440 } as const;
+/** Days a timelapse keeps every picture. */
+export const KEEP_DAYS = [30, 90] as const;
+export const KEEP_DAYS_LIMITS = { min: 1, max: 3650 } as const;
+
+/** What a camera shows and keeps. Nothing here is needed to look at it, and nothing asks the camera. */
+export const CameraOptionsSchema = z.strictObject({
+  show_every_s: z.number().int().min(SHOW_EVERY_LIMITS.min).max(SHOW_EVERY_LIMITS.max),
+  /** Whether its picture on the screen can be saved as a photo. Timelapse pictures always can. */
+  save_pictures: z.boolean(),
+  timelapse: z.boolean(),
+  timelapse_every_min: z.number().int().min(TIMELAPSE_EVERY_LIMITS.min).max(TIMELAPSE_EVERY_LIMITS.max),
+  keep_days: z.number().int().min(KEEP_DAYS_LIMITS.min).max(KEEP_DAYS_LIMITS.max),
+  /** After `keep_days`: keep one picture a day, or none. */
+  then_daily: z.boolean(),
+  /** Whether backups hold its timelapse pictures. */
+  in_backups: z.boolean(),
+  /** The page of a timelapse the camera makes itself; null for none. */
+  timelapse_link: PageLinkSchema.nullable(),
+});
+export type CameraOptions = z.infer<typeof CameraOptionsSchema>;
+
+/** A new camera only shows. */
+export const CAMERA_OPTION_DEFAULTS: CameraOptions = {
+  show_every_s: 5,
+  save_pictures: false,
+  timelapse: false,
+  timelapse_every_min: 60,
+  keep_days: 90,
+  then_daily: true,
+  in_backups: false,
+  timelapse_link: null,
+};
 
 /** Visible text: no control characters (they can't go in a header). */
 const isPrintable = (s: string) => ![...s].some((c) => c < " " || c === "\u007f");
@@ -185,8 +236,8 @@ export const CameraCreateSchema = EquipmentBase.omit({ kind: true }).extend({
   connection: z.strictObject({
     url: CameraUrlSchema,
     login: CameraLoginSchema,
-    /** Keep a timelapse; off when left out. */
-    timelapse: z.boolean().optional(),
+    /** Each one left out starts as in CAMERA_OPTION_DEFAULTS. */
+    ...CameraOptionsSchema.partial().shape,
   }),
 });
 export type CameraCreate = z.input<typeof CameraCreateSchema>;
@@ -209,11 +260,14 @@ export const CameraSaveSchema = z.strictObject({
 });
 export type CameraSave = z.infer<typeof CameraSaveSchema>;
 
-/** PATCH /api/equipment/:id/camera: the switch alone, without asking the camera. */
-export const CameraPatchSchema = z.strictObject({ timelapse: z.boolean() });
+/** PATCH /api/equipment/:id/camera: any of its options, without asking the camera. */
+export const CameraPatchSchema = CameraOptionsSchema.partial().refine(
+  (p) => Object.values(p).some((v) => v !== undefined),
+  CAMERA_MESSAGES.noChange,
+);
 export type CameraPatch = z.infer<typeof CameraPatchSchema>;
 
-/** The hours pictures are taken when no light on a schedule reaches what the camera sees: the last one is at 19:00. */
+/** The hours pictures are taken when no light on a schedule reaches what the camera sees; hourly, the last is at 19:00. */
 export const TIMELAPSE_HOURS = { from: "08:00", to: "20:00" } as const;
 /** `day`: the picture nearest noon of each day. `hour`: every picture. */
 export const TIMELAPSE_MODES = ["day", "hour"] as const;
@@ -232,8 +286,85 @@ export type TimelapseQuery = z.infer<typeof TimelapseQuerySchema>;
 export const TimelapseSaveSchema = CameraSaveSchema.omit({ frame: true });
 export type TimelapseSave = z.infer<typeof TimelapseSaveSchema>;
 
-/** On every equipment view, assistants included: never the address or anything of the login. */
-export type CameraInfo = {
+/** Rough size of one timelapse picture, for an estimate before there are any. */
+export const TIMELAPSE_PICTURE_BYTES = 200_000;
+
+export type TimelapseEstimate = {
+  pictures_a_day: number;
+  /** Pictures and bytes once `keep_days` days are full. */
+  pictures: number;
+  bytes: number;
+  /** What every day after that adds: one picture, or nothing. */
+  bytes_a_day_after: number;
+};
+/** About how much a timelapse takes. `light_hours`: hours a day pictures are taken (0 to 24). */
+export function estimateTimelapse(
+  o: Pick<CameraOptions, "timelapse_every_min" | "keep_days" | "then_daily"> & {
+    light_hours: number;
+    /** The mean size of the pictures there are. */
+    picture_bytes?: number;
+  },
+): TimelapseEstimate {
+  const size = Math.max(0, o.picture_bytes ?? TIMELAPSE_PICTURE_BYTES);
+  const hours = Math.min(24, Math.max(0, o.light_hours));
+  // A light that is on at all gives at least one picture a day.
+  const perDay = hours === 0 ? 0 : Math.max(1, Math.round((hours * 60) / o.timelapse_every_min));
+  const pictures = perDay * o.keep_days;
+  return {
+    pictures_a_day: perDay,
+    pictures,
+    bytes: Math.round(pictures * size),
+    bytes_a_day_after: o.then_daily && perDay > 0 ? Math.round(size) : 0,
+  };
+}
+
+/** What happens when the timelapses of all cameras together reach the limit. Saved photos never count. */
+export const CAMERA_STORAGE_ACTIONS = ["stop", "delete_oldest", "warn"] as const;
+export type CameraStorageAction = (typeof CAMERA_STORAGE_ACTIONS)[number];
+/** In MB of 1024 x 1024 bytes: the choices offered, and the limits of another one (100 MB to 1 TB). */
+export const CAMERA_STORAGE_MB = [500, 1024, 2048, 5120] as const;
+export const CAMERA_STORAGE_LIMITS = { min: 100, max: 1024 * 1024 } as const;
+export const CAMERA_STORAGE_DEFAULT_MB = 1024;
+/** With less than this free on the photos disk no timelapse picture is taken, whatever the limit says. */
+export const CAMERA_DISK_FLOOR_BYTES = 2 * 1024 ** 3;
+
+/** `limit`: the cameras' limit is reached. `disk`: the photos disk is nearly full (this one always stops). */
+export type CameraStorageState = {
+  reason: "limit" | "disk";
+  since: string;
+  /** Whether no new timelapse pictures are taken. They start again by themselves when there is room. */
+  stopped: boolean;
+};
+/** GET /api/cameras/storage, for the app only. */
+export type CameraStorageView = {
+  limit_bytes: number;
+  at_limit: CameraStorageAction;
+  used_bytes: number;
+  pictures: number;
+  /** Every camera that has timelapse pictures, the one with most bytes first. */
+  cameras: { equipment_id: string; name: string; active: boolean; pictures: number; bytes: number }[];
+  /** The photos disk; null when it can't be read. */
+  disk: { free_bytes: number; total_bytes: number } | null;
+  disk_floor_bytes: number;
+  /** Null while there is room, or while no camera keeps a timelapse. */
+  state: CameraStorageState | null;
+};
+
+/** Ways to free up space, each for one camera's timelapse. Photos saved from it stay. */
+export const CAMERA_SPACE_ACTIONS = ["keep_daily", "older_than_30", "all"] as const;
+export type CameraSpaceAction = (typeof CAMERA_SPACE_ACTIONS)[number];
+export const SPACE_OLD_DAYS = 30;
+/** POST /api/equipment/:id/camera/space: deletes, and answers what it freed (CameraSpace). */
+export const CameraSpaceSchema = z.strictObject({ action: z.enum(CAMERA_SPACE_ACTIONS) });
+export type CameraSpace = { pictures: number; bytes: number };
+/** GET /api/equipment/:id/camera/space: what there is, and what each action would free now. */
+export type CameraSpaceView = CameraSpace & { frees: Record<CameraSpaceAction, CameraSpace> };
+
+/**
+ * On every equipment view, assistants included, with its options (read only for them): never the picture address or
+ * anything of the login.
+ */
+export type CameraInfo = CameraOptions & {
   state: CameraState;
   error: CameraErrorReason | null;
   /** When the newest picture still held was taken; null when there is none. */
@@ -243,7 +374,7 @@ export type CameraFrame = {
   id: string;
   /** When it was taken: the camera's own word where it gives one, else when it was asked for. */
   at: string;
-  /** Taken within the last minute. */
+  /** Taken within the last minute, or within `show_every_s` when that is longer. */
   current: boolean;
   /** Its image, while it is held (some minutes). */
   url: string;
@@ -262,17 +393,15 @@ export type CameraSeen = { type: CameraSaveTarget; id: string; name: string };
 export type CameraDetail = CameraInfo & {
   url: string;
   login_kind: CameraLoginKind;
-  /** Whether it keeps a timelapse. */
-  timelapse: boolean;
   /** What it looks at now: the things a picture can be saved on. */
   sees: CameraSeen[];
 };
 
 export type TimelapsePicture = {
   id: string;
-  /** The full hour it stands for. */
+  /** The time it stands for: a full hour, or another step of the camera's interval. */
   hour_at: string;
-  /** When it was taken, some minutes later at most. */
+  /** When it was taken: minutes later at most, up to two hours for pictures far apart. */
   taken_at: string;
   width: number;
   height: number;
@@ -283,16 +412,20 @@ export type TimelapsePicture = {
 export type TimelapseSummary = {
   on: boolean;
   count: number;
+  /** The size of its pictures together. */
+  bytes: number;
+  /** Set while no camera takes timelapse pictures because storage is full. */
+  stopped: CameraStorageState | null;
   /** `taken_at` of the oldest and the newest picture. */
   first_at: string | null;
   last_at: string | null;
   /** The lights on a schedule that reach what it sees; with none, `hours` is TIMELAPSE_HOURS. */
   lights: { id: string; name: string; on_at: string; off_at: string }[];
-  /** Pictures are taken on every full hour in these, `to` left out (local times; may run past midnight). */
+  /** Pictures are taken in these, `to` left out (local times; may run past midnight). */
   hours: { from: string; to: string }[];
   /**
-   * The full hour of the next picture; a few minutes back when it is being taken now. Null when none will be: switched
-   * off, not in use, or the login is refused or missing.
+   * The time of the next picture; already past when it is being taken now. Null when none will be: switched off,
+   * not in use, storage is full, or the login is refused or missing.
    */
   next_at: string | null;
 };

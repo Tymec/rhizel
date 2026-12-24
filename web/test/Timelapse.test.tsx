@@ -57,6 +57,8 @@ const HOURS = [picture(9, 9), picture(9), picture(10, 9), picture(10), picture(1
 const summary = (over: Partial<TimelapseSummary> = {}): TimelapseSummary => ({
   on: true,
   count: HOURS.length,
+  bytes: HOURS.length * 200_000,
+  stopped: null,
   first_at: HOURS[0]!.taken_at,
   last_at: HOURS.at(-1)!.taken_at,
   lights: [{ id: "l1", name: "Shelf light", on_at: "06:00", off_at: "22:00" }],

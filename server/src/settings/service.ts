@@ -43,6 +43,8 @@ const PREFS = [
   "extras",
   "light_display",
   "suggest_dry_levels",
+  "camera_storage_mb",
+  "camera_storage_full",
   "away",
 ] as const;
 
