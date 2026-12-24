@@ -337,8 +337,10 @@
   border-top: 1px solid var(--line);
 }
 
+/* Dims offline; the delay keeps a quick save from flashing the whole card. */
 .cam-options:disabled {
   opacity: 0.55;
+  transition: opacity 0.15s 0.4s;
 }
 
 /* A group's name belongs to its first choice. */
