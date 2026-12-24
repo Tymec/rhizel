@@ -75,7 +75,7 @@ const WORDS: Record<"disk" | CameraStorageAction, { title: string; body: string 
 };
 const notice = (reason: Reason, action: CameraStorageAction): Message => ({
   ...WORDS[reason === "disk" ? "disk" : action],
-  url: "/settings/data",
+  url: "/settings/data#camera-storage",
   level: "warning",
   tag: "camera-storage",
   topic: "warnings",

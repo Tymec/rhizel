@@ -53,10 +53,14 @@ export function LinkSheet({
     >
       <form id={formId} className="form" onSubmit={submit} noValidate>
         <div className="field">
-          <label htmlFor={fieldId}>{S.linkLabel}</label>
+          <label htmlFor={fieldId} className="field-req">
+            {S.linkLabel}
+          </label>
           <input
             id={fieldId}
             type="url"
+            required
+            aria-describedby={`${fieldId}-hint`}
             inputMode="url"
             autoCapitalize="none"
             value={url}
@@ -66,7 +70,9 @@ export function LinkSheet({
               setProblem(null);
             }}
           />
-          <small className="muted">{S.linkHint}</small>
+          <small id={`${fieldId}-hint`} className="muted">
+            {S.linkHint}
+          </small>
         </div>
         <p className="muted small">{S.linkNote}</p>
         {error && (

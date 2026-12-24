@@ -5,12 +5,14 @@ import { useCameraStorage } from "../../api/cameraQueries";
 import { usePatchSettings, useSettings } from "../../api/careQueries";
 import { useEquipment } from "../../api/gearQueries";
 import { useSingleFlight } from "../../api/singleFlight";
+import { useHashScroll } from "../../areas";
 import { sizeText } from "../../components/bytes";
 import { AskDelete } from "../../components/cameras/AskDelete";
 import { ChoiceField } from "../../components/cameras/ChoiceField";
 import { StorageBar } from "../../components/cameras/StorageBar";
 import { Card, Row } from "../../components/kit";
 import { errorText, loadErrorText } from "../../components/SaveForm";
+import { Skeleton } from "../../components/Skeleton";
 import { useToast } from "../../components/Toast";
 import { useOnline } from "../../offline/online";
 import { strings } from "../../strings";
@@ -64,14 +66,19 @@ function Storage() {
   const asked = save.isPending ? save.variables : undefined;
   const mb = asked?.camera_storage_mb ?? settings?.camera_storage_mb;
   const action = asked?.camera_storage_full ?? settings?.camera_storage_full;
+  useHashScroll(v !== undefined && mb !== undefined);
   return (
     <>
-      <h2 className="settings-group-title">{S.title}</h2>
+      <h2 id="camera-storage" className="settings-group-title">
+        {S.title}
+      </h2>
       {!v || mb === undefined ? (
-        storage.error && (
+        storage.error ? (
           <p className="form-error" role="alert">
             {loadErrorText(storage.error)}
           </p>
+        ) : (
+          <Skeleton kind="rows" rows={3} />
         )
       ) : (
         <>
@@ -86,7 +93,7 @@ function Storage() {
                 to={`/equipment/${c.equipment_id}`}
                 title={c.name}
                 sub={S.cameraLine(c.pictures, c.active)}
-                side={sizeText(c.bytes)}
+                side={<span className="tabular">{sizeText(c.bytes)}</span>}
                 chevron
               />
             ))}

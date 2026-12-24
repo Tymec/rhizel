@@ -216,7 +216,14 @@ export function OptionsCard({
                     </div>
                   )}
                   {s?.disk && (
-                    <Row title={S.server} side={S.disk(sizeText(s.disk.free_bytes), sizeText(s.disk.total_bytes))} />
+                    <Row
+                      title={S.server}
+                      side={
+                        <span className="tabular">
+                          {S.disk(sizeText(s.disk.free_bytes), sizeText(s.disk.total_bytes))}
+                        </span>
+                      }
+                    />
                   )}
                 </>
               )}
@@ -250,6 +257,7 @@ export function OptionsCard({
               )}
             </fieldset>
           )}
+          {!online && !stopped && <p className="muted small cam-card-pad">{strings.offline.needsConnection}</p>}
           {((set.error && !linking) || summary.error) && (
             <p className="form-error cam-card-pad" role="alert">
               {set.error ? errorText(set.error) : loadErrorText(summary.error)}

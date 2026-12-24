@@ -70,7 +70,6 @@ export function Data() {
   return (
     <>
       {b.empty && <RestoreCard status={b} tz={tz} onRestored={setReport} />}
-      <CameraStorage />
       <h2 className="settings-group-title">{D.backingUp}</h2>
       <BackupsCard status={b} tz={tz} />
       {!b.empty && b.files.length > 0 && (
@@ -82,6 +81,7 @@ export function Data() {
       {!b.empty && <small className="muted small">{D.onlyEmpty}</small>}
       <h2 className="settings-group-title">{D.export}</h2>
       <Export />
+      <CameraStorage />
     </>
   );
 }

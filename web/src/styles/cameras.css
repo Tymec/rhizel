@@ -122,7 +122,7 @@
 
 .cam-card-pad {
   margin: 0;
-  padding: 12px 16px;
+  padding: 12px 14px;
 }
 
 @media (pointer: coarse), (max-width: 899px) {
@@ -337,6 +337,28 @@
   border-top: 1px solid var(--line);
 }
 
+.cam-options:disabled {
+  opacity: 0.55;
+}
+
+/* A group's name belongs to its first choice. */
+.cam-options > b.cam-card-pad + *:not(.kit-row + .kit-row) {
+  border-top: 0;
+}
+
+/* The ways out of a storage notice, and Cancel beside Delete. */
+.notice-warn .row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.notice-warn .row-actions > * {
+  flex: 1 1 0;
+  width: auto;
+  max-width: 200px;
+}
+
 /* In a card the switch is one of its rows, not a tile of its own. */
 .cam-options > .switch-row {
   border-width: 1px 0 0;
@@ -419,4 +441,10 @@
 .cam-wrap .ellipsis {
   overflow: visible;
   white-space: normal;
+}
+
+@media (max-width: 420px) {
+  .cam-choice .segmented button {
+    font-size: var(--fs-sm);
+  }
 }

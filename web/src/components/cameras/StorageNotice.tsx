@@ -26,7 +26,7 @@ export function StorageNotice({ storage, onFree }: { storage: CameraStorageView;
         </button>
         {/* The disk's own floor isn't a setting. */}
         {!disk && (
-          <Link to="/settings/data" className="button-soft as-link">
+          <Link to="/settings/data#camera-storage" className="button-soft as-link">
             {S.changeLimit}
           </Link>
         )}

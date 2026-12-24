@@ -51,8 +51,8 @@ export function FreeSpaceSheet({ id, name, onClose }: { id: string; name: string
                 key={a}
                 title={S.space[a].title}
                 sub={some ? (a === "all" ? S.freesAll : S.frees)(sizeText(v.frees[a].bytes)) : S.nothing}
-                dim={!some}
-                chevron={some}
+                dim={!some || !online}
+                chevron={some && online}
                 onClick={
                   some && online
                     ? () => {

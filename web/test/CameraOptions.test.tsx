@@ -209,7 +209,7 @@ describe("Full camera storage", () => {
     show({ timelapse: true }, routes);
     expect(await screen.findByText(M.stoppedSince(since))).toBeInTheDocument();
     expect(screen.getByText(M.full)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: M.changeLimit })).toHaveAttribute("href", "/settings/data");
+    expect(screen.getByRole("link", { name: M.changeLimit })).toHaveAttribute("href", "/settings/data#camera-storage");
     expect(screen.getByText(S.stopped)).toBeInTheDocument();
   });
 

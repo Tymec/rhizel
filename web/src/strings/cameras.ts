@@ -179,7 +179,7 @@ export const cameras = {
         { value: 60, label: "1\u00a0min" },
       ],
       seconds: "seconds",
-      showLimits: "2 seconds to 1 hour",
+      showLimits: "2 to 3600 seconds (1 hour)",
       save: "Save pictures",
       saveLine: (on: boolean) => `A Save this picture button${on ? "" : " · Nothing stored"}`,
       timelapse: "Timelapse",
@@ -198,7 +198,7 @@ export const cameras = {
         { value: 1440, label: "Once a day" },
       ],
       minutes: "minutes",
-      howOftenLimits: "10 minutes to 1 day",
+      howOftenLimits: "10 to 1440 minutes (1 day)",
       keep: "Keep every picture for",
       keepChoices: [
         { value: 30, label: "30 days" },
@@ -215,7 +215,7 @@ export const cameras = {
       },
       askKeepHint: "Pictures you have now are deleted too, at the next daily clean-up.",
       backups: "Put in backups",
-      backupsOff: "Off: backups stay small",
+      backupsOff: "Not included: backups stay small",
       backupsOn: (size: string, n: number) => `About ${size} more in your ${count(n, "backup")}`,
       estimate: (size: string, days: number) => `About ${size} after ${count(days, "day")}`,
       estimateAfter: (size: string) => `Then about ${size} more each day`,
@@ -249,7 +249,7 @@ export const cameras = {
         { value: 5120, label: "5\u00a0GB" },
       ],
       limitUnit: "GB",
-      limitLimits: "100 MB to 1 TB",
+      limitLimits: "0.1 to 1024 GB (1 TB)",
       atLimit: "At the limit",
       actions: {
         stop: { title: "Stop taking new pictures and tell me", sub: "Never deletes on its own" },
@@ -300,7 +300,7 @@ export const cameras = {
       many: "Timelapses",
       pace,
       since: (n: number, iso: string) => `${count(n, "picture")} since ${day(new Date(iso))}`,
-      kept: (n: number) => `Off. The ${n === 1 ? "picture is" : `${n} pictures are`} kept`,
+      kept: (n: number) => `Disabled. The ${n === 1 ? "picture is" : `${n} pictures are`} kept`,
       unused: (n: number) => `Not in use. The ${n === 1 ? "picture is" : `${n} pictures are`} kept.`,
       watch: "Watch the timelapse",
       hours: (lights: { name: string; on_at: string; off_at: string }[]) =>
@@ -332,7 +332,7 @@ export const cameras = {
         if (d.getTime() <= Date.now()) return "The first picture is being taken now.";
         return `The first picture is taken ${isToday(d) ? "" : `on ${day(d)} `}at ${time.format(d)}.`;
       },
-      off: "Timelapse is off.",
+      off: "Timelapse is disabled.",
       full: {
         limit: "Storage is full, so no pictures are being taken.",
         disk: "The server's disk is nearly full, so no pictures are being taken.",
