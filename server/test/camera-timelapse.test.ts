@@ -203,7 +203,8 @@ describe("taking a picture", () => {
     expect(await stills(id)).toEqual([]);
     cam.handle = saved(2);
     await sleep(RETRY + 50);
-    await tick("2026-06-10T10:12:00Z");
+    // Not on the full minute: HTTP dates have whole seconds, so the age can come out a second or two higher.
+    await tick("2026-06-10T10:12:30Z");
     const [still] = await stills(id);
     expect(still?.takenAt.toISOString().slice(0, 15)).toBe("2026-06-10T10:1");
   });
