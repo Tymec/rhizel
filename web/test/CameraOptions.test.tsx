@@ -22,6 +22,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
 const options = {
   show_every_s: 5,
   save_pictures: true,
@@ -37,8 +38,8 @@ const summary = (over: Partial<TimelapseSummary> = {}): TimelapseSummary => ({
   count: 100,
   bytes: 100 * 200_000,
   stopped: null,
-  first_at: "2026-12-20T10:00:00Z",
-  last_at: "2026-12-24T10:00:00Z",
+  first_at: daysAgo(4),
+  last_at: daysAgo(0),
   lights: [],
   hours: [{ from: "08:00", to: "20:00" }],
   next_at: null,
@@ -133,6 +134,21 @@ describe("A camera's options", () => {
     expect(await screen.findByText(S.estimate(at(90), 90))).toBeInTheDocument();
     await userEvent.click(choice(S.keep).getByRole("button", { name: S.keepChoices[0]!.label }));
     expect(await screen.findByText(S.estimate(at(30), 30))).toBeInTheDocument();
+  });
+
+  it("asks before keeping pictures for less deletes some there are", async () => {
+    const calls = show({ timelapse: true }, { [`GET ${BASE}/camera/timelapse`]: summary({ first_at: daysAgo(100) }) });
+    await card();
+    await screen.findByText(S.holds(100, sizeText(20_000_000)), { exact: false });
+    await userEvent.click(choice(S.keep).getByRole("button", { name: S.keepChoices[0]!.label }));
+    expect(screen.getByText(S.askKeep.daily(30))).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: strings.actions.cancel }));
+    expect(screen.queryByText(S.askKeep.daily(30))).toBeNull();
+    await userEvent.click(screen.getByRole("switch", { name: S.daily }));
+    expect(screen.getByText(S.askKeep.none(90))).toBeInTheDocument();
+    expect(patches(calls)).toEqual([]);
+    await userEvent.click(screen.getByRole("button", { name: M.delete }));
+    await waitFor(() => expect(patches(calls)).toEqual([{ then_daily: false }]));
   });
 
   it("puts a control back when the change isn't saved", async () => {
@@ -262,5 +278,22 @@ describe("Settings: camera storage", () => {
     await userEvent.clear(field);
     await userEvent.type(field, "1.5{Enter}");
     await waitFor(() => expect(patches(calls)).toEqual([{ camera_storage_full: "warn" }, { camera_storage_mb: 1536 }]));
+  });
+
+  it("asks before deleting the oldest pictures over the limit", async () => {
+    const calls = show([gear], { "GET /api/cameras/storage": storage({ used_bytes: 3 * GB }) });
+    const oldest = await screen.findByRole("radio", { name: new RegExp(M.actions.delete_oldest.title) });
+    await userEvent.click(oldest);
+    expect(screen.getByText(M.askOldest("2 GB"))).toBeInTheDocument();
+    expect(patches(calls)).toEqual([]);
+    await userEvent.click(screen.getByRole("button", { name: M.delete }));
+    await waitFor(() => expect(patches(calls)).toEqual([{ camera_storage_full: "delete_oldest" }]));
+    await waitFor(() => expect(oldest).toBeChecked());
+    // A lower limit deletes more; one with room for everything needs no question.
+    await userEvent.click(choice(M.limit).getByRole("button", { name: /^500/ }));
+    expect(screen.getByText(M.askOldest(sizeText(3 * GB - 500 * 1024 ** 2)))).toBeInTheDocument();
+    await userEvent.click(choice(M.limit).getByRole("button", { name: /^5\sGB/ }));
+    await waitFor(() => expect(patches(calls)).toHaveLength(2));
+    expect(screen.queryByRole("button", { name: M.delete })).toBeNull();
   });
 });

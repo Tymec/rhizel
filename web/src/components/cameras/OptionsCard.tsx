@@ -17,6 +17,7 @@ import { strings } from "../../strings";
 import { sizeText } from "../bytes";
 import { Badge, Card, Row } from "../kit";
 import { errorText, loadErrorText } from "../SaveForm";
+import { AskDelete } from "./AskDelete";
 import { ChoiceField } from "./ChoiceField";
 import { FreeSpaceSheet } from "./FreeSpaceSheet";
 import { LinkSheet } from "./LinkSheet";
@@ -31,6 +32,12 @@ const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.sl
 /** Hours a day pictures are taken; a range may run past midnight, and the same time twice is all day. */
 const lightHours = (hours: TimelapseSummary["hours"]) =>
   hours.reduce((all, h) => all + ((minutes(h.to) - minutes(h.from) + 1440) % 1440 || 1440), 0) / 60;
+
+type Keeping = Pick<CameraDetail, "keep_days" | "then_daily">;
+/** Whether keeping pictures like `next` deletes some there are now; also while the pictures aren't known. */
+const deletes = (now: Keeping, next: Keeping, t: TimelapseSummary | undefined) =>
+  (next.keep_days < now.keep_days || (now.then_daily && !next.then_daily)) &&
+  (!t || (t.first_at !== null && Date.now() - Date.parse(t.first_at) > (next.keep_days * 24 - 1) * 3_600_000));
 
 /**
  * Everything a camera shows and keeps, on its own page, with what that takes in space; and the notice when storage
@@ -54,9 +61,34 @@ export function OptionsCard({
   const set = useSingleFlight(useSetCameraOptions(id));
   const [linking, setLinking] = useState(false);
   const [freeing, setFreeing] = useState(false);
+  /** How long to keep pictures, waiting for a yes because it deletes some. */
+  const [asking, setAsking] = useState<Partial<Keeping> | null>(null);
   // The controls show what was asked for while it is on its way, and what is saved if it fails.
   const o = set.isPending ? { ...camera, ...set.variables } : camera;
   const t = summary.data;
+  const keep = (change: Partial<Keeping>) => {
+    if (deletes(camera, { ...camera, ...change }, t)) return setAsking(change);
+    setAsking(null);
+    set.mutate(change);
+  };
+  const ask = (change: Partial<Keeping>) => {
+    const next = { ...camera, ...change };
+    return (
+      <div className="cam-opt-note">
+        <AskDelete
+          title={S.askKeep[next.then_daily ? "daily" : "none"](next.keep_days)}
+          busy={set.isPending}
+          onCancel={() => setAsking(null)}
+          onDelete={() => {
+            setAsking(null);
+            set.mutate(change);
+          }}
+        >
+          {S.askKeepHint}
+        </AskDelete>
+      </div>
+    );
+  };
   const s = storage.data;
   const n = t?.count ?? 0;
   const full = o.timelapse && Boolean(t?.stopped);
@@ -152,14 +184,16 @@ export function OptionsCard({
                     choices={S.keepChoices}
                     custom={{ unit: S.days, limits: S.keepLimits, ...KEEP_DAYS_LIMITS }}
                     failed={set.error}
-                    onChange={(keep_days) => set.mutate({ keep_days })}
+                    onChange={(keep_days) => keep({ keep_days })}
                   />
+                  {asking?.keep_days !== undefined && ask(asking)}
                   <SwitchRow
                     title={S.daily}
                     line={o.then_daily ? S.dailyOn : S.dailyOff}
                     on={o.then_daily}
-                    onChange={(then_daily) => set.mutate({ then_daily })}
+                    onChange={(then_daily) => keep({ then_daily })}
                   />
+                  {asking?.then_daily !== undefined && ask(asking)}
                   <SwitchRow
                     title={S.backups}
                     line={

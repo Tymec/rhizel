@@ -9,6 +9,7 @@ import { Card, Row } from "../kit";
 import { errorText, loadErrorText } from "../SaveForm";
 import { Sheet } from "../Sheet";
 import { Skeleton } from "../Skeleton";
+import { AskDelete } from "./AskDelete";
 
 const S = strings.cameras.storage;
 
@@ -33,23 +34,14 @@ export function FreeSpaceSheet({ id, name, onClose }: { id: string; name: string
         </p>
       )}
       {asking ? (
-        <div className="notice-warn stack-tight" role="alert">
-          <b>{S.space[asking].ask}</b>
-          <span className="small">{`${S.space[asking].hint} ${S.stays}`}</span>
-          <div className="row-actions">
-            <button type="button" className="button-soft" onClick={() => setAsking(null)}>
-              {strings.actions.cancel}
-            </button>
-            <button
-              type="button"
-              className="button-danger"
-              disabled={!online || free.isPending}
-              onClick={() => free.mutate(asking, { onSettled: () => setAsking(null) })}
-            >
-              {S.delete}
-            </button>
-          </div>
-        </div>
+        <AskDelete
+          title={S.space[asking].ask}
+          busy={free.isPending}
+          onCancel={() => setAsking(null)}
+          onDelete={() => free.mutate(asking, { onSettled: () => setAsking(null) })}
+        >
+          {S.space[asking].hint}
+        </AskDelete>
       ) : v ? (
         <Card className="cam-wrap">
           {CAMERA_SPACE_ACTIONS.map((a) => {
