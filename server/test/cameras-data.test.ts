@@ -136,11 +136,12 @@ describe("the assistant", () => {
     const list = await call("list_equipment", { location_id: home });
     const [row] = JSON.parse(list.text);
     expect(row).toMatchObject({ id: made.id, kind: "camera", serves: [{ type: "vessel", id: tray }] });
+    const { timelapse_link: _, ...shown } = CAMERA_OPTION_DEFAULTS;
     expect(row.camera).toEqual({
       state: expect.any(String),
       error: null,
       last_picture_at: expect.any(String),
-      ...CAMERA_OPTION_DEFAULTS,
+      ...shown,
       save_pictures: true,
     });
     expect([leaks(list.all), list.all.includes(PATH), list.all.includes(String(cam.port))]).toEqual([[], false, false]);

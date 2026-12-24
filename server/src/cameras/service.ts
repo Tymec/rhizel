@@ -326,7 +326,8 @@ export class Cameras {
   info(row: CameraRow): CameraInfo {
     const live = this.entry(row);
     const last = live.frames.at(-1)?.at.toISOString() ?? null;
-    return { ...this.stateOf(row, live), last_picture_at: last, ...optionsOf(row) };
+    const { timelapse_link: _, ...options } = optionsOf(row);
+    return { ...this.stateOf(row, live), last_picture_at: last, ...options };
   }
 
   /** For equipment views: never asks a camera. */
@@ -341,6 +342,7 @@ export class Cameras {
     if (!row) throw new NotFoundError(CAMERA_MESSAGES.notConnected);
     return {
       ...this.info(row),
+      timelapse_link: row.timelapseLink,
       url: row.url,
       login_kind: row.loginKind as CameraLoginKind,
       sees: await seenBy(this.db, device),

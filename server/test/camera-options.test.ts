@@ -106,7 +106,8 @@ beforeEach(async () => {
 describe("a camera's options", () => {
   it("start as a camera that only shows, or as given, and each changes alone", async () => {
     const plain = await add();
-    expect(plain.camera).toMatchObject(CAMERA_OPTION_DEFAULTS);
+    const { timelapse_link: _, ...shown } = CAMERA_OPTION_DEFAULTS;
+    expect(plain.camera).toMatchObject(shown);
     expect(await detail(plain.id)).toMatchObject(CAMERA_OPTION_DEFAULTS);
     const { id } = await add(OPTIONS);
     expect(await detail(id)).toMatchObject(OPTIONS);
@@ -140,6 +141,9 @@ describe("a camera's options", () => {
     const entries = (await newest(id)).filter((e) => e.action === "equipment.camera_options");
     expect(entries.map((e) => e.data)).toEqual([{ changes: { keep_days: [90, 30], timelapse_link: [false, true] } }]);
     expect(JSON.stringify(await t.db.select().from(activity))).not.toContain("page-secret");
+    // Only the camera's own page in the app gets it: not the equipment views, which assistants read too.
+    expect(await detail(id)).toMatchObject({ timelapse_link: OPTIONS.timelapse_link });
+    expect((await api("GET", `/api/equipment/${id}`)).body).not.toContain("page-secret");
   });
 
   it("saving is refused while it is off, for the app and the assistant, but a timelapse picture can be saved", async () => {

@@ -361,10 +361,10 @@ export type CameraSpace = { pictures: number; bytes: number };
 export type CameraSpaceView = CameraSpace & { frees: Record<CameraSpaceAction, CameraSpace> };
 
 /**
- * On every equipment view, assistants included, with its options (read only for them): never the picture address or
- * anything of the login.
+ * On every equipment view, assistants included, with its options (read only for them): never an address (its own
+ * timelapse's page can hold a key too) or anything of the login.
  */
-export type CameraInfo = CameraOptions & {
+export type CameraInfo = Omit<CameraOptions, "timelapse_link"> & {
   state: CameraState;
   error: CameraErrorReason | null;
   /** When the newest picture still held was taken; null when there is none. */
@@ -391,6 +391,7 @@ export type CameraLive = {
 export type CameraSeen = { type: CameraSaveTarget; id: string; name: string };
 /** GET /api/equipment/:id/camera, for the app only. The login's user name and secret are never answered. */
 export type CameraDetail = CameraInfo & {
+  timelapse_link: string | null;
   url: string;
   login_kind: CameraLoginKind;
   /** What it looks at now: the things a picture can be saved on. */
