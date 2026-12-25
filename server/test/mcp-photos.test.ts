@@ -200,7 +200,7 @@ describe("add_photo", () => {
     const plantId = await newPlant();
     const system = await pot(await room());
     expect((await call(c, { path: "/tmp/a.jpg" })).text).toBe(
-      "Give exactly one of plant_id, batch_id, system_id, vessel_id, equipment_id, node_id or product_id",
+      "Give exactly one of plant_id, batch_id, system_id, vessel_id, equipment_id, node_id, product_id or guide_id",
     );
     expect((await call(c, { path: "/tmp/a.jpg", plant_id: plantId, system_id: system.id })).isError).toBe(true);
     expect((await call(c, { path: "~/a.jpg", plant_id: plantId })).text).toMatch(/full path/);

@@ -1,5 +1,6 @@
 import type { ActivityEntry, GuideListItem, GuideView, UndoPreview, UndoResult } from "@rhizel/shared";
 import { eq } from "drizzle-orm";
+import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { activity, guide, photo } from "../src/db/schema.js";
 import { addPhoto } from "./backupHelpers.js";
@@ -154,6 +155,35 @@ describe("guides", () => {
     await remove(g.id);
     expect(await t.db.$count(photo, eq(photo.id, own.id))).toBe(0);
     expect(await t.db.$count(photo, eq(photo.id, theirs.id))).toBe(1);
+  });
+});
+
+describe("a photo taken for a guide", () => {
+  it("uploads with the guide as its subject, and not for a guide that isn't there", async () => {
+    const g = await add("Upload", { type: "location", id: await room() });
+    const jpeg = await sharp({ create: { width: 8, height: 8, channels: 3, background: "green" } })
+      .jpeg()
+      .toBuffer();
+    const send = (owner_id: string) => {
+      const form = new FormData();
+      form.set("owner_type", "guide");
+      form.set("owner_id", owner_id);
+      form.set("photo", new Blob([new Uint8Array(jpeg)], { type: "image/jpeg" }), "a.jpg");
+      return new Response(form);
+    };
+    const post = async (owner_id: string) => {
+      const body = send(owner_id);
+      return t.app.inject({
+        method: "POST",
+        url: "/api/photos",
+        headers: { cookie: t.cookie, "content-type": body.headers.get("content-type")! },
+        payload: Buffer.from(await body.arrayBuffer()),
+      });
+    };
+    const res = await post(g.id);
+    expect(res.statusCode, res.body).toBe(201);
+    expect((await entryOf("photo.add", g.id)).targetLabel).toBe("Upload");
+    expect((await post("22222222-2222-2222-2222-222222222222")).statusCode).toBe(400);
   });
 });
 
