@@ -30,19 +30,24 @@ import { FoundCameras } from "./FoundCameras";
 
 const S = strings.cameras;
 
+/** On a phone what a test says can open below what is in view. */
+const bringIntoView = (el: Element | null) => el?.scrollIntoView?.({ block: "nearest" });
+
 /** A test's picture or plain reason; the same for a picture and for live video. */
 function Result<T>({ test, typed, texts }: { test: Test<T>; typed: T | null; texts: Texts }) {
   const current = test.isFor(typed);
   if (test.pending)
     return (
-      <p className="muted small" role="status">
+      <p className="muted small" role="status" ref={bringIntoView}>
         {S.testing}
       </p>
     );
   if (test.passed(typed))
     return (
       <div className="cam-test">
-        {test.src && <img src={test.src} alt={texts.alt} />}
+        {test.src && (
+          <img src={test.src} alt={texts.alt} onLoad={(e) => bringIntoView(e.currentTarget.parentElement)} />
+        )}
         <p className="muted small" role="status">
           {texts.good}
         </p>
@@ -50,7 +55,7 @@ function Result<T>({ test, typed, texts }: { test: Test<T>; typed: T | null; tex
     );
   if (test.error && current)
     return (
-      <p className="form-error" role="alert">
+      <p className="form-error" role="alert" ref={bringIntoView}>
         {test.error}
       </p>
     );
@@ -107,7 +112,7 @@ function LiveForm({
         {S.testLive}
       </button>
       {rtsp ? (
-        <div className="notice-warn stack-tight" role="status">
+        <div className="notice-warn stack-tight" role="status" ref={bringIntoView}>
           <b>{CAMERA_MESSAGES.rtspTitle}</b>
           <span className="small">{CAMERA_MESSAGES.rtspText}</span>
         </div>

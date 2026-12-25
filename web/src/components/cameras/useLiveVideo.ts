@@ -12,6 +12,8 @@ const AGAIN_MS = 1000;
 /** The picture that plays now, apart from React's state: only what shows it draws again with every one. */
 export class Screen {
   src: string | null = null;
+  /** The one before: a view that is just opening may still load it. */
+  private last: string | null = null;
   private next: Blob | null = null;
   private busy = false;
   private cleared = 0;
@@ -49,13 +51,14 @@ export class Screen {
     this.cleared++;
     this.next = null;
     this.set(null);
+    this.set(null);
   }
 
   private set(src: string | null) {
-    const old = this.src;
+    if (this.last) URL.revokeObjectURL(this.last);
+    this.last = this.src;
     this.src = src;
     for (const tell of this.listeners) tell();
-    if (old) URL.revokeObjectURL(old);
   }
 }
 
