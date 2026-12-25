@@ -1473,6 +1473,7 @@ const NOT_LOGGED = new Set([
   "POST /api/external/preview",
   // Ask a camera for a picture: only its state in memory (or a refused login) changes.
   "POST /api/cameras/test",
+  "POST /api/cameras/test-live",
   "POST /api/equipment/:id/camera/try",
 ]);
 

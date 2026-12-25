@@ -302,6 +302,13 @@
       "when": 1798127566568,
       "tag": "0042_camera_options",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798164310889,
+      "tag": "0043_camera_live_url",
+      "breakpoints": true
     }
   ]
 }

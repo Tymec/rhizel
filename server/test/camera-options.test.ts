@@ -336,7 +336,7 @@ describe("a backup", () => {
     const { file } = await backup("older.tar.gz", (x, manifest) => {
       manifest.migration = 41;
       const NEW = ["show_every_s", "save_pictures", "timelapse_every_min", "keep_days", "then_daily", "in_backups"];
-      for (const c of x.cameras!) for (const k of [...NEW, "timelapse_link"]) delete c[k];
+      for (const c of x.cameras!) for (const k of [...NEW, "timelapse_link", "live_url"]) delete c[k];
       x.settings = x.settings!.filter((r) => !String(r.key).startsWith("camera_storage"));
     });
     const dst = await makeTestApp({ species: true, cameras });
