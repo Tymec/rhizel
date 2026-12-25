@@ -1,6 +1,6 @@
 # Connecting a camera
 
-Rhizel shows still pictures from a camera on your network. It needs one address that answers with a single picture (JPEG, PNG, WebP or GIF). A video stream (RTSP, MJPEG) does not work. The Rhizel server opens the address, so the camera must be reachable from the server.
+Rhizel shows still pictures from a camera on your network. It needs one address that answers with a single picture (JPEG, PNG, WebP or GIF). If the camera also has MJPEG video, you can [watch it live](#live-video). RTSP does not work. The Rhizel server opens the addresses, so the camera must be reachable from the server.
 
 Add one from a room: **Add › Equipment**, kind **Camera**. Type the address, choose the login, press **Test picture**, then save.
 
@@ -37,11 +37,22 @@ streams:
 3. Start go2rtc.
 4. In Rhizel use the address `http://192.168.1.30:1984/api/frame.jpeg?src=shelf`, login **Password**, with the name and password from the file.
 
+For [live video](#live-video) use `http://192.168.1.30:1984/api/stream.mjpeg?src=shelf`.
+
 go2rtc has no password unless you set one, so anyone on your network could watch. Some USB cameras give a black first picture after standing idle; the next one is usually fine.
 
 ## ESP32-CAM
 
-A board whose program serves a still picture, such as the Arduino `CameraWebServer` example at `http://192.168.1.40/capture`. The last part of the address depends on the program on the board. Use the still address, not the stream.
+A board whose program serves a still picture, such as the Arduino `CameraWebServer` example at `http://192.168.1.40/capture`. The last part of the address depends on the program on the board. Use the still address as the picture address, not the stream. The stream of that example, `http://192.168.1.40:81/stream`, goes under **Live video address**.
+
+## Live video
+
+Optional. Give the camera a **Live video address** too and its page gets **Watch live**. It plays until you tap **Stop** or leave the page, and nothing is recorded.
+
+- The address must give MJPEG video over `http://` or `https://`. It often ends in `/stream` or `/video`. An `rtsp://` address does not work, but [go2rtc](#go2rtc-with-a-usb-camera) can turn RTSP into MJPEG.
+- Press **Test live video** before you save.
+- The camera's login is sent to the live address only when it has the same host name or IP address as the picture address. The port may differ.
+- However many screens watch, the camera sends its video once. Some small boards can do one thing at a time: while the video plays, they may give no still pictures, so a timelapse picture can be missed.
 
 ## A camera that shows up by itself
 
@@ -88,5 +99,6 @@ After a restore a camera with a login takes no pictures until you type the login
 - **Nothing answers:** check the camera has power and that the server can reach it. An address ending in `.local` often does not work from a server or container: use the camera's IP address, and give it a fixed one in your router.
 - **The login is refused:** type it again. Rhizel does not retry a refused login by itself, so a camera does not lock you out.
 - **A web page, not a picture:** you have the camera's web page, not its still picture address.
+- **No live video, but pictures work:** press **Test live video** on the camera's connection to see why. Close other programs that watch the camera: many allow only one.
 
-The login is stored on the server and never shown again. It is not in backups or exports, so type it again after a restore. The address is in both: if your camera takes a password inside the address (`?user=…&pwd=…`), anyone with a backup file can read it.
+The login is stored on the server and never shown again. It is not in backups or exports, so type it again after a restore. The addresses are in both: if your camera takes a password inside the address (`?user=…&pwd=…`), anyone with a backup file can read it.

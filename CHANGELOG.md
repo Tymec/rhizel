@@ -3,6 +3,7 @@
 ## Coming next
 
 - Each camera has its own options: how often its picture refreshes, whether pictures can be saved, how often its timelapse takes one and how long it keeps them, whether they are in backups, and a link to a timelapse the camera makes itself. All timelapses together stay under a storage limit you set, and you can free up space per camera.
+- Watch a camera live on its page: give it an MJPEG video address beside its picture address. It plays until you stop it or leave the page, and nothing is recorded.
 
 ## 0.8.0 — 2026-12-24
 
