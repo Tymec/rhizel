@@ -26,9 +26,8 @@ export function GuidesRow({ type, id, name }: { type: GuideTarget; id: string; n
     <>
       <span>{S.title}</span>
       <span className="guides-row-end">
-        <span className="muted small ellipsis">
-          {rest.length ? S.rowMore(first!.title, rest.length) : S.rowOne(first!.title)}
-        </span>
+        <span className="muted small ellipsis">{first!.title}</span>
+        {rest.length > 0 && <span className="muted small guides-row-more">{S.andMore(rest.length)}</span>}
         <Icon name="forward" size={16} />
       </span>
     </>
@@ -58,7 +57,11 @@ export function GuidesRow({ type, id, name }: { type: GuideTarget; id: string; n
               />
             ))}
           </Card>
-          <Link to={`/guides/new?type=${type}&id=${encodeURIComponent(id)}`} state={state} className="button-outline">
+          <Link
+            to={`/guides/new?type=${type}&id=${encodeURIComponent(id)}`}
+            state={state}
+            className="button-soft as-link"
+          >
             {S.writeFor(name)}
           </Link>
         </div>

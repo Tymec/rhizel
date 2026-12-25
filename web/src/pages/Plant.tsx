@@ -284,6 +284,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
     </section>
   );
 
+  const guides = <GuidesRow type="plant" id={p.id} name={p.name} />;
   return (
     <section className={wide ? "page stack plant-wide" : "page stack"}>
       <TopBar backTo="/plants" backLabel={strings.pages.plants} title={p.name} menu={menu} />
@@ -344,6 +345,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
                   {targets}
                 </div>
               </Fold>
+              {guides}
             </div>
             <div className="stack">
               {moneyCard}
@@ -400,10 +402,9 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
               {affectsCard}
             </div>
           </Fold>
+          {guides}
         </>
       )}
-
-      <GuidesRow type="plant" id={p.id} name={p.name} />
 
       <HarvestSheet open={sheet === "harvest"} plantId={p.id} plantName={p.name} onClose={close} />
       <Sheet open={sheet === "note"} title={strings.plant.noteTitle} sub={p.name} onClose={close}>

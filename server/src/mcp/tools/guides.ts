@@ -26,7 +26,7 @@ export function registerGuideTools(server: McpServer, { db, bus }: McpDeps): voi
     {
       title: "List care guides",
       description:
-        "Care guides without their text (get_guide has it), newest change first. With for_type and for_id: the guides that reach that thing; for a plant its own first, then its kind, system or vessel, area, room, equipment and a node on its pot. q searches titles and text.",
+        "Care guides without their text (get_guide has it), newest change first. With for_type and for_id: the guides that reach that thing; for a plant its own first, then its kind, system or vessel, area, room, equipment and a node on its pot; for a room its own first, then its areas'; anything else its own only. q searches titles and text.",
       inputSchema: {
         q: z.string().max(200).optional(),
         for_type: type.optional(),

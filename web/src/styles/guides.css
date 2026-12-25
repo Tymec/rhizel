@@ -15,6 +15,9 @@
   text-decoration: none;
   cursor: pointer;
 }
+.guides-row:active {
+  background: var(--hover);
+}
 .guides-row > span:first-child {
   flex: none;
 }
@@ -26,8 +29,18 @@
   color: var(--muted);
   font-weight: 500;
 }
+.guides-row-more,
 .guides-row-end > svg {
   flex: none;
+}
+@media (hover: hover) {
+  .guides-row:hover {
+    background: var(--hover);
+  }
+}
+.guides-list.is-stale {
+  opacity: 0.55;
+  transition: opacity 160ms var(--ease);
 }
 
 .guide-page {
@@ -108,13 +121,24 @@
 .guide-ifs b p {
   display: contents;
 }
-.guide-delete {
-  justify-self: start;
-  color: var(--danger);
+.guide-gone {
+  margin-bottom: 18px;
+}
+@media (min-width: 900px) {
+  .guide-gone > .button-soft {
+    justify-self: start;
+    width: fit-content;
+    padding: 0 22px;
+  }
+}
+.guide-conflict .row-actions > * {
+  flex: 1 1 220px;
+  max-width: 320px;
 }
 
 .guide-actions {
   display: flex;
+  flex: none;
   gap: 8px;
 }
 .guide-columns {
@@ -146,8 +170,20 @@
   font-weight: 700;
   cursor: pointer;
 }
-.guide-tools button:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .guide-tools button:hover {
+    background: var(--hover);
+  }
+}
+.guide-covers .kit-row-main {
+  flex: none;
+}
+.guide-covers .kit-row-side {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.guide-covers .kit-row-side > span {
+  max-width: 100%;
 }
 textarea.guide-source {
   display: block;
@@ -159,4 +195,8 @@ textarea.guide-source {
   background: none;
   line-height: 1.55;
   resize: vertical;
+}
+/* The card clips what sticks out of it: the focus ring is drawn inside. */
+textarea.guide-source:focus-visible {
+  outline-offset: -3px;
 }

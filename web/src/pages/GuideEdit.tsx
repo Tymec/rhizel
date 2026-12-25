@@ -3,11 +3,12 @@ import {
   GUIDE_TARGETS,
   GUIDE_TITLE_MAX,
   type GuidePatch,
+  type GuideTarget,
   type GuideView,
   type Photo,
 } from "@rhizel/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useBlocker, useNavigate, useParams, useSearchParams } from "react-router";
 import { ApiRequestError, apiFetch } from "../api/client";
 import { guideKey, useGuide } from "../api/guideQueries";
@@ -44,9 +45,14 @@ function NewGuide() {
   const [params] = useSearchParams();
   const type = GUIDE_TARGETS.find((t) => t === params.get("type"));
   const id = params.get("id");
-  const options = useCoversOptions();
   if (!type || !id) return <Editor initial={null} />;
-  if (!options) return <Skeleton kind="page" />;
+  return <NewGuideFor type={type} id={id} />;
+}
+
+function NewGuideFor({ type, id }: { type: GuideTarget; id: string }) {
+  const { options, pending, error } = useCoversOptions(type);
+  if (error) return <p className="page muted">{loadErrorText(error)}</p>;
+  if (pending) return <Skeleton kind="page" />;
   return <Editor initial={null} covers={options.find((o) => o.type === type && o.id === id)} />;
 }
 
@@ -187,9 +193,10 @@ function Editor({ initial, covers }: { initial: GuideView | null; covers?: Cover
     return () => window.removeEventListener("beforeunload", warn);
   });
 
-  // Put the cursor where a tool left it, once the new text is in the box.
+  // Put the cursor where a tool left it, once the new text is in the box. Not under the photo sheet: closing it
+  // hands the focus back to its button.
   useEffect(() => {
-    if (!caret.current || !area.current) return;
+    if (picking === "photo" || !caret.current || !area.current) return;
     area.current.focus();
     area.current.setSelectionRange(...caret.current);
     caret.current = null;
@@ -242,24 +249,25 @@ function Editor({ initial, covers }: { initial: GuideView | null; covers?: Cover
     </span>
   );
 
-  const tools: { tool: Tool; label: string; text: string }[] = [
+  const tools: { tool: Tool; label: string; text: ReactNode }[] = [
     { tool: "heading", label: S.heading, text: "H" },
     { tool: "bold", label: S.bold, text: "B" },
-    { tool: "list", label: S.list, text: "•" },
+    { tool: "list", label: S.list, text: <Icon name="list" size={20} /> },
     { tool: "if", label: S.ifThen, text: "If →" },
   ];
   const fields = (
     <>
       <TextField
         label={S.fieldTitle}
+        required
         maxLength={GUIDE_TITLE_MAX}
         value={form.title}
         onChange={(title) => setForm({ title })}
       />
-      <Card>
+      <Card className="guide-covers">
         <Row
-          title={S.fieldCovers}
-          side={<span className="muted">{form.covers ? coversLabel(form.covers) : S.pickCovers}</span>}
+          title={<span className="field-req">{S.fieldCovers}</span>}
+          side={<span className="muted ellipsis">{form.covers ? coversLabel(form.covers) : S.pickCovers}</span>}
           chevron
           onClick={() => setPicking("covers")}
         />
@@ -290,8 +298,7 @@ function Editor({ initial, covers }: { initial: GuideView | null; covers?: Cover
   );
   const preview = (
     <article className="guide-page">
-      {!wide && <h2 className="guide-preview-title">{form.title}</h2>}
-      {wide && <h1>{form.title}</h1>}
+      <h2 className="guide-preview-title">{form.title}</h2>
       {form.covers && <p className="muted small guide-by">{forLine(form.covers)}</p>}
       {form.body.trim() ? (
         <LazyGuideDoc body={form.body} photos={photos} name={form.title} />
@@ -305,14 +312,15 @@ function Editor({ initial, covers }: { initial: GuideView | null; covers?: Cover
     <section className={wide ? "page stack guide-edit" : "page page-narrow stack"}>
       <TopBar
         backTo={cancelTo}
-        backLabel={wide ? S.title : S.cancel}
-        title={initial ? `${initial.title} · ${S.edit}` : S.newTitle}
+        backLabel={wide ? (saved.current?.title ?? S.title) : S.cancel}
+        title={initial ? S.edit : S.newTitle}
         menu={actions}
       />
+      <h1 className="visually-hidden">{initial ? S.editTitle : S.newTitle}</h1>
       {theirs && (
-        <div className="notice-warn stack-tight" role="alert">
+        <div className="notice-warn stack-tight guide-conflict" role="alert">
           <b>{S.conflict}</b>
-          <details>
+          <details className="disclosure">
             <summary className="small">{S.theirs}</summary>
             <h2 className="guide-preview-title">{theirs.title}</h2>
             <LazyGuideDoc body={theirs.body} photos={theirs.photos} name={theirs.title} />
@@ -386,13 +394,18 @@ function Editor({ initial, covers }: { initial: GuideView | null; covers?: Cover
         title={S.leaveTitle}
         closeLabel={S.stay}
         onClose={() => blocker.reset?.()}
+        footer={
+          <div className="sheet-buttons">
+            <button type="button" className="button-soft" onClick={() => blocker.reset?.()}>
+              {S.stay}
+            </button>
+            <button type="button" className="button-danger" onClick={() => blocker.proceed?.()}>
+              {S.leave}
+            </button>
+          </div>
+        }
       >
-        <div className="stack">
-          <p>{S.leaveText}</p>
-          <button type="button" className="button-danger" onClick={() => blocker.proceed?.()}>
-            {S.leave}
-          </button>
-        </div>
+        <p>{S.leaveText}</p>
       </Sheet>
     </section>
   );

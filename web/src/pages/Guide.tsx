@@ -35,7 +35,7 @@ export function Guide() {
           {g.covers.name === null ? changedLine(g) : `${forLine(g.covers)} · ${changedLine(g)}`}
         </p>
         {g.covers.name === null && (
-          <div className="notice-warn stack-tight">
+          <div className="notice-warn stack-tight guide-gone">
             <span className="small">{S.goneNote}</span>
             <Link to={`/guides/${id}/edit`} className="button-soft as-link">
               {S.point}
@@ -55,7 +55,7 @@ export function Guide() {
           {S.deleteText}
         </AskDelete>
       ) : (
-        <button type="button" className="link-button guide-delete" onClick={() => setAsking(true)}>
+        <button type="button" className="button-danger" onClick={() => setAsking(true)}>
           {S.delete}
         </button>
       )}

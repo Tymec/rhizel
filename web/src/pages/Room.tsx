@@ -176,6 +176,7 @@ export function Room() {
     />
   );
 
+  const guides = <GuidesRow type="location" id={locationId} name={room.data.name} />;
   return (
     <section className={selecting ? "page stack room-selecting" : "page stack"}>
       <TopBar backTo="/places" backLabel={strings.pages.places} title={room.data.name} />
@@ -233,7 +234,10 @@ export function Room() {
       ) : hasAreas ? (
         wide ? (
           <div className="room-cols">
-            <div className="stack">{areaGroups}</div>
+            <div className="stack">
+              {areaGroups}
+              {guides}
+            </div>
             <div className="stack">
               {cameras}
               {equipmentCard}
@@ -248,6 +252,7 @@ export function Room() {
             {!selecting && (
               <RoomFolds locationId={locationId} roomName={room.data.name} racks={racks.data ?? []} systems={all} />
             )}
+            {guides}
           </>
         )
       ) : wide ? (
@@ -256,6 +261,7 @@ export function Room() {
             {rackPanels}
             {freeStanding}
             {vesselsPanel}
+            {guides}
           </div>
           <div className="stack">
             {cameras}
@@ -271,6 +277,7 @@ export function Room() {
           {moneyCard}
           {equipmentCard}
           {vesselsPanel}
+          {guides}
         </>
       )}
       {areas.isError && (
@@ -381,8 +388,6 @@ export function Room() {
           )}
         />
       )}
-
-      <GuidesRow type="location" id={locationId} name={room.data.name} />
 
       {racks.data && systems.data && vessels.data && equipment.data && (
         <div className="room-foot">

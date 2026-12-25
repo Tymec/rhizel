@@ -2,6 +2,7 @@ import { type Photo, relTime } from "@rhizel/shared";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch, qs } from "../../api/client";
 import { useGallery } from "../../api/galleryQueries";
+import { useOnline } from "../../offline/online";
 import { strings } from "../../strings";
 import { PhotoInput } from "../PhotoInput";
 import { loadErrorText } from "../SaveForm";
@@ -29,6 +30,7 @@ export function GuidePhotoSheet({
   onPick: (photo: Photo) => void;
   onClose: () => void;
 }) {
+  const online = useOnline();
   return (
     <Sheet open={open} title={S.photoTitle} closeLabel={strings.actions.close} onClose={onClose}>
       {open && (
@@ -37,7 +39,9 @@ export function GuidePhotoSheet({
             <div className="section-h">
               <h2>{S.photoNew}</h2>
             </div>
-            {canAdd ? (
+            {!online ? (
+              <p className="muted small">{strings.offline.needsConnection}</p>
+            ) : canAdd ? (
               <PhotoInput ownerType="guide" ownerId={guideId ?? "new"} send={send} onDone={onClose} />
             ) : (
               <p className="muted small">{S.photoNeedsTitle}</p>
@@ -88,7 +92,7 @@ function YourPhotos({ guideId, onPick }: { guideId: string | null; onPick: (p: P
       {rest.hasNextPage && (
         <button
           type="button"
-          className="button-outline"
+          className="button-soft"
           disabled={rest.isFetchingNextPage}
           onClick={() => void rest.fetchNextPage()}
         >

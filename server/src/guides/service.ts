@@ -151,9 +151,14 @@ const listColumns = {
 
 /**
  * What reaches a thing, closest first. A plant: its own, its kind's, its system's or vessel's, its area's, its
- * room's, its equipment's and those of a node on its pot. Anything else: its own only.
+ * room's, its equipment's and those of a node on its pot. A room: its own, then its areas'. Anything else: its own
+ * only.
  */
 async function reachOf(db: Executor, target: Ref): Promise<Ref[]> {
+  if (target.type === "location") {
+    const areas = await db.select({ id: area.id }).from(area).where(eq(area.locationId, target.id));
+    return [target, ...areas.map((a): Ref => ({ type: "area", id: a.id }))];
+  }
   if (target.type !== "plant") return [target];
   const [p] = await db.select({ speciesId: plant.speciesId }).from(plant).where(eq(plant.id, target.id));
   if (!p) return [target];
@@ -192,9 +197,10 @@ export async function listGuides(db: Executor, query: GuideQuery = {}): Promise<
   const conds = [];
   const q = query.q?.trim();
   if (q) conds.push(or(ilike(guide.title, likeText(q)), ilike(guide.body, likeText(q))));
-  let reach: Ref[] | null = null;
+  let target: Ref | null = null;
+  let reach: Ref[] = [];
   if (query.for_type && query.for_id) {
-    const target = canonical({ type: query.for_type, id: query.for_id });
+    target = canonical({ type: query.for_type, id: query.for_id });
     if (!target) return [];
     reach = await reachOf(db, target);
     conds.push(or(...reach.map((r) => and(eq(guide.targetType, r.type), eq(guide.targetId, r.id)))));
@@ -204,8 +210,10 @@ export async function listGuides(db: Executor, query: GuideQuery = {}): Promise<
     .from(guide)
     .where(and(...conds))
     .orderBy(desc(guide.updatedAt), desc(guide.id));
-  if (reach) {
-    const rank = new Map(reach.map((r, i) => [key(r), i]));
+  if (target) {
+    const room = target.type === "location";
+    // A room's areas are equal to each other, so newest first holds across them.
+    const rank = new Map(reach.map((r, i) => [key(r), room ? Math.min(i, 1) : i]));
     // A stable sort: newest first stays the order among guides for the same thing.
     rows.sort((a, b) => rank.get(key(coversOf(a)))! - rank.get(key(coversOf(b)))!);
   }

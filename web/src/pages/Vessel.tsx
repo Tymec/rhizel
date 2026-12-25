@@ -163,6 +163,7 @@ export function Vessel() {
       : []),
   ];
 
+  const guides = <GuidesRow type="vessel" id={v.id} name={v.name} />;
   return (
     <section className="page stack">
       <TopBar
@@ -241,6 +242,7 @@ export function Vessel() {
             {whatsIn}
             {care}
             {active && <RemindersList scope={here} />}
+            {guides}
           </div>
           <div className="stack">
             {affectsCard}
@@ -258,9 +260,9 @@ export function Vessel() {
           {active && <RemindersList scope={here} />}
           <ScopeHistory scope={{ ...here, name: v.name }} />
           {photoStrip}
+          {guides}
         </>
       )}
-      <GuidesRow type="vessel" id={v.id} name={v.name} />
       {lightLog.sheet}
       <ActionMenu open={menu} title={v.name} onClose={() => setMenu(false)} items={menuItems} />
       <BatchSheet open={sheet === "batch"} sub={v.name} vessels={[v]} vesselId={v.id} onClose={() => setSheet(null)} />

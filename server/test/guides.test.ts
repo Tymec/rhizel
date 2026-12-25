@@ -114,7 +114,7 @@ describe("guides", () => {
       expect((await t.app.inject({ method, url })).statusCode).toBe(401);
   });
 
-  it("lists what reaches a plant, closest first; other things only their own", async () => {
+  it("lists what reaches a plant, closest first", async () => {
     const s = await spot();
     await add("Room", { type: "location", id: s.loc });
     await add("Lamp", { type: "equipment", id: s.lamp });
@@ -127,8 +127,17 @@ describe("guides", () => {
     const own = titles(await reach("plant", s.p)).filter((x) => x !== "Feeding");
     expect(own).toEqual(["Mine new", "Mine old", "Kind", "Tote", "Shelf", "Room", "Lamp"]);
     expect(titles(await reach("system", s.sys))).toEqual(["Tote"]);
-    expect(titles(await reach("location", s.loc))).toEqual(["Room"]);
+    expect(titles(await reach("location", s.loc))).toEqual(["Room", "Shelf"]);
     expect(await reach("plant", "not-an-id")).toEqual([]);
+  });
+
+  it("gives a room its areas' guides too, its own first", async () => {
+    const s = await spot();
+    await add("Own", { type: "location", id: s.loc });
+    await add("Shelf", { type: "area", id: s.area });
+    await add("Elsewhere", { type: "location", id: await room() });
+    expect(titles(await reach("location", s.loc))).toEqual(["Own", "Shelf"]);
+    expect(titles(await reach("area", s.area))).toEqual(["Shelf"]);
   });
 
   it("keeps a guide whose thing is deleted, and lets it be edited and re-pointed", async () => {

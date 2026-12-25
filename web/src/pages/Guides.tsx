@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { useGuides } from "../api/guideQueries";
 import { changedLine, coversLabel } from "../components/guides/words";
 import { Icon } from "../components/icons";
-import { Card, PageTitle, Row, TopBar } from "../components/kit";
+import { Card, EmptyBox, PageTitle, Row, TopBar } from "../components/kit";
 import { loadErrorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
 import { strings } from "../strings";
@@ -16,7 +16,9 @@ export function Guides() {
   const [q, setQ] = useState("");
   const needle = q.trim();
   const guides = useGuides(needle);
-  const list = guides.data;
+  // Offline, a new search never leaves the phone: the last one's matches would pass for this one's.
+  const paused = guides.fetchStatus === "paused";
+  const list = paused && guides.isPlaceholderData ? undefined : guides.data;
   const wide = useWide();
   const count = list && (list.length > 0 || needle) ? S.count(list.length) : undefined;
   return (
@@ -59,20 +61,37 @@ export function Guides() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
+          {q && (
+            <button
+              type="button"
+              className="icon-button search-clear"
+              aria-label={strings.actions.close}
+              onClick={() => setQ("")}
+            >
+              <Icon name="close" size={15} />
+            </button>
+          )}
         </div>
       )}
+      {guides.error && (
+        <p className="form-error" role="alert">
+          {loadErrorText(guides.error)}
+        </p>
+      )}
       {!list ? (
-        guides.error ? (
-          <p className="form-error" role="alert">
-            {loadErrorText(guides.error)}
-          </p>
+        paused ? (
+          <p className="muted">{strings.offline.needsConnection}</p>
         ) : (
-          <Skeleton kind="rows" rows={4} />
+          !guides.error && <Skeleton kind="rows" rows={4} />
         )
       ) : list.length === 0 ? (
-        <p className="muted">{needle ? S.none(needle) : S.empty}</p>
+        needle ? (
+          <p className="muted">{S.none(needle)}</p>
+        ) : (
+          <EmptyBox icon="note" text={S.empty} to="/guides/new" link={S.add} />
+        )
       ) : (
-        <div className={guides.isPlaceholderData ? "is-stale" : undefined}>
+        <div className={guides.isPlaceholderData ? "guides-list is-stale" : "guides-list"}>
           <Card>
             {list.map((g) => (
               <Row

@@ -25,6 +25,7 @@ import {
   useUpdateNode,
 } from "../api/nodeQueries";
 import { TextField } from "../components/fields";
+import { GuidesRow } from "../components/guides/GuidesRow";
 import { Icon } from "../components/icons";
 import { Badge, TopBar } from "../components/kit";
 import { AddNodeSheet } from "../components/nodes/AddNodeSheet";
@@ -386,6 +387,7 @@ function NodeDetail({ n, tz, wide = false }: { n: NodeView; tz: string; wide?: b
       {(n.fw || n.hw) && <p className="muted small">{N.firmware(n.fw, n.hw)}</p>}
     </>
   );
+  const guides = <GuidesRow type="node" id={n.id} name={nodeName(n)} />;
   return (
     <>
       <header className="page-head">
@@ -499,6 +501,7 @@ function NodeDetail({ n, tz, wide = false }: { n: NodeView; tz: string; wide?: b
             {photosBlock}
             {settingsBlock}
             {eventsBlock}
+            {guides}
           </div>
           <div className="node-col stack">
             {potBlock}
@@ -517,6 +520,7 @@ function NodeDetail({ n, tz, wide = false }: { n: NodeView; tz: string; wide?: b
           {eventsBlock}
           {badBlock}
           {actionsBlock}
+          {guides}
         </>
       )}
 

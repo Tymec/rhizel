@@ -49,7 +49,7 @@ describe("the Guides row on a thing's page", () => {
   it("lists several in a sheet, with writing one at the end", async () => {
     mockApi({ "GET /api/guides": [item("g1", "Watering"), item("g2", "Feeding")] });
     row();
-    await userEvent.click(await screen.findByRole("button", { name: /Watering and 1 more/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /Watering.*and 1 more/ }));
     const sheet = await screen.findByRole("dialog");
     expect(within(sheet).getByRole("link", { name: /Feeding/ })).toHaveAttribute("href", "/guides/g2");
     expect(within(sheet).getByRole("link", { name: "Write a guide for Kitchen" })).toHaveAttribute(
@@ -147,6 +147,43 @@ describe("writing a guide", () => {
     await waitFor(() => expect(text()).toHaveValue("Keep this\n\n![](photo:ph1)\n"));
     expect(calls.filter((c) => c.method === "POST" && c.path === "/api/guides")).toHaveLength(1);
     expect(router.state.location.pathname).toBe("/guides/new");
+    // The sheet has closed: writing goes on after the photo's line, not on the Photo button.
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(text()).toHaveFocus();
+    expect((text() as HTMLTextAreaElement).selectionStart).toBe("Keep this\n\n![](photo:ph1)\n".length);
+  });
+
+  it("fills in the thing it was asked for once its list is there", async () => {
+    let release = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    mockApi({
+      ...lists,
+      "GET /api/locations": async () => {
+        await gate;
+        return [{ id: "r1", name: "Kitchen" }];
+      },
+    });
+    writeNew();
+    await new Promise((r) => setTimeout(r, 50));
+    release();
+    expect(await screen.findByRole("button", { name: /Covers.*Kitchen/ })).toBeInTheDocument();
+  });
+
+  it("says so when what was asked for can't be loaded", async () => {
+    mockApi({ ...lists, "GET /api/locations": httpError(500, "boom", "internal") });
+    writeNew();
+    expect(await screen.findByText(/didn't load/)).toBeInTheDocument();
+  });
+
+  it("says in the picker that a list didn't load, and still offers the rest", async () => {
+    mockApi({ ...lists, "GET /api/equipment": httpError(500, "boom", "internal") });
+    renderAt(<GuideEdit />, { path: "/guides/new", url: "/guides/new" });
+    await userEvent.click(await screen.findByRole("button", { name: /Covers/ }));
+    const sheet = await screen.findByRole("dialog");
+    expect(await within(sheet).findByRole("alert")).toHaveTextContent(/didn't load/);
+    expect(within(sheet).getByRole("button", { name: "Kitchen" })).toBeInTheDocument();
   });
 
   it("makes one guide when Save is tapped twice", async () => {
@@ -208,10 +245,24 @@ describe("the Guides list", () => {
     expect(screen.getByRole("link", { name: /Feeding/ })).toBeInTheDocument();
   });
 
+  it("shows a failed search as failed, and clears back to the list", async () => {
+    mockApi({
+      "GET /api/guides": (_: unknown, url: URL) =>
+        url.searchParams.get("q") ? httpError(500, "boom", "internal") : [item("g1", "Watering")],
+    });
+    renderAt(<Guides />, { path: "/guides", url: "/guides" });
+    await userEvent.type(await screen.findByRole("searchbox"), "x");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/didn't load/);
+    expect(screen.queryByRole("link", { name: /Watering/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(await screen.findByRole("link", { name: /Watering/ })).toBeInTheDocument();
+  });
+
   it("starts empty with one sentence", async () => {
     mockApi({ "GET /api/guides": [] });
     renderAt(<Guides />, { path: "/guides", url: "/guides" });
     expect(await screen.findByText(/No guides yet/)).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "New guide" })).not.toHaveLength(0);
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
   });
 });
