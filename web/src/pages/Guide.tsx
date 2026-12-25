@@ -4,7 +4,7 @@ import { useDeleteGuide, useGuide } from "../api/guideQueries";
 import { useSingleFlight } from "../api/singleFlight";
 import { AskDelete } from "../components/cameras/AskDelete";
 import { LazyGuideDoc } from "../components/guides/LazyGuideDoc";
-import { changedLine, coversLabel } from "../components/guides/words";
+import { changedLine, forLine } from "../components/guides/words";
 import { TopBar } from "../components/kit";
 import { errorText, loadErrorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
@@ -32,7 +32,7 @@ export function Guide() {
       <article className="guide-page">
         <h1>{g.title}</h1>
         <p className="muted small guide-by">
-          {g.covers.name === null ? changedLine(g) : `${S.forLine(coversLabel(g.covers))} · ${changedLine(g)}`}
+          {g.covers.name === null ? changedLine(g) : `${forLine(g.covers)} · ${changedLine(g)}`}
         </p>
         {g.covers.name === null && (
           <div className="notice-warn stack-tight">

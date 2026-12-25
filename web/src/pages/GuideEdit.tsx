@@ -16,7 +16,7 @@ import { type Covers, CoversPicker, useCoversOptions } from "../components/guide
 import { applyTool, type Tool, withPhoto } from "../components/guides/editing";
 import { GuidePhotoSheet } from "../components/guides/GuidePhotoSheet";
 import { LazyGuideDoc } from "../components/guides/LazyGuideDoc";
-import { coversLabel } from "../components/guides/words";
+import { coversLabel, forLine } from "../components/guides/words";
 import { Icon } from "../components/icons";
 import { Card, Row, Segmented, TopBar } from "../components/kit";
 import { errorText, loadErrorText } from "../components/SaveForm";
@@ -292,7 +292,7 @@ function Editor({ initial, covers }: { initial: GuideView | null; covers?: Cover
     <article className="guide-page">
       {!wide && <h2 className="guide-preview-title">{form.title}</h2>}
       {wide && <h1>{form.title}</h1>}
-      {form.covers && <p className="muted small guide-by">{S.forLine(coversLabel(form.covers))}</p>}
+      {form.covers && <p className="muted small guide-by">{forLine(form.covers)}</p>}
       {form.body.trim() ? (
         <LazyGuideDoc body={form.body} photos={photos} name={form.title} />
       ) : (
