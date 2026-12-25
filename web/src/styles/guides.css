@@ -197,6 +197,6 @@ textarea.guide-source {
   resize: vertical;
 }
 /* The card clips what sticks out of it: the focus ring is drawn inside. */
-textarea.guide-source:focus-visible {
-  outline-offset: -3px;
+textarea.guide-source:focus {
+  box-shadow: inset var(--focus-ring);
 }

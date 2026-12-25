@@ -392,7 +392,6 @@ function Editor({ initial, covers }: { initial: GuideView | null; covers?: Cover
       <Sheet
         open={blocker.state === "blocked"}
         title={S.leaveTitle}
-        closeLabel={S.stay}
         onClose={() => blocker.reset?.()}
         footer={
           <div className="sheet-buttons">
