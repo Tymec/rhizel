@@ -42,6 +42,7 @@ export const EXPORT_TABLES = {
   treatments: { table: s.treatment },
   health_scores: { table: s.healthScore },
   journal: { table: s.journalEntry, where: isNull(s.journalEntry.deletedAt) },
+  guides: { table: s.guide },
   photos: { table: s.photo },
   maintenance: { table: s.maintenance },
   readings: { table: s.manualReading },

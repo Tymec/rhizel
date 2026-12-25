@@ -17,6 +17,7 @@ import { ValueChips } from "../components/external/ValueChips";
 import { SelectField, TextField } from "../components/fields";
 import { AffectsCard } from "../components/gear/AffectsCard";
 import { GearRow, shownGear } from "../components/gear/GearRow";
+import { GuidesRow } from "../components/guides/GuidesRow";
 import { Icon } from "../components/icons";
 import { Card, Row, TopBar } from "../components/kit";
 import { useLogLight } from "../components/light/useLogLight";
@@ -162,6 +163,7 @@ export function Vessel() {
       : []),
   ];
 
+  const guides = <GuidesRow type="vessel" id={v.id} name={v.name} />;
   return (
     <section className="page stack">
       <TopBar
@@ -240,6 +242,7 @@ export function Vessel() {
             {whatsIn}
             {care}
             {active && <RemindersList scope={here} />}
+            {guides}
           </div>
           <div className="stack">
             {affectsCard}
@@ -257,6 +260,7 @@ export function Vessel() {
           {active && <RemindersList scope={here} />}
           <ScopeHistory scope={{ ...here, name: v.name }} />
           {photoStrip}
+          {guides}
         </>
       )}
       {lightLog.sheet}

@@ -27,6 +27,7 @@ import {
   batchCount,
   careRule,
   equipmentServes,
+  guide,
   harvest,
   healthIssue,
   healthScore,
@@ -714,6 +715,13 @@ export async function historyOf(tx: Executor, plantId: string): Promise<string[]
         .where(and(eq(purchaseLine.linkType, "plant"), eq(purchaseLine.linkId, plantId))),
     ],
     ["equipment serving it", tx.select(n).from(equipmentServes).where(target(equipmentServes))],
+    [
+      "guides",
+      tx
+        .select(n)
+        .from(guide)
+        .where(and(eq(guide.targetType, "plant"), eq(guide.targetId, plantId))),
+    ],
     ["plants grown from it", tx.select(n).from(plant).where(eq(plant.parentPlantId, plantId))],
   ];
   const out: string[] = [];

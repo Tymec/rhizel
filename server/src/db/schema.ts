@@ -24,6 +24,7 @@ import {
   FEEDBACK_CATEGORIES,
   FEEDBACK_STATUSES,
   type FeedbackContext,
+  GUIDE_TARGETS,
   HEALTH_KINDS,
   HEALTH_SEVERITIES,
   LINK_TYPES,
@@ -1731,5 +1732,26 @@ export const alert = pgTable(
       .on(t.scopeType, t.scopeId, t.kind, sql`coalesce(${t.metric}, '')`)
       .where(sql`${t.closedAt} is null`),
     index("alert_recent_idx").on(t.closedAt, t.openedAt),
+  ],
+);
+
+/** A care guide: Markdown advice about one thing. No foreign key to it: a guide outlives a deleted thing. */
+export const guide = pgTable(
+  "guide",
+  {
+    id: id(),
+    title: text("title").notNull(),
+    body: text("body").notNull().default(""),
+    targetType: text("target_type", { enum: GUIDE_TARGETS }).notNull(),
+    /** A uuid, except a species or node id. */
+    targetId: text("target_id").notNull(),
+    createdAt: createdAt(),
+    updatedAt: ts("updated_at").notNull().defaultNow().$defaultFn(appNow),
+    changedByType: text("changed_by_type", { enum: ACTOR_TYPES }).notNull(),
+    changedByLabel: text("changed_by_label").notNull(),
+  },
+  (t) => [
+    index("guide_target_idx").on(t.targetType, t.targetId),
+    check("guide_target_type_check", oneOf(t.targetType, GUIDE_TARGETS)),
   ],
 );

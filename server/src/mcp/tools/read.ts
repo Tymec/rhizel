@@ -11,6 +11,7 @@ import { area, location, placement, plant, rack, site, species, system, vessel }
 import { lightOf } from "../../env/light.js";
 import { latestEnvManyAny } from "../../external/read.js";
 import { affectsOf, heatedBy } from "../../gear/reach.js";
+import { countGuidesFor } from "../../guides/service.js";
 import { systemNodeCards, systemReadings } from "../../nodes/values.js";
 import { notWatched } from "../../nodes/watch.js";
 import { getSystemView } from "../../places/service.js";
@@ -116,7 +117,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
     {
       title: "Get plant",
       description:
-        "A plant: species, stage, where it is (its placement names the area of its system or vessel), its care status, recent care, open health issues, harvests, and affected_by: the equipment reaching it now (via the plant, its system or vessel, its area or the whole room; lights say under or beside), and light: the newest light reading reaching it (lux, where it was read, its range for the stage, a low / in_range / high verdict unless older than 30 days, DLI in mol/day when a lamp with hours reaches it) or null, and plant.heated: the heater warming it (its own pick, its pot or system) with its set point and newest probe reading, or null. In a soil pot read by a moisture probe or an external device, plant.soil_moisture is the pot's newest reading (value in %, at, source node or device; a node's calibrated: false means watering stays on the interval; a device's has device_id and device_name, calibrated null, and stale: true means it went quiet and watering is on the interval) and plant.dry_level the level it waters at.",
+        "A plant: species, stage, where it is (its placement names the area of its system or vessel), its care status, recent care, open health issues, harvests, guides (how many care guides reach it: list_guides for_type plant), and affected_by: the equipment reaching it now (via the plant, its system or vessel, its area or the whole room; lights say under or beside), and light: the newest light reading reaching it (lux, where it was read, its range for the stage, a low / in_range / high verdict unless older than 30 days, DLI in mol/day when a lamp with hours reaches it) or null, and plant.heated: the heater warming it (its own pick, its pot or system) with its set point and newest probe reading, or null. In a soil pot read by a moisture probe or an external device, plant.soil_moisture is the pot's newest reading (value in %, at, source node or device; a node's calibrated: false means watering stays on the interval; a device's has device_id and device_name, calibrated null, and stale: true means it went quiet and watering is on the interval) and plant.dry_level the level it waters at.",
       inputSchema: { id: z.uuid() },
       annotations: READ,
     },
@@ -124,13 +125,14 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
       run(async () => {
         const view = await getPlantView(db, id);
         const heated = (await heatedBy(db, [{ type: "plant", id }])).get(`plant:${id}`) ?? null;
-        const [care, recent, issues, harvests, affected, light] = await Promise.all([
+        const [care, recent, issues, harvests, affected, light, guides] = await Promise.all([
           careStatus(db, config, "plant", id),
           listMaintenance(db, { scope_type: "plant", scope_id: id }),
           listHealthIssues(db, id),
           timezoneFor(db, config).then((tz) => listHarvests(db, id, tz)),
           affectsOf(db, { type: "plant", id }),
           lightOf(db, { type: "plant", id }),
+          countGuidesFor(db, "plant", id),
         ]);
         // affected_by already lists the equipment, so the icon list isn't repeated.
         const { gear: _gear, ...shown } = view;
@@ -142,6 +144,7 @@ export function registerReadTools(server: McpServer, { db, config }: McpDeps): v
           recent_care: recent.slice(0, 10),
           open_health_issues: issues.filter((i) => !i.resolved_at),
           harvests: harvests.stats,
+          guides,
         };
       }),
   );

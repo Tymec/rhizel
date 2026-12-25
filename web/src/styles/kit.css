@@ -585,6 +585,7 @@
   cursor: pointer;
 }
 .button-main:disabled,
+.button-primary:disabled,
 .button-soft:disabled,
 .button-danger:disabled {
   opacity: 0.55;

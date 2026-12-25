@@ -46,6 +46,8 @@ export function GroupHeader({ title, sub, count }: { title: ReactNode; sub?: Rea
 
 type RowProps = {
   to?: string;
+  /** Router state for `to`, e.g. where that page's way back leads. */
+  state?: unknown;
   onClick?: () => void;
   lead?: ReactNode;
   title: ReactNode;
@@ -64,7 +66,21 @@ type RowProps = {
 };
 
 /** A list row inside a Card: a link, a button, or plain. Title and sub are ellipsized. */
-export function Row({ to, onClick, lead, title, sub, badges, side, chevron, dim, danger, current, radio }: RowProps) {
+export function Row({
+  to,
+  state,
+  onClick,
+  lead,
+  title,
+  sub,
+  badges,
+  side,
+  chevron,
+  dim,
+  danger,
+  current,
+  radio,
+}: RowProps) {
   const cls = ["kit-row", dim && "kit-row-dim", danger && "kit-row-danger", current && "kit-row-current"]
     .filter(Boolean)
     .join(" ");
@@ -84,7 +100,7 @@ export function Row({ to, onClick, lead, title, sub, badges, side, chevron, dim,
   );
   if (to)
     return (
-      <Link to={to} className={cls} aria-current={cur}>
+      <Link to={to} state={state} className={cls} aria-current={cur}>
         {body}
       </Link>
     );

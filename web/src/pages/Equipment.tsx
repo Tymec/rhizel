@@ -10,6 +10,7 @@ import { areaHref } from "../areas";
 import { ActionMenu } from "../components/ActionMenu";
 import { CameraCard } from "../components/cameras/CameraCard";
 import { EquipmentSheet } from "../components/gear/EquipmentSheet";
+import { GuidesRow } from "../components/guides/GuidesRow";
 import { Icon } from "../components/icons";
 import { Card, Row, TopBar } from "../components/kit";
 import { PhotoSheet } from "../components/PhotoInput";
@@ -97,6 +98,7 @@ export function Equipment() {
   const upkeep = (
     <UpkeepCard e={e} onAdd={(kind) => setRule({ editing: "new", kind })} onEdit={(r) => setRule({ editing: r })} />
   );
+  const guides = <GuidesRow type="equipment" id={e.id} name={e.name} />;
   // Photos of equipment stay out of the Gallery: no See all, every photo is in the strip.
   const strip = <PhotoStrip photos={photos.data} error={photos.error} ownerName={e.name} hideWhenEmpty />;
   return (
@@ -138,6 +140,7 @@ export function Equipment() {
             {!camera && <NowCard e={e} withReach={false} />}
             {upkeep}
             <ReadingsCard e={e} />
+            {guides}
           </div>
           <div className="stack">
             {picture && cameraCards}
@@ -159,6 +162,7 @@ export function Equipment() {
           {strip}
           <ThisMonthCard e={e} />
           <WattsCard e={e} />
+          {guides}
         </div>
       )}
       <ActionMenu

@@ -12,6 +12,9 @@ export const UNDO_ACTIONS = [
   "plant.end",
   "batch.count",
   "batch.graduate",
+  "guide.create",
+  "guide.update",
+  "guide.delete",
 ] as const satisfies readonly ActivityAction[];
 export type UndoAction = (typeof UNDO_ACTIONS)[number];
 export const isUndoAction = (a: string): a is UndoAction => (UNDO_ACTIONS as readonly string[]).includes(a);
@@ -85,6 +88,9 @@ const INSTEAD: Record<UndoAction, string> = {
   "plant.end": "To get it back now, use Bring back on the plant's page.",
   "batch.count": "To change this now, record a new count on the batch's page.",
   "batch.graduate": "To put a seedling back now, use Put back in batch on the plant's page.",
+  "guide.create": "To remove the guide now, delete it on its page.",
+  "guide.update": "To change this now, edit the guide on its page.",
+  "guide.delete": "To have the guide again, write a new one.",
 };
 
 const DELETE_IT = "This can't be undone here. You can delete it where it was logged.";
@@ -152,5 +158,11 @@ export const UNDO_MESSAGES = {
   deleteFirst: (plant: string, what: string[]) =>
     `Delete the ${wordList(what)} on ${plant} first, or leave it a plant.`,
   endInstead: "Use End plant instead: it keeps the plant's history.",
+  guideGone: "That guide isn't there any more.",
+  guideBack: "That guide is already back.",
+  guideChanged: "This guide was changed since.",
+  guideChangedNext: "Edit it on its page instead.",
+  guidePhotos: "Photos were added to this guide since.",
+  guidePhotosNext: "Delete the guide on its page if you don't want it.",
   potUsed: (pot: string) => `${pot}, the pot made for it, has been used for something else since.`,
 } as const;

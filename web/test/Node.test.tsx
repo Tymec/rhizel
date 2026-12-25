@@ -90,6 +90,17 @@ describe("node page", () => {
     expect(within(cols[1] as HTMLElement).getByRole("region", { name: N.pot.group })).toBeInTheDocument();
   });
 
+  it("shows the guides about the node", async () => {
+    const calls = mockApi({
+      [`GET /api/nodes/${potView.id}`]: potView,
+      "GET /api/settings": { timezone: "UTC" },
+      "GET /api/guides": [{ id: "g1", title: "Probe care", covers: { type: "node", id: potView.id, name: "Pot" } }],
+    });
+    open();
+    expect(await screen.findByRole("link", { name: /Guides.*Probe care/ })).toHaveAttribute("href", "/guides/g1");
+    expect(calls.some((c) => c.path === "/api/guides")).toBe(true);
+  });
+
   it("on a phone it stays one column", async () => {
     setWide(false);
     mockApi({ [`GET /api/nodes/${potView.id}`]: potView, "GET /api/settings": { timezone: "UTC" } });

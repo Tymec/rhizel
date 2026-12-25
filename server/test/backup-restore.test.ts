@@ -144,6 +144,12 @@ async function seedEverything() {
   await post("/api/wishes", { species_text: "Passion fruit", form: "seeds" });
   const wish = await post("/api/wishes", { species_id: "capsicum-annuum", cultivar: "Big Jim", form: "seeds" });
   await post(`/api/wishes/${wish.id}/got`, { packet_id: packet.id });
+  const guideRow = await post("/api/guides", {
+    title: "Big Jim basics",
+    body: "If it wilts → water it",
+    covers: { type: "species", id: "my-pepper" },
+  });
+  await addPhoto(src, guideRow.id, "guide", "guide");
   await src.db.insert(feedback).values({
     category: "broken",
     note: "A shortcut here",
@@ -497,6 +503,33 @@ describe("restore", () => {
       (d.tables as Record<string, unknown>).plants = "lots";
     });
     await expect(restore(dst, file)).rejects.toThrow("This isn't a Rhizel backup.");
+  });
+
+  it("brings back care guides and their photos", async () => {
+    const fresh = await makeTestApp({ species: true });
+    try {
+      await restore(fresh, archive);
+      const data = await collectData(fresh.db);
+      expect(data.guides).toEqual((await collectData(src.db)).guides);
+      expect(data.guides).toHaveLength(1);
+      expect(data.photos!.filter((p) => p.owner_type === "guide")).toHaveLength(1);
+    } finally {
+      await fresh.close();
+    }
+  });
+
+  it("a backup from before care guides restores with none", async () => {
+    const old = await makeTestApp({ species: true });
+    try {
+      const file = await variant("no-guides.tar.gz", (d) => {
+        delete (d.tables as Record<string, unknown>).guides;
+        d.tables.photos = d.tables.photos!.filter((p) => p.owner_type !== "guide");
+      });
+      await restore(old, file);
+      expect((await collectData(old.db)).guides).toEqual([]);
+    } finally {
+      await old.close();
+    }
   });
 
   it("a backup without a wishes key restores with no wishes", async () => {

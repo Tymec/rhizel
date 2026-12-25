@@ -13,6 +13,7 @@ export const PHOTO_OWNER_TYPES = [
   "equipment",
   "node",
   "product",
+  "guide",
 ] as const;
 export type PhotoOwnerType = (typeof PHOTO_OWNER_TYPES)[number];
 

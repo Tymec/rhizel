@@ -56,6 +56,7 @@ import { deleteCountsOf, deleteEquipment, retireEquipment } from "../../gear/equ
 import { deleteProduct, useViews } from "../../gear/products.js";
 import { areaMembers } from "../../gear/reach.js";
 import { deleteUse } from "../../gear/uses.js";
+import { announceUndone, deleteGuide, getGuide } from "../../guides/service.js";
 import { deleteTemplate, listTemplates } from "../../nodes/templates.js";
 import { deleteArea, pickersOf } from "../../places/areas.js";
 import { deleteLocation } from "../../places/rooms.js";
@@ -156,7 +157,7 @@ function undoQuestion(p: UndoPreview): string {
   ].join("\n");
 }
 
-export function registerConfirmedTools(server: McpServer, { db, config }: McpDeps): void {
+export function registerConfirmedTools(server: McpServer, { db, config, bus }: McpDeps): void {
   /** " and its price (89,00 zł)" when the thing has a price that goes with it. */
   const withPrice = async (type: "packet" | "equipment", id: string) => {
     const price = await priceOf(db, { type, id });
@@ -184,6 +185,22 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
         if (!ok) return refuse(NOT_CONFIRMED);
         return (await act(args)) ?? { done: true };
       });
+  server.registerTool(
+    "delete_guide",
+    {
+      title: "Delete care guide",
+      description: `Delete a care guide and the photos taken for it.${NOTE}`,
+      inputSchema: { guide_id: z.uuid() },
+      annotations: CONFIRMED,
+    },
+    guarded(
+      async ({ guide_id }: { guide_id: string }) => {
+        const g = await getGuide(db, guide_id);
+        return `Delete the care guide "${g.title}" and the photos taken for it?`;
+      },
+      ({ guide_id }) => deleteGuide(db, bus, config.photoDir, guide_id),
+    ),
+  );
   server.registerTool(
     "delete_care_log",
     {
@@ -698,7 +715,9 @@ export function registerConfirmedTools(server: McpServer, { db, config }: McpDep
         const ok = await confirmWithGrower(server, extra, undoQuestion({ ...preview, refusal, check }));
         if (ok === "no_forms") return refuse(NO_FORMS);
         if (!ok) return refuse(NOT_CONFIRMED);
-        return undoChange(db, config, entry_id, { all, check });
+        const out = await undoChange(db, config, entry_id, { all, check });
+        announceUndone(bus, out.parts);
+        return out;
       }),
   );
 

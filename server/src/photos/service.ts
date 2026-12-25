@@ -8,6 +8,7 @@ import { purchaseTarget } from "../costs/purchases.js";
 import type { Db, Executor, Tx } from "../db/client.js";
 import {
   equipment,
+  guide,
   healthIssue,
   journalEntry,
   node,
@@ -21,6 +22,7 @@ import {
   vessel,
 } from "../db/schema.js";
 import { invalid } from "../errors.js";
+import { guidePlace } from "../guides/place.js";
 import { nodeRef } from "../nodes/service.js";
 import { noteTarget, plantTarget } from "../plants/logs.js";
 import type { ProcessedImage } from "./process.js";
@@ -52,6 +54,7 @@ const OWNER_TABLES = {
   equipment: equipment,
   node: node,
   product: product,
+  guide: guide,
 } as const satisfies Record<PhotoOwnerType, unknown>;
 
 /**
@@ -94,6 +97,14 @@ export async function ownerTarget(tx: Executor, type: PhotoOwnerType, id: string
   if (type === "product") {
     const [r] = await tx.select({ name: product.name }).from(product).where(eq(product.id, id));
     return { target: r ? { type: "product", id, label: r.name } : undefined, placeId: null };
+  }
+  if (type === "guide") {
+    const [r] = await tx.select().from(guide).where(eq(guide.id, id));
+    if (!r) return { target: undefined, placeId: null };
+    return {
+      target: { type: "guide", id: r.id, label: r.title },
+      placeId: await guidePlace(tx, { type: r.targetType, id: r.targetId }),
+    };
   }
   if (type === "purchase") return { ...(await purchaseTarget(tx, id)), placeId: null };
   if (type === "system" || type === "vessel" || type === "equipment") return scopeTarget(tx, { type, id });

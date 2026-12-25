@@ -29,6 +29,7 @@ import { ValueChips } from "../components/external/ValueChips";
 import { SelectField, TextArea, TextField } from "../components/fields";
 import { AffectsCard } from "../components/gear/AffectsCard";
 import { GearRow, shownGear } from "../components/gear/GearRow";
+import { GuidesRow } from "../components/guides/GuidesRow";
 import { Icon } from "../components/icons";
 import { TopBar } from "../components/kit";
 import { LidMap, occupantsBySite } from "../components/LidMap";
@@ -154,6 +155,7 @@ export function System() {
     </section>
   );
 
+  const guides = <GuidesRow type="system" id={s.id} name={s.name} />;
   return (
     <section className="page stack">
       <TopBar
@@ -269,7 +271,10 @@ export function System() {
                   </div>
                 </div>
                 <div className="system-cols">
-                  <RemindersList scope={careScope} />
+                  <div className="stack">
+                    <RemindersList scope={careScope} />
+                    {guides}
+                  </div>
                   <div className="stack">
                     <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
                     {photoStrip}
@@ -289,6 +294,7 @@ export function System() {
                     roomName={room.data?.name}
                     canAdd={!retired}
                   />
+                  {guides}
                 </div>
                 <div className="stack">
                   <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
@@ -303,6 +309,7 @@ export function System() {
               {spotsSection}
               {careSection}
               {!retired && <RemindersList scope={careScope} />}
+              {guides}
             </div>
             <div className="stack">
               <SystemNodes systemId={s.id} />
@@ -344,6 +351,7 @@ export function System() {
           {!retired && <RemindersList scope={careScope} />}
           <ScopeHistory scope={{ type: "system", id: s.id, name: s.name }} />
           {photoStrip}
+          {guides}
         </>
       )}
 

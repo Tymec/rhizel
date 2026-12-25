@@ -8,12 +8,15 @@ const S = strings.cameras.storage;
 export function AskDelete({
   title,
   children,
+  after = S.stays,
   busy,
   onCancel,
   onDelete,
 }: {
   title: string;
   children: ReactNode;
+  /** What follows the text; the camera pictures' words unless said otherwise. */
+  after?: string;
   busy: boolean;
   onCancel: () => void;
   onDelete: () => void;
@@ -23,7 +26,7 @@ export function AskDelete({
     <div className="notice-warn stack-tight" role="alert">
       <b>{title}</b>
       <span className="small">
-        {children} {S.stays}
+        {children} {after}
       </span>
       <div className="row-actions">
         <button type="button" className="button-soft" onClick={onCancel}>

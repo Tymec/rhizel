@@ -170,6 +170,9 @@ const WHAT: Record<ActivityAction, (d: D, time: string) => string> = {
   "sim.create": () => "Added simulated node",
   "sim.remove": () => "Removed simulated node",
   "sim.inject": (d) => `Simulated: ${simWords(String(d.what ?? "a change"))}`,
+  "guide.create": () => "Wrote a guide",
+  "guide.update": () => "Changed a guide",
+  "guide.delete": () => "Deleted a guide",
   "wish.create": () => "Added wish",
   "wish.update": () => "Changed wish",
   "wish.got": () => "Marked as owned",
@@ -315,6 +318,7 @@ export function targetPath(target: ActivityEntry["target"], placeId?: string | n
     batch: "/batches/",
     species: "/settings/species/",
     equipment: "/equipment/",
+    guide: "/guides/",
   };
   return to[t.type] ? `${to[t.type]}${t.id}` : null;
 }

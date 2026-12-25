@@ -1,0 +1,202 @@
+/* Care guides: the quiet row on a thing's page, the page you read and the writing page. */
+.guides-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-md);
+  font-weight: 700;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.guides-row:active {
+  background: var(--hover);
+}
+.guides-row > span:first-child {
+  flex: none;
+}
+.guides-row-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--muted);
+  font-weight: 500;
+}
+.guides-row-more,
+.guides-row-end > svg {
+  flex: none;
+}
+@media (hover: hover) {
+  .guides-row:hover {
+    background: var(--hover);
+  }
+}
+.guides-list.is-stale {
+  opacity: 0.55;
+  transition: opacity 160ms var(--ease);
+}
+
+.guide-page {
+  min-width: 0;
+  font-size: var(--fs-base);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.guide-page > h1,
+.guide-preview-title {
+  margin: 0;
+  font-size: var(--fs-2xl);
+  line-height: 1.2;
+}
+.guide-by {
+  margin: 4px 0 18px;
+}
+.guide-doc h2,
+.guide-doc h3,
+.guide-doc h4 {
+  margin: 24px 0 6px;
+  font-size: var(--fs-lg);
+}
+.guide-doc p,
+.guide-doc ul,
+.guide-doc ol {
+  margin: 0 0 12px;
+}
+.guide-doc ul,
+.guide-doc ol {
+  padding-left: 22px;
+}
+.guide-doc a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.guide-doc pre {
+  overflow-x: auto;
+}
+.guide-figure {
+  display: block;
+}
+.guide-figure .photo-open {
+  display: block;
+  width: 100%;
+}
+.guide-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 70vh;
+  object-fit: contain;
+  border-radius: var(--radius-tile);
+}
+.guide-caption,
+.guide-missing {
+  display: block;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.guide-caption {
+  margin-top: 6px;
+}
+.guide-ifs {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 14px;
+  padding: 1px 0 1px 14px;
+  border-left: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+}
+.guide-doc .guide-ifs p {
+  margin: 0;
+}
+.guide-ifs b {
+  display: block;
+  font-weight: 700;
+}
+.guide-ifs b p {
+  display: contents;
+}
+.guide-gone {
+  margin-bottom: 18px;
+}
+@media (min-width: 900px) {
+  .guide-gone > .button-soft {
+    justify-self: start;
+    width: fit-content;
+    padding: 0 22px;
+  }
+}
+.guide-conflict .row-actions > * {
+  flex: 1 1 220px;
+  max-width: 320px;
+}
+
+.guide-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.guide-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+.page.guide-edit {
+  max-width: 1200px;
+}
+.guide-tools {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.guide-tools button {
+  display: grid;
+  place-items: center;
+  min-width: var(--tap);
+  height: var(--tap);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .guide-tools button:hover {
+    background: var(--hover);
+  }
+}
+.guide-covers .kit-row-main {
+  flex: none;
+}
+.guide-covers .kit-row-side {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.guide-covers .kit-row-side > span {
+  max-width: 100%;
+}
+textarea.guide-source {
+  display: block;
+  width: 100%;
+  min-height: 45vh;
+  padding: 14px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  line-height: 1.55;
+  resize: vertical;
+}
+/* The card clips what sticks out of it: the focus ring is drawn inside. */
+textarea.guide-source:focus {
+  box-shadow: inset var(--focus-ring);
+}
