@@ -31,7 +31,7 @@
   --edge: var(--line);
   --panel: var(--surface);
   --surface-2: var(--hover);
-  /* The one scale (style guide §2). Every space, text size and corner is one of these steps. */
+  /* The one scale (style guide §2.1). Every space, text size and corner is one of these steps. */
   --s2: 2px;
   --s4: 4px;
   --s8: 8px;

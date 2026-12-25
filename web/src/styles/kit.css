@@ -98,7 +98,7 @@
   color: var(--text);
   cursor: pointer;
 }
-/* ---------------------------------------------------------------- buttons (style guide §4.1): green does it, outlined
+/* ---------------------------------------------------------------- buttons (style guide §2.2): green does it, outlined
    is everything else, red ends or removes something, a link is only for Undo, Back and Show all. One size. */
 .button-main,
 .button-primary,
