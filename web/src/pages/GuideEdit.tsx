@@ -34,10 +34,16 @@ export function GuideEdit() {
   const online = useOnline();
   // The writing starts from a fresh read: a remembered copy could be older than the server's and clash on Save.
   const guide = useGuide(id, true);
+  // Once the writing started it stays, whatever a later read says: the text exists only there.
+  const [begun, setBegun] = useState<GuideView | null>(null);
   if (!id) return <NewGuide />;
-  if (!guide.data || (online && !guide.isFetchedAfterMount && !guide.error))
-    return guide.error ? <p className="page muted">{loadErrorText(guide.error)}</p> : <Skeleton kind="page" />;
-  return <Editor key={id} initial={guide.data} />;
+  if (begun?.id === id) return <Editor key={id} initial={begun} />;
+  if (guide.data && (!online || guide.isFetchedAfterMount || guide.error)) setBegun(guide.data);
+  return guide.error && !guide.data ? (
+    <p className="page muted">{loadErrorText(guide.error)}</p>
+  ) : (
+    <Skeleton kind="page" />
+  );
 }
 
 /** A new guide, with what it covers filled in when a thing's page asked for one. */
@@ -68,6 +74,8 @@ const savedFrom = (g: GuideView): Saved => ({
   covers: g.covers,
 });
 const sameThing = (a: Covers | null, b: Covers | null) => a?.type === b?.type && a?.id === b?.id;
+
+class DeletedMeanwhile extends Error {}
 
 /** Only what was changed here, so someone else's change to the rest survives. */
 function patchOf(form: Form, saved: Saved): GuidePatch | null {
@@ -144,6 +152,12 @@ function Editor({ initial, covers }: { initial: GuideView | null; covers?: Cover
       } catch (err) {
         if (err instanceof ApiRequestError && err.status === 409 && saved.current)
           setTheirs(await apiFetch<GuideView>(`/api/guides/${saved.current.id}`));
+        if (err instanceof ApiRequestError && err.status === 404 && saved.current) {
+          // Deleted elsewhere meanwhile: the next Save keeps the text as a new guide.
+          saved.current = null;
+          setSavedId(null);
+          throw new DeletedMeanwhile();
+        }
         throw err;
       }
     });
@@ -160,15 +174,24 @@ function Editor({ initial, covers }: { initial: GuideView | null; covers?: Cover
       // Text typed while it was saving isn't lost: stay, and Save again.
       if (!dirty()) void navigate(`/guides/${id}`, { replace: true });
     } catch (err) {
-      if (!(err instanceof ApiRequestError && err.status === 409)) setError(errorText(err));
+      if (!(err instanceof ApiRequestError && err.status === 409))
+        setError(err instanceof DeletedMeanwhile ? S.deletedMeanwhile : errorText(err));
     }
     setSaving(false);
   };
 
   const keepMine = () => {
     if (!theirs || !saved.current) return;
-    // Their version is what gets replaced now: only the fields changed here are sent over it.
-    saved.current = { ...saved.current, updated_at: theirs.updated_at };
+    // Only what was changed here goes over their version; the rest becomes theirs.
+    const was = saved.current;
+    const mine = formRef.current;
+    setForm({
+      title: mine.title.trim() === was.title ? theirs.title : mine.title,
+      body: mine.body === was.body ? theirs.body : mine.body,
+      covers: sameThing(mine.covers, was.covers) ? theirs.covers : mine.covers,
+    });
+    setPhotos((all) => [...theirs.photos, ...all.filter((p) => !theirs.photos.some((t) => t.id === p.id))]);
+    saved.current = savedFrom(theirs);
     setTheirs(null);
     void save();
   };
@@ -219,7 +242,8 @@ function Editor({ initial, covers }: { initial: GuideView | null; covers?: Cover
     setForm({ body: out.text });
   };
   const sendPhoto = async (file: File, caption: string) => {
-    const id = await persist();
+    // Only a new guide has to be saved for it: edits of an old one wait for Save, so Cancel still drops them.
+    const id = saved.current?.id ?? (await persist());
     const data = new FormData();
     data.set("owner_type", "guide");
     data.set("owner_id", id);
@@ -309,7 +333,7 @@ function Editor({ initial, covers }: { initial: GuideView | null; covers?: Cover
   );
 
   return (
-    <section className={wide ? "page stack guide-edit" : "page page-narrow stack"}>
+    <section className={wide ? "page stack guide-writing guide-edit" : "page page-narrow stack guide-writing"}>
       <TopBar
         backTo={cancelTo}
         backLabel={wide ? (saved.current?.title ?? S.title) : S.cancel}

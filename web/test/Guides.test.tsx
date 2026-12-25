@@ -1,9 +1,12 @@
 import { GUIDE_MESSAGES } from "@rhizel/shared";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient } from "@tanstack/react-query";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { guideKey } from "../src/api/guideQueries";
 import GuideDoc from "../src/components/guides/GuideDoc";
 import { GuidesRow } from "../src/components/guides/GuidesRow";
+import { reportReachable, reportUnreachable } from "../src/offline/online";
 import { Guide } from "../src/pages/Guide";
 import { GuideEdit } from "../src/pages/GuideEdit";
 import { Guides } from "../src/pages/Guides";
@@ -218,6 +221,69 @@ describe("writing a guide", () => {
       body: "Mine",
       expected_updated_at: "2026-01-03T00:00:00.000Z",
     });
+  });
+
+  it("takes over what someone else changed when mine is saved over it, in one save", async () => {
+    let theirs = false;
+    const calls = mockApi({
+      ...lists,
+      "GET /api/guides/g1": () =>
+        theirs ? view({ title: "Their title", updated_at: "2026-01-03T00:00:00.000Z" }) : view(),
+      "PATCH /api/guides/g1": () => {
+        if (theirs) return view({ title: "Their title", body: "Mine", updated_at: "2026-01-04T00:00:00.000Z" });
+        theirs = true;
+        return httpError(409, GUIDE_MESSAGES.changed);
+      },
+    });
+    const { router } = writeOld();
+    await userEvent.clear(await screen.findByRole("textbox", { name: "Text" }));
+    await userEvent.type(text(), "Mine");
+    await userEvent.click(save());
+    await userEvent.click(await screen.findByRole("button", { name: "Save mine over it" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/guides/g1"));
+    const patches = calls.filter((c) => c.method === "PATCH");
+    expect(patches).toHaveLength(2);
+    expect(patches[1]!.body).toEqual({ body: "Mine", expected_updated_at: "2026-01-03T00:00:00.000Z" });
+  });
+
+  it("keeps what was typed offline when the connection is back", async () => {
+    let release = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    mockApi({
+      ...lists,
+      "GET /api/guides/g1": async () => {
+        await gate;
+        return view();
+      },
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(guideKey("g1"), view());
+    act(() => reportUnreachable());
+    renderAt(<GuideEdit />, { path: "/guides/:id/edit", url: "/guides/g1/edit", client });
+    await userEvent.type(await screen.findByRole("textbox", { name: "Text" }), " And feed.");
+    act(() => reportReachable());
+    expect(text()).toHaveValue("Water well. And feed.");
+    release();
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(text()).toHaveValue("Water well. And feed.");
+  });
+
+  it("offers to keep the text as a new guide when the guide was deleted meanwhile", async () => {
+    const calls = mockApi({
+      ...lists,
+      "GET /api/guides/g1": view(),
+      "PATCH /api/guides/g1": httpError(404, GUIDE_MESSAGES.gone, "not_found"),
+      "POST /api/guides": view({ id: "g2", body: "Water well.!" }),
+    });
+    const { router } = writeOld();
+    await userEvent.type(await screen.findByRole("textbox", { name: "Text" }), "!");
+    await userEvent.click(save());
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Save again/);
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/guides/g2"));
+    expect(calls.find((c) => c.method === "POST")!.body).toMatchObject({ title: "Watering", body: "Water well.!" });
   });
 
   it("asks before unsaved text is thrown away", async () => {

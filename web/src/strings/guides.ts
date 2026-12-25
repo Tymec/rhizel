@@ -47,6 +47,8 @@ export const guideStrings = {
     write: "Write",
     preview: "Preview",
     view: "What to show",
+    docFailed: "The guide couldn't be shown. Check your connection, then open this page again.",
+    deletedMeanwhile: "This guide was deleted while you were writing. Save again to keep your text as a new guide.",
     previewEmpty: "Nothing written yet",
     tools: "Formatting",
     heading: "Heading",

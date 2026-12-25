@@ -61,8 +61,8 @@ export async function reloadIntoNewApp(running: string, deps: Deps = defaultDeps
 /** The page reload, as an object so tests can stub it. */
 export const page = { reload: () => window.location.reload() };
 
-/** A form on the page (some are a plain `.form-surface`), or a sheet (every one is a `role="dialog"`): someone may be halfway through it. */
-const OPEN_FORM = 'form, .form-surface, [role="dialog"]';
+/** A form on the page (some are a plain `.form-surface`, a guide's is `.guide-writing`), or a sheet (every one is a `role="dialog"`): someone may be halfway through it. */
+const OPEN_FORM = 'form, .form-surface, .guide-writing, [role="dialog"]';
 
 const editing = () => {
   if (document.querySelector(OPEN_FORM)) return true;
