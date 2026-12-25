@@ -2,6 +2,7 @@
 
 ## Coming next
 
+- Buttons, dialogs and rows look and work the same on every screen: the main button comes first, and every dialog closes with the × at the top right. Developer mode has a Style guide page that shows all the parts.
 - Each camera has its own options: how often its picture refreshes, whether pictures can be saved, how often its timelapse takes one and how long it keeps them, whether they are in backups, and a link to a timelapse the camera makes itself. All timelapses together stay under a storage limit you set, and you can free up space per camera.
 
 ## 0.8.0 — 2026-12-24

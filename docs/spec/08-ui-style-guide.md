@@ -8,7 +8,7 @@
 
 ## 1. Core Principles & Canonical Terminology
 
-1. **Built by one hand:** New features must reuse existing layout shells, card primitives, header patterns, dialog contracts, and tokens. Never invent one-off card styles, ad-hoc button variants, or bespoke breakpoints when a standard primitive exists.
+1. **Built by one hand:** New features must reuse existing layout shells, card primitives, header patterns, dialog contracts, and tokens. A new thing uses an existing part (§2.2). When none fits, change the part, or add one, for every place at once: never a one-off card, button or breakpoint.
 2. **Calm, scannable, aligned:** Visual alignment is a functional requirement, not a late polish pass. Headers, card edges, row baselines, and form labels must line up cleanly across desktop (`1440×900`, `920×900`) and phone (`390×844`).
 3. **One-handed phone, spacious desktop:** Phones prioritise `44 px` touch targets (text links, `.link-button` and section-heading actions grow to `44 px` under `pointer: coarse` without moving the layout), single-column clarity, and bottom sheets; desktop (`≥ 900 px`) uses wide two-column detail layouts, centred dialogs, and compact one-line rows without wasting space or squeezing forms.
 4. **Zero regressions on edge states:** Every layout must look intentional when optional cards (e.g. `MoneyCard`, `EquipmentCard`, `Notes`) are absent, when a list is empty, when an entity is ended/archived (dimmed to `0.6` opacity via `Row dim` / `.vessel-archived`), while loading (pending views show height-matched `Skeleton` / `.skel` placeholders, never blank holes; refetches keep prior data dimmed via `placeholderData` / `.is-stale`), and across both dark and light modes in all 6 palettes. A view that fails to load shows `loadErrorText(error)`: in a `.form-error` (add `role="alert"` when nothing else announces it) for a section, list or sub-screen, and in `<p className="page muted">` when a whole detail page can't load (never a skeleton that stays, and never the save wording "Your changes are still here"); `errorText` is for failed saves.
@@ -17,17 +17,79 @@
    - Use **`Owned`** for acquired Wishlist items (`Show owned`) — **never** `Got`.
    - Use **`Enabled` / `Disabled`** for switch and feature states — **never** `On` / `Off` (binary sensor chart axes keep `On`/`Off`).
    - Use plain-spoken everyday verbs (`Turn pot`, never `Rotate`; `Money so far`, never bare `So far`) and never leak internal keys or coordinates (`R1C2`, `change_water`, `maintenance_off`, a care kind such as `Custom`) onto screen. A list that can meet a key it has no words for falls back to plain words made from it, never to the key.
+   - Use **`System`** for a tub, tray, bucket or jars with plants in water (never `Setup`), **`Owned since`** for when a plant came (never `Acquired`), **`Due`** for a job of today and **`Late`** for one from before (never `Overdue`).
+   - A plant is **ended**, a system or vessel **retired**, a seed batch **closed**; each keeps its history. Anything that really goes is **removed** (never `Delete`).
+   - Screens that aren't rebuilt yet may still say it the old way; use the right word when you change one.
    - Use **`Spots`** for the places in a system's lid (`Spot preview`, `These spots will be removed`) — **never** `Sites`.
    - Use **`Kind`** (never `Species`) for what a plant is, **`Variety`** (never `Cultivar`) on a plant, **`Split`** for a plant divided from another, **`How you got it`** for its origin, and **`Just for looks`** for a plant kept without care tracking. Settings sections are **`Look and time`**, **`Plant kinds`**, **`Backups`** and **`Password`**; **`Extras`** are the switchable features (`Costs`, `Supplies and wishlist`, `Sensor nodes`, `Assistants`); an extra's own settings page carries the same name as its switch.
    - Litres are written **`L`** everywhere (`5 L`, `about 0.5 L`), millilitres `ml`.
    - A care pill or status line names its task (`Mist in 3 d`, `Top up 1 d late`), never a bare `In 3 d`.
+6. **A feature earns no space by existing:** it may show up only as a job that is due, a warning, a fact under `Details`, or an entry in a history. It never adds a menu item, or a card with nothing to say. Safety ([spec 06](06-water-safety.md)) is the exception: it never becomes less prominent.
 
 ---
 
 ## 2. Design Tokens, Themes & CSS Hygiene
 
-- **Always use CSS custom properties** from `web/src/styles/base.css`: `--bg`, `--panel`, `--surface`, `--surface-2`, `--edge`, `--line`, `--border`, `--text`, `--muted`, `--accent`, `--accent-text`, `--soft`, `--hover`, `--warn`, `--warn-bg`, `--danger`, `--danger-bg`, `--danger-solid`, `--danger-solid-text`, `--required`, `--focus-ring`, `--radius`, `--radius-tile`, `--tap`, `--ease`.
-- **Type scale and radii:** every `font-size` uses `--fs-xs` (12), `--fs-sm` (13), `--fs-md` (14), `--fs-base` (15, body), `--fs-lg` (17), `--fs-xl` (20), `--fs-2xl` (24), `--fs-3xl` (30) or `--fs-4xl` (36); every `border-radius` uses `--r-xs` (4), `--r-sm` (8), `--r-md` (12), `--radius-tile` (14), `--radius` (16, cards), `--r-sheet` (22), `--r-pill`, `50%` or `0`. No raw px sizes or radii in stylesheets; relative `em` sizes for inline code are fine.
+The living version of §2.1 to §2.4 is in the app: Settings › Developer › **Style guide** shows every step, part, icon and word, drawn with the real tokens and parts.
+
+### 2.1 The scale
+Every size is a step of one scale, a custom property in `web/src/styles/base.css`. Nothing in between.
+
+| What | Steps | Used for |
+|---|---|---|
+| Space | `--s2` `--s4` `--s8` `--s12` `--s16` `--s20` `--s24` `--s40` `--s48` `--s64` | 8 from a heading to its card and between buttons, 12 from a picture to its text, 16 inside a card and at a phone's page edge, 20 between cards, 24 around a dialog, 40 between columns, 48 at a PC's page edge |
+| Text | `--t12` `--t14` `--t15` `--t16` `--t18` `--t20` `--t26` `--t34` | 34 page title (26 on a phone), 20 dialog title, 18 heading above a card, 16 name in a row, 15 text and buttons, 14 description, date and help, 12 under the phone's menu |
+| Corners | `--r8` `--r12` `--r16` `--r20` `--r-round` | 8 inside a bar or picker, 12 buttons, fields, pictures and tiles, 16 cards, 20 dialogs, round for switches and meters |
+| Heights | `--h` (44), `--row` (60) | buttons, fields and pictures; a row at least |
+
+- **Colours** have the same names in every scheme: `--bg` page, `--surface` card, `--field` where you type, `--line` between rows and around cards, `--outline` around what you can tap, `--text`, `--muted`, `--accent` (the one main thing), `--accent-text`, `--accent-strong` (green text), `--soft` (picked, behind pictures), `--hover`, `--warn` and `--warn-bg`, `--danger` and `--danger-bg`, `--danger-solid` and `--danger-solid-text`, `--required`, `--focus-ring`.
+- Older names (`--fs-*`, `--r-md`, `--radius`, `--radius-tile`, `--panel`, `--edge`, `--border`, `--surface-2`, `--tap`) point at these steps until every screen is rebuilt. Don't use them in new styles.
+
+### 2.2 The parts
+A screen is put together from these. It never draws its own control, and never restyles a part from outside.
+
+| To show or ask | Part (`web/src/components/`) | Rules |
+|---|---|---|
+| A heading and its card | `parts/Section` with `CardFoot` | The heading stands above the card, a count or time beside it, one action at the end. The last line of a card is for the whole card (`Show older`). |
+| Something that opens | `Row` in a `Card` (`kit`) | Picture, name, description, value, arrow, always in that order. The arrow always means "this opens". |
+| A setting | `parts/SettingRow` | The control sits at the right end. On a phone anything wider than a switch goes under the name. |
+| On or off | `Switch` | Works at once, without Save. |
+| One of a few short words | `Segmented` (`kit`) | Two to four words. |
+| One of some pictures | `parts/Tiles` | Radio buttons that look like tiles. |
+| One of some longer answers | `parts/Options` | A list of radio buttons; each may have a line under it. A list that can grow, such as rooms, is a menu (`SelectField` in `fields`). |
+| A count | `Stepper`, `MiniStepper` | Minus and plus (§7). |
+| An amount, text, date, time | `fields`, `DateField`, `TimeField` | The name is above the field. An amount is typed, with its unit. |
+| Something to do | `parts/Button` | `main` (green) is the one main thing here, `plain` (outlined) anything else, `danger` (red) ends or removes and only inside its question, `link` only for Undo, Back and Show all. |
+| How things stand | `parts/State` | One strip for all states: `ok`, `todo`, `wait`, `warn`, `danger`. |
+| Search in a list | `parts/Search` (`SearchField`) | On top of any list that can get long; filters while you type (§4.7). |
+| A dialog | `Sheet`, `SheetFooter`, `SaveForm` | §6.2. |
+| A question before ending or removing | `parts/Confirm` | The button names the action (`End plant`), never `OK`. |
+| A menu of actions | `ActionMenu` | §4.5. |
+
+- **What you can tap** is a button, a switch, or a row with an arrow in a card. Nothing else looks tappable, and nothing tappable looks like plain text. A `+` logs at once; tiles and bars choose one.
+- **The classes behind the parts** (`.button-main`, `.button-soft`, `.actions`, `.kit-card`, `.kit-row`) stay for screens that aren't rebuilt yet. `.button-soft` and `.button-outline` look the same: they differ only in width.
+- **A new part** goes in `components/parts/`, on the Style guide page and in this table, in the same change.
+
+### 2.3 Icons
+- One icon has one meaning everywhere, listed in `web/src/components/iconMeanings.ts`; the types make a new icon without a meaning fail. Icons come from `components/icons.tsx`.
+- Sizes: 16 in a line of text, 18 in a button, 20 in the menu, 24 in a picture.
+- A plant without a photo gets the drawing closest to its kind.
+
+### 2.4 Words
+- **Sentences** are short and about the plant, not the app: say what to do (`Test the sensor`), then what happens next. Contractions are fine.
+- **Full stops:** one sentence has none, two or more all have one. The grower's own notes are left as typed.
+- **Several facts in one line** have a `·` between them, and a comma inside one.
+- **Dates:** `Today`, `Yesterday`, then `21 Nov`; what is coming has its weekday (`Thu 31 Dec`). The year only where it matters, in Details.
+- **Amounts** have a space before the unit: `400 ml`, `2.5 L`, `21 °C`.
+- A button is named after what it does (`End plant`), never `Confirm` or `OK`.
+
+### 2.5 The check
+`web/test/one-look.test.ts` reads the sources and counts, per file, controls drawn outside the parts, sizes off the scale and texts with a wrong full stop. `web/test/one-look.counts.json` holds what is left from before. A new file starts at 0 and a count can only go down:
+- **Over its count:** use the part or the step the message names. Raising a number needs a reason in the pull request.
+- **Under its count:** the message says which number to write, or which line to remove.
+
+### 2.6 Themes and CSS hygiene
+
 - **No hardcoded colors** in page or component stylesheets (only semantic tier tokens in dedicated palette blocks that define both dark and light modes).
 - **Six built-in palettes (`data-palette` on `<html>`, omitted for `default`), dark & light:** `default`, `terracotta`, `slate`, `moss`, `espresso`, `heather`. Never write `[data-palette="default"]` selectors (the attribute is deleted for `default`). Every new control, badge, divider, and focus state must preserve readable contrast across all 12 combinations.
 - **No cascading fade-in delays on navigation:** Tab switches and route transitions render in a single frame (keep primary tabs and wide Settings on a stable `<main key="tab">`). Never reintroduce per-item `opacity: 0` stagger delays on primary views. **Allowed transitions** (both skipped under `prefers-reduced-motion`): swapping between the main sidebar and Settings sidebar slides in (`200 ms`, `side-in` in `motion.css`), and switching appearance or palette cross-fades (`300 ms` via `html.theme-fade`).
@@ -49,7 +111,7 @@
 
 ### 3.2 Page headers (`.page-head`)
 - **Structure:** Left side holds `.page-head-main` (`<h1>` + optional single-line muted subtitle); right side holds `.page-head-actions` (`display: flex; align-items: center; gap: 8px;`).
-- **Control alignment rule:** Place **all** page-level header actions and scope pickers (e.g. range selector pill, `Edit`, `Archive`, `+ Add purchase`, `+ New batch`) inside `.page-head-actions` on desktop with uniform height (`min-height: 44px`) and matching radius (`--r-md`).
+- **Control alignment rule:** Place **all** page-level header actions and scope pickers (e.g. range selector pill, `Edit`, `Archive`, `+ Add purchase`, `+ New batch`) inside `.page-head-actions` on desktop at the one button size (§2.2).
   - **Do not** float a range pill or filter button unaligned in the middle of the header next to `<h1>`.
   - On phone, if a secondary scope pill (like `This month · November`) does not fit beside the title + square `+` button, place it cleanly as a full-width or left-aligned row directly beneath `.page-head`. The System page's `Maintenance` button does this, so a long system name never wraps around it.
 - **Button hierarchy in headers:**
@@ -69,8 +131,8 @@
     <Card>…</Card>
   </section>
   ```
-- **Two heading tiers, nothing else:** page sections use `.section-h h2` (17 px, 800, sentence case, `--text`). Group labels inside a page (Settings groups, Activity days, timeline months, form-card titles, fieldset legends, the Settings sidebar groups, table headers, step counters) and urgent tags use one label style: `--fs-xs`, 800, `letter-spacing: 0.06em`, uppercase, `--muted` (tags keep their badge colour). Never invent a third size, weight or spacing for these.
-- **Uniform height (`28 px`):** `.section-h` has a fixed rhythm so left and right columns on two-column pages start on the exact same vertical baseline. Never mix `<GroupHeader>`, `<Panel>`, and `.section-h` on the same page.
+- **Two heading tiers, nothing else:** page sections use `parts/Section`, or `.section-h h2` on screens not rebuilt yet (18 px, 800, `--text`). Group labels inside a page (Settings groups, Activity days, timeline months, form-card titles, fieldset legends, the Settings sidebar groups, table headers, step counters) use one label style: 14 px, 600, `--muted`. Both are in sentence case, never uppercase. Never invent a third size, weight or spacing for these.
+- **Uniform height (`--h`, 44 px):** every section heading is as high as the action it may hold, so left and right columns on two-column pages start on the same line. Never mix `<GroupHeader>`, `<Panel>`, and `.section-h` on the same page.
 - **Consistent titles across PC and Phone:** Never shorten a section heading on phone if doing so makes it ambiguous out of context (use `Money so far` on both desktop and phone, never bare `So far`).
 - **Header-aligned secondary actions:** Put section-level creation/navigation actions (`+ Add equipment`, `Add reminder`, `Log reading`, `See in Costs`, `+ New price from…`) right-aligned inside `.section-h`, never sandwiched as standalone buttons between cards.
 
@@ -89,16 +151,16 @@ There are **three distinct card modes** — never conflate their padding:
 
 | Card mode | Markup / Class | Padding | When to use |
 |---|---|---|---|
-| **List card** | `<Card>` (unpadded container) | `0` on container; rows carry uniform `padding: 11px 14px` or `12px 16px` with `1 px --line` hairline dividers between adjacent rows (`+` selector or `:not(:first-child)`). First row has **no** top border. | Interactive row lists (`Plants`, `Shelf`, `Room` systems/vessels, `Equipment`, `Recent uses`, `Purchases`, `Electricity` items). |
+| **List card** | `<Card>` (unpadded container) | `0` on container; rows carry `padding: var(--s8) var(--s16)` with a `1 px --line` divider between them that starts where the text starts. First row has **no** top border. | Interactive row lists (`Plants`, `Shelf`, `Room` systems/vessels, `Equipment`, `Recent uses`, `Purchases`, `Electricity` items). |
 | **Content card** | `<Card className="…">` with explicit **`padding: 16px`** (e.g. `.money-card`, `.costs-card`, `.prod-card`). Prefer omitting `pad` when the custom class owns `padding: 16px` (or ensure the stylesheet loads after `kit.css`). | **`16px` symmetric** on all 4 sides (`display: grid` or `flex` with `gap: 8–12px`; reset direct `<p> { margin: 0; }`). | Totals, `MoneyCard`, `Where it went`, `Shelf` status (`About 64% left`), `Dose`, `Notes`, `Bottles`, `Settings` form cards. |
-| **Timeline list card** | `<Card pad>` (`.kit-card-pad`, `4px 14px`) | `4px 14px` **only** because `.timeline-item` children already supply `11px` vertical padding. | `TimelineList` (`History`, `ScopeHistory`, `Harvests`, `Today` empty card). **Never** use bare `<Card pad>` (`4px 14px`) for prose, stat blocks, segmented controls, or `<p>` text without an explicit `16px` padding rule. |
+| **Timeline list card** | `<Card pad>` (`.kit-card-pad`, `4px 16px`) | `4px 16px` **only** because `.timeline-item` children already supply `11px` vertical padding. | `TimelineList` (`History`, `ScopeHistory`, `Harvests`, `Today` empty card). **Never** use bare `<Card pad>` for prose, stat blocks, segmented controls, or `<p>` text without an explicit `16px` padding rule. |
 
 - **Matching horizontal text axis within a column:** Stacked list cards and content cards in the same column (for example `Where it went` and `Electricity` on `Costs`) must share the same horizontal padding (`16px`) so headings, row labels, and nested callout banners align cleanly on one vertical edge.
 - **Padded footers / callouts inside list cards:** When a list card ends with a warning banner (e.g. `Not counted: …` in `Electricity`), place it inside a dedicated footer wrapper (`padding: 4px 16px 14px`) rather than letting it collide with the card edge or first-row border.
 
 ### 4.2 Standard list rows (`.kit-row` & peers)
-- **Geometry:** `min-height: 52px` (dense desktop grouped lists) to `62px` (standard touch rows), `padding: 11px 14px`, flex row with `align-items: center; gap: 12px;`.
-- **Left axis:** Optional icon/thumbnail → `.kit-row-main` (`title` bold + `sub` muted `13px`, both `.ellipsis` with `min-width: 0`).
+- **Geometry:** `min-height: var(--row)` (60 px), `padding: var(--s8) var(--s16)`, a flex row with `align-items: center; gap: var(--s12)`. The same on a phone and a PC.
+- **Left axis:** Optional icon/thumbnail → `.kit-row-main` (`title` 16 px bold + `sub` 14 px muted, both `.ellipsis` with `min-width: 0`).
 - **Phone rows wrap, wide rows stay on one line:** below `1100 px` (phones and narrow desktops) a row's title and the line under it wrap instead of ending in `…` (`.kit-row-title.ellipsis`, `.kit-row-sub.ellipsis` and Shelf rows; one rule in `kit.css`). An error or a name is never cut off on a phone. Wide screens keep compact one-line rows. An Activity line is a sentence, not a name: it wraps at every width. An assistant's reason is one muted line under it (`.activity-row-why`, at most two lines; all of it under `Why` in the details), and History shows it the same way under `via …`.
 - **Today task rows (`.task-row`) are two lines below `1280 px`:** the task on the first (`Top up`), then where and when on the second (`Herb jar on the windowsill · 1 d late · about 0.5 L`), so two rows for two systems never read the same. A pot or jar with one living plant reads plant-first: the plant on the first line (`Water · Aloe vera`), the pot on the second, left out when it only repeats the plant's name. The second line is `.task-sub`: its pieces wrap whole and a line never starts with a dot. From `1280 px` the row is one line: the task, then where and when right-aligned (`.task-where` truncates with an ellipsis, the task name keeps its width). The name of the pot, tray, plant or equipment a task is about is a plain link to its page (a plant-first row links both the plant and the pot; a plant named like its pot is one link, to the plant); the rest of the cell is one invisible `.task-tap` button, so the link is never inside a button, taps on words fall through to it, and under `pointer: coarse` the link's target grows away from the row's other line, not to a full `44 px`: a tap on that line must log the task, not open a page.
 - **Empty lists:** an empty list's dashed box (`EmptyBox`) names the first step and offers it right there (`Add plant`, `Add room`): a link when it leads to a page, a button when it opens a sheet on the same page. The header's `+` is not the only way in.
@@ -119,7 +181,7 @@ There are **three distinct card modes** — never conflate their padding:
 - **Plain `<details>` disclosures:** Standard collapsible sections (`.fieldset`, `.notify-more`, `.disclosure`, `.gear-fold`, `.use-pick-rest`, `.fb-details`) automatically get a trailing CSS-mask chevron that rotates `180°` when open (declared in `web/src/styles/base.css`). Any new plain `<details>` class must be added to that `:where(...)` list instead of hand-drawing another marker.
 - **Card-framed & custom disclosures (`Bottles` on phone, `Stopped using (N)` on Room, `Money so far` breakdown):** Frame standalone secondary disclosures inside a bordered card (`background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); overflow: hidden;`) with a full-width summary/button row (`min-height: 46–48px`, label left, count + rotating `<Icon name="down" size={16} />` right) and a `--line` top border on the expanded body. **Never** leave naked floating green text or bare `<summary>` text dangling underneath a card.
 - **`Fold`** (`components/Fold.tsx`, a `<details>` framed as a card) takes a `className`: `fold-flat` has a framed summary whose body is ordinary page sections (`About this plant`); `fold-form` pads its fields and puts the note under the label on a phone (`More details` in Add plant).
-- **Inline secondary buttons inside cards:** Actions such as `+ Opened a new one` use a compact `.button-outline` (`width: fit-content; min-height: 38px; padding: 0 14px; font-size: var(--fs-md);`), never a full-width dark `.button-soft` slab inside a content card.
+- **Secondary buttons inside cards:** actions such as `+ Opened a new one` are a plain button (§2.2) as wide as its text, never a full-width slab inside a content card.
 
 ### 4.4 Tile grids on phone
 - Adjacent groups of quick-action tiles that form one visual grid (e.g. `<CareTiles>` + `<div className="tiles">` on phone `Plant` detail) must be wrapped together in `.stack-tight` (`gap: 8px`) so the gap between the two groups matches the `8px` gap inside `.tiles`. Never leave them as bare siblings inside `.page.stack` (`gap: 16px`).
@@ -136,7 +198,7 @@ There are **three distinct card modes** — never conflate their padding:
 ### 4.6 Photo strips & Gallery
 - **One `PhotoStrip`** serves plant, seed batch, system, vessel and equipment pages: 84 px tiles, the newest 8, the photo count after the heading only while `See all N` isn't shown (up to 8; above that `See all N` carries the count and opens `/gallery?<kind>=<id>`), and a `Photo` link only where the page has no other add-photo action. Where `Photo` sits in the heading an empty strip is a card saying "No photos yet"; elsewhere (plant, vessel, equipment) the strip is hidden until there is a photo. The exception to the `Photo` link rule: a vessel's strip shows `Add photo` although its `⋯` menu has it too; the equipment strip has no link at all, its `⋯` menu (`Add photo`) is the way in. Equipment photos show only on the equipment page: its strip has no `See all` and they are not in the Gallery. A strip that is always there keeps its heading and `Photo` while the photos load (one placeholder block as tall as the strip) and when they can't (`loadErrorText`), so a photo can still be added. The strip scrolls sideways on a phone and never widens the page; there it runs to the screen's right edge, so a cut tile shows there is more. In a narrow page's wide column (the seed batch) eight tiles fill the row from edge to edge.
 - **A tile opens `PhotoViewerSheet`:** the photo, `Name · when`, `From …` for a photo moved back by undo graduation, `Open …` when it was opened from the Gallery, the caption and Delete. On a phone it opens with the photo focused, not the caption field, so looking at a photo never brings up the keyboard (the Gallery picker's search field likewise); on a wide screen the field has the focus.
-- **Gallery** (`/gallery`, listed next to Activity): one filter control, `All photos` with a down arrow, or a removable chip once a kind or one thing is picked (a long name shortens inside the chip, its `✕` stays on screen; the line goes when there is nothing to filter); the picker sheet has kind segments (All, Plants, Batches, Systems, Vessels) and rows. Photos sit under month labels in the group-label style with the whole-month count, 3 across on a phone and 6 on a wide screen, and `Show older` is a `button-soft` like Activity's. Changing the filter keeps the photos on screen, dimmed, until the new ones arrive (§1.4). Dropping the filter moves the keyboard's focus to `All photos`.
+- **Gallery** (`/gallery`, listed next to Activity): one filter control, `All photos` with a down arrow, or a removable chip once a kind or one thing is picked (a long name shortens inside the chip, its `✕` stays on screen; the line goes when there is nothing to filter); the picker sheet has kind segments (All, Plants, Batches, Systems, Vessels) and rows. Photos sit under month labels in the group-label style with the whole-month count, 3 across on a phone and 6 on a wide screen, and `Show older` is a plain button like Activity's. Changing the filter keeps the photos on screen, dimmed, until the new ones arrive (§1.4). Dropping the filter moves the keyboard's focus to `All photos`.
 - **Node and product photos** stay out of the Gallery too. The node page (no `⋯` menu) keeps the strip below Sensors with `Photo` in its heading (a removed node shows the photos it has, without `Photo`); the product page hides it until there is a photo and has `Add photo` among its actions.
 
 ---
@@ -149,7 +211,7 @@ There are **three distinct card modes** — never conflate their padding:
 
 ### 5.1 Single-column grouped lists (desktop)
 - Pages that list grouped records of varying group sizes (`Plants`, `Propagate › Seeds`, `Propagate › Vessels`, `Spaces › Shelf`) use a **single centred column** (`max-width: 920–960px` on desktop; `1120px` on Propagate, all its tabs).
-- `Propagate › Vessels` groups its vessel panels under room · area labels in the §3.3 label style (`GROW ROOM · TOP SHELF`, or just the room when a vessel has no area), ordered room, then area, then name. Each panel is the vessel's name, one meta line, its seed batches and one care pill; archived vessels go last in a card-framed disclosure (§4.3), folded.
+- `Propagate › Vessels` groups its vessel panels under room · area labels in the §3.3 label style (`Grow room · Top shelf`, or just the room when a vessel has no area), ordered room, then area, then name. Each panel is the vessel's name, one meta line, its seed batches and one care pill; archived vessels go last in a card-framed disclosure (§4.3), folded.
 - `Plants` groups by where a plant sits: a system or vessel with several places is a group under its own name (room beside it); a pot or jar with one place (`layout.type === "single"`) is not a group, so its plant is listed under its room's name, with the pot's name at the end of the row unless it only repeats the plant's (`Basil` in `Basil pot`). A row's second line leaves the kind out when the name already says it. The list waits for plants, systems and rooms before it draws, so groups never re-form.
 - **Do not** use CSS columns or 2-column grids for variable-size item groups — CSS columns produce jagged vertical alignment across columns, and 2-column grids leave empty dead voids under 1-item groups.
 - Narrow single-column detail/setup pages (`Batch`, `Packet`, `History`, `Species detail`, `Bulk add`) use `.page-narrow` (`800px`).
@@ -198,8 +260,12 @@ There are **three distinct card modes** — never conflate their padding:
 - **Subpage:** Navigable entities with their own URLs or multi-step/bulk geometry flows (`Bulk add`, `New system`, detail pages, `Settings`).
 
 ### 6.2 Sheet & Dialog chrome contract
-- **Flex layout:** Pinned `.sheet-head` → scrollable `.sheet-body` (sets `data-scrolled="true"` while scrolled to reveal a subtle header hairline on phone) → pinned full-bleed `.sheet-foot` (`1 px --edge` top hairline) via `Sheet`'s `footer` prop or `<SheetFooter>`.
-- **Pick sheets (`onDone`):** Sheets that pick a value (`TimeField` wheels, `DateField` calendar) pass `onDone`: `Done` sits top-right in `.sheet-head` on phone and as the primary `.sheet-foot` button on wide screens; closing via Escape, scrim, or `×` cancels without applying. An explicit `footer` prop wins over `onDone`'s default footer.
+- **Flex layout:** Pinned `.sheet-head` → scrollable `.sheet-body` → pinned `.sheet-foot`, through `Sheet`'s `footer` prop or `<SheetFooter>`.
+- **Head:** the title at the left, one `×` at the top right that always says `Close`. A step dialog has its way back above the title.
+- **Foot:** the main button comes first and takes the space left, then the ways out. That goes for `Next` before `Back` too. A form in a dialog always has its `Save` in the foot (`SaveForm` does it). A menu has nothing to save, so it has no foot.
+- **Finished:** a dialog that is done shows only `Done`.
+- **Ending or removing** takes two steps: a plain button first, then the question with the one red button (`Confirm`).
+- **Pick sheets (`onDone`):** Sheets that pick a value (`TimeField` wheels, `DateField` calendar) pass `onDone`: `Done` is the main button in the foot, on a phone and on a PC. Closing by Escape, the scrim or `×` cancels without applying. An explicit `footer` prop wins over `onDone`'s own foot.
 - **Empty footer rule:** Both `.sheet-foot:empty` and `.dialog .sheet-foot:empty` **must** be `display: none` (declared *after* `.dialog .sheet-foot` so specificity never overrides it). Instant-pick sheets with no footer buttons (e.g. `RangeSheet` presets) must never display a stray bottom divider.
 - **No vestigial sticky footer hacks:** Because `.dialog` is a flex column with `overflow: hidden` and a flex-pinned `.sheet-foot`, never apply `position: sticky` to `.dialog .sheet-foot`.
 - **Keyboard & focus trap:**
@@ -211,7 +277,7 @@ There are **three distinct card modes** — never conflate their padding:
 - **Check before undo (`UndoSheet`):** an Activity entry's details offer `Undo this`, and `Undo all N` when more was changed together, or say in plain words why not. The sheet lists `What will change`, `What stays` and `Can't be undone` (each with why, what to do and a link) before the one confirm; with nothing to undo it has no confirm, only `Close`. An undone entry is struck through **and** badged `Undone` or `Partly undone`, and the two entries link to each other.
 
 ### 6.2.1 Area sheet and equipment sheet
-- **Area sheet** (add and edit): `Name *`, then `Kind` as selectable tiles (Shelf, Table, Windowsill, Floor, Other; each a `44 px`-high-or-more tile with its icon, Shelf preselected on a new area): one row of five from `520 px`, three then two filling the row on a phone. Edit adds `Delete area`, a compact danger button that opens an in-place ask inside the sheet (the question in bold, what happens to its things, then `Cancel` and `Delete` side by side) instead of a second dialog.
+- **Area sheet** (add and edit): `Name *`, then `Kind` as selectable tiles (Shelf, Table, Windowsill, Floor, Other; each a `44 px`-high-or-more tile with its icon, Shelf preselected on a new area): one row of five from `520 px`, three then two filling the row on a phone. Edit adds `Delete area`, a plain button that opens an in-place ask inside the sheet (the question in bold, what happens to its things, then the red `Delete` and `Cancel`) instead of a second dialog.
 - **Equipment sheet:** five fields show first: `Name`, `What it is`, `Watts`, `Hours per day`, and `What it reaches` (a two-way `Segmented`, `The whole room` / `Picked places`; picked shows the room's areas as checkboxes, then a `Single pots and trays` fold for hand-picks). Everything else (`Beside it, not under` for lights, room, rack, power, price, date, notes) lives under one `More` fold so Add equipment fits `1440×900` without a scrollbar. Choosing `Tool` as the kind hides `Power` (and so watts and hours), the level and schedule and `What it reaches`: a tool draws and reaches nothing. Choosing another kind brings them back as they were.
 
 ### 6.2.1a Log upkeep and Other names
@@ -227,10 +293,10 @@ There are **three distinct card modes** — never conflate their padding:
 - Give multi-column editors adequate width (`min(1040px, calc(100vw - 48px))`) and balanced columns (`minmax(0, 1.15fr) minmax(360px, 0.85fr)`).
 - Frame data tables in a rounded `--panel` container (`border: 1px solid var(--edge); border-radius: var(--radius-tile); overflow: hidden;`) with symmetric cell padding (`10px 12px`), single-line truncated pills (`white-space: nowrap; overflow: hidden; text-overflow: ellipsis;` + `title`), flush-right `.tabular` amounts, and a subtle `3px` `--accent` left bar on the selected row.
 - Keep right-hand inspector panels framed (`--panel`, `padding: 16px`), pair `What *` + `Amount *` side by side, and ensure row labels/amounts never clip or wrap awkwardly.
-- Secondary destructive buttons inside dialogs (`Delete purchase`) are compact left-aligned buttons (`width: auto; min-height: 40px; padding: 0 16px;`), not full-column red banners.
+- `Delete purchase` and `Remove line` are plain buttons as wide as their text; only the question they open has the red one.
 
 ### 6.4 Form fields, alignment, required `*` & dates
-- **Controls:** Uniform `44 px` height, `--r-md` radius, `--focus-ring` `:focus-visible` outline. Under `pointer: coarse` a `Segmented` option is `40 px` with the track's padding in its hit area (`44 px`+), and the `<Switch>` grows to `56 × 34 px` with a `64 × 44 px` hit area.
+- **Controls:** `--h` high, `--r12` corners, `--outline` around them, `--field` inside, `--focus-ring` `:focus-visible` outline. Under `pointer: coarse` a `Segmented` option is `40 px` with the track's padding in its hit area (`44 px`+), and the `<Switch>` grows to `56 × 34 px` with a `64 × 44 px` hit area.
 - **Required `*` vs optional fields:**
   - Mark required inputs via the `required` prop (`.field-req::after { content: " *"; color: var(--required); }` + `aria-required="true"` on the control).
   - **Never** render `<span>*</span>` inside `<label>` (breaks Testing Library `getByLabelText("Name")`).
@@ -241,7 +307,7 @@ There are **three distinct card modes** — never conflate their padding:
   - Time inputs always use `TimeField` (two scrolling wheels in an `onDone` sheet on phone; typed `HH:MM` numeric fields on desktop) — **never** native `<input type="time">`.
   - `DateField` marks the chosen day in an `onDone` sheet and applies on `Done`.
   - On `@media (max-width: 899px)`, hide `.date-button > .muted` (the weekday/secondary suffix) and set `.date-main { white-space: nowrap; }` inside 2-column form rows (`.purchase-phone`, `.money-two`) so `Today` or `18 Nov 2026` never wraps onto two lines. On desktop, allocate enough column width (`≥ 204px`) for `18 Nov 2026 Wed` on one line.
-- **Action labels & footer button pairs:** Keep dialog footer buttons text-only and concise (`Save`, `Add`, `Move`, `Done`) when the dialog title already names the object. Keep explicit nouns on multi-entity screen headers (`Add room`, `Add system`, `Add rack`) and final destructive confirmations (`End plant`, `Delete for good`). On phone footers, keep labels single-line (`white-space: nowrap`): use equal columns (`1fr 1fr` / `.sheet-buttons`) for confirm pairs and `auto minmax(0, 1fr)` (`.purchase-line-acts`) for asymmetric secondary + primary pairs (`Remove line` + `Done`).
+- **Action labels & footer button pairs:** Keep dialog footer buttons text-only and concise (`Save`, `Add`, `Move`, `Done`) when the dialog title already names the object. Keep explicit nouns on multi-entity screen headers (`Add room`, `Add system`, `Add rack`) and final destructive confirmations (`End plant`, `Delete for good`). Button rows use `.actions` or the dialog's foot, which put the main button first; labels stay on one line.
 
 ---
 
@@ -296,13 +362,14 @@ Agents implementing upcoming hardware and plugin milestones must build on these 
 
 Every agent shipping UI changes must verify **all** items below before opening a PR or asking the owner to inspect screenshots:
 
-1. **Automated checks:** `mise exec -- pnpm lint`, `mise exec -- pnpm -r typecheck`, and `mise exec -- pnpm -r test` (all workspace packages) pass with 0 warnings/errors.
-2. **Visual & DOM capture** across:
+1. **The Style guide page** (Settings › Developer) next to the screen: same parts, same steps, same words. A new part or icon is on it.
+2. **Automated checks:** `mise exec -- pnpm lint`, `mise exec -- pnpm -r typecheck`, and `mise exec -- pnpm -r test` (all workspace packages) pass with 0 warnings/errors.
+3. **Visual & DOM capture** across:
    - Desktop `1440×900` and narrow desktop `920×900`
    - Phone `390×844`
    - Dark and Light mode across all 6 palettes (representative views)
    - **0** horizontal overflows (`scrollWidth > innerWidth`), **0** console/page errors.
-3. **Layout & alignment inspection:**
+4. **Layout & alignment inspection:**
    - Zero nested cards on detail/list pages (every section uses external `.section-h` + single `<Card>`).
    - Every content card has symmetric `16 px` padding (no cramped `4 px` `.kit-card-pad` on prose/stats/controls), and stacked cards in the same column share a matching horizontal text axis.
    - No stretched list cards with dead empty space under their final row.
@@ -315,4 +382,4 @@ Every agent shipping UI changes must verify **all** items below before opening a
    - No wrapped dates in 2-column phone rows; no wrapped footer button labels; no orphaned stepper units or asymmetrical `− value unit +` controls.
    - No `(optional)` suffixes; required fields show red `*` via `.field-req::after`; canonical terminology (`Spaces`, `Owned`, `Money so far`) used everywhere.
    - Every shared CSS class edited was grepped across `web/src/` to confirm zero unintended side effects on other screens/sheets.
-4. **Gallery & diff hygiene:** When presenting screenshots for iterative review, put only the items changed in the latest pass under the `Fixed` tab/section (and newly added release views under `New`). Verify zero personal/deployment details appear anywhere in tracked files or commit messages.
+5. **Gallery & diff hygiene:** When presenting screenshots for iterative review, put only the items changed in the latest pass under the `Fixed` tab/section (and newly added release views under `New`). Verify zero personal/deployment details appear anywhere in tracked files or commit messages.
