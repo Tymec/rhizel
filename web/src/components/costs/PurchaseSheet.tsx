@@ -166,7 +166,7 @@ function ReceiptSheet({ id, onClose }: { id: string; onClose: () => void }) {
     </>
   );
   const removeButton = (
-    <button type="button" className="button-soft purchase-remove" onClick={() => setAsking(true)}>
+    <button type="button" className="button-soft" onClick={() => setAsking(true)}>
       {P.removeReceipt}
     </button>
   );
@@ -186,11 +186,11 @@ function ReceiptSheet({ id, onClose }: { id: string; onClose: () => void }) {
     </button>
   );
   const footer = asking ? (
-    <div className="receipt-confirm">
+    <div className="stack-tight">
       <p className="receipt-confirm-ask">{P.removeReceiptAsk}</p>
-      <div className="receipt-confirm-acts">
-        {cancelButton}
+      <div className="actions">
         {confirmButton}
+        {cancelButton}
       </div>
     </div>
   ) : (
@@ -360,13 +360,13 @@ function PurchaseForm({
         size="wide"
         footer={
           <>
-            <span className="purchase-tot" data-testid="purchase-total">
-              {P.totalIs(money(total))}
-            </span>
+            {saveButton}
             <button type="button" className="button-soft" onClick={onClose}>
               {strings.actions.cancel}
             </button>
-            {saveButton}
+            <span className="purchase-tot" data-testid="purchase-total">
+              {P.totalIs(money(total))}
+            </span>
           </>
         }
       >
@@ -442,7 +442,7 @@ function PurchaseForm({
                 />
                 <button
                   type="button"
-                  className="button-soft purchase-remove"
+                  className="button-soft"
                   onClick={() => {
                     removeLine(sel.key);
                     setSelectedKey(null);
@@ -518,7 +518,7 @@ function DeletePurchase({ id, onDone }: { id: string; onDone: () => void }) {
   const [asking, setAsking] = useState(false);
   if (!asking)
     return (
-      <button type="button" className="button-danger" onClick={() => setAsking(true)}>
+      <button type="button" className="button-soft" onClick={() => setAsking(true)}>
         {P.delete}
       </button>
     );

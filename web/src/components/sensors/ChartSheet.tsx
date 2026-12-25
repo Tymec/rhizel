@@ -1,4 +1,3 @@
-import { strings } from "../../strings";
 import { Sheet } from "../Sheet";
 import { type ChartSource, ChartView, sourceLabel } from "./ChartView";
 
@@ -13,14 +12,7 @@ export function ChartSheet({
   onClose: () => void;
 }) {
   return (
-    <Sheet
-      open={source !== null}
-      title={source ? sourceLabel(source) : ""}
-      sub={sub}
-      onClose={onClose}
-      size="wide"
-      closeLabel={strings.chart.close}
-    >
+    <Sheet open={source !== null} title={source ? sourceLabel(source) : ""} sub={sub} onClose={onClose} size="wide">
       {source && <ChartView source={source} />}
     </Sheet>
   );

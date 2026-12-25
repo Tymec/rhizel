@@ -25,12 +25,12 @@ export function AskDelete({
       <span className="small">
         {children} {S.stays}
       </span>
-      <div className="row-actions">
-        <button type="button" className="button-soft" onClick={onCancel}>
-          {strings.actions.cancel}
-        </button>
+      <div className="actions">
         <button type="button" className="button-danger" disabled={!online || busy} onClick={onDelete}>
           {S.delete}
+        </button>
+        <button type="button" className="button-soft" onClick={onCancel}>
+          {strings.actions.cancel}
         </button>
       </div>
     </div>

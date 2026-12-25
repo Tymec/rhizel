@@ -79,7 +79,7 @@ function PutOnHeatSheet({
     </button>
   );
   return (
-    <Sheet open title={S.put} sub={vessel.name} onClose={onClose} closeLabel={strings.actions.cancel}>
+    <Sheet open title={S.put} sub={vessel.name} onClose={onClose}>
       {heaters.length === 1 ? (
         <div className="kit-card">
           <div className="kit-row">

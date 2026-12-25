@@ -122,7 +122,7 @@ export function Plants() {
             <>
               <button
                 type="button"
-                className="square-button"
+                className="icon-button"
                 aria-label={strings.plants.addMenu}
                 aria-haspopup="dialog"
                 onClick={() => setAddMenu(true)}

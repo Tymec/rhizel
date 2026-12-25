@@ -65,20 +65,6 @@
   color: var(--text);
   text-decoration: none;
 }
-.button-primary {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 18px;
-  border: 0;
-  border-radius: var(--r-md);
-  background: var(--accent);
-  color: var(--accent-text);
-  font: inherit;
-  font-weight: 800;
-  cursor: pointer;
-}
 .plant-hero {
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);
@@ -95,7 +81,6 @@
   color: var(--accent);
   display: grid;
   place-items: center;
-  box-shadow: var(--lift);
   overflow: hidden;
 }
 .plant-pic > .photo-open {

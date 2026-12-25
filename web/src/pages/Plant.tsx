@@ -436,7 +436,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
           }}
         />
       )}
-      <Sheet open={sheet === "menu"} title={p.name} closeLabel={strings.actions.close} onClose={close}>
+      <Sheet open={sheet === "menu"} title={p.name} onClose={close}>
         <div className="kit-card">
           {alive && <MoreModifiers p={p} onDone={close} />}
           <Row title={strings.plant.editDetails} chevron onClick={() => setSheet("details")} />
@@ -451,13 +451,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
           )}
         </div>
       </Sheet>
-      <Sheet
-        open={sheet === "more"}
-        title={p.name}
-        sub={S.whatDidYouDo}
-        closeLabel={strings.actions.close}
-        onClose={close}
-      >
+      <Sheet open={sheet === "more"} title={p.name} sub={S.whatDidYouDo} onClose={close}>
         <PlantMoreCare
           scope={careScope}
           soil={soil}
@@ -544,7 +538,6 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
         open={emptied !== null}
         title={emptied ? strings.plant.archivePrompt(emptied.name) : ""}
         onClose={archiveAnswered}
-        closeLabel={strings.plant.keep}
       >
         {emptied && <ArchivePrompt vessel={emptied} onDone={archiveAnswered} />}
       </Sheet>

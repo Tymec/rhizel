@@ -30,14 +30,14 @@ function Away({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       footer={
         <>
+          <button type="button" className="button-primary" disabled={save.isPending} onClick={submit}>
+            {current ? T.save : T.start}
+          </button>
           {wide && (
             <button type="button" className="button-soft" onClick={onClose}>
               {strings.actions.cancel}
             </button>
           )}
-          <button type="button" className="button-primary" disabled={save.isPending} onClick={submit}>
-            {current ? T.save : T.start}
-          </button>
         </>
       }
     >

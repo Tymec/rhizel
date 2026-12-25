@@ -103,7 +103,7 @@ function OutboxSheet({ entries, onClose }: { entries: OutboxEntry[]; onClose: ()
   }, [entries.length, onClose]);
   if (!entries.length) return null;
   return (
-    <Sheet open title={O.sheetTitle} sub={O.sheetSub} onClose={onClose} closeLabel={strings.actions.close}>
+    <Sheet open title={O.sheetTitle} sub={O.sheetSub} onClose={onClose}>
       {failed.length > 0 && (
         <>
           <h3 className="outbox-group outbox-group-failed">{O.didntSync}</h3>

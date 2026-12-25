@@ -73,14 +73,14 @@ export function BringBackForm({ p, onDone }: { p: PlantView; onDone: (pickPlace:
       </fieldset>
       <Failed error={bringBack.error} />
       <SheetFooter>
+        <button type="button" className="button-main" disabled={bringBack.isPending || !online} onClick={save}>
+          {S.action}
+        </button>
         {wide && (
           <button type="button" className="button-outline" onClick={() => onDone(false)}>
             {strings.actions.cancel}
           </button>
         )}
-        <button type="button" className="button-main" disabled={bringBack.isPending || !online} onClick={save}>
-          {S.action}
-        </button>
         {!online && <p className="muted small">{strings.offline.needsConnection}</p>}
       </SheetFooter>
     </div>

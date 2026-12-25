@@ -8,7 +8,6 @@ import { SaveForm } from "../../components/SaveForm";
 import { SheetFooter } from "../../components/Sheet";
 import { useToast } from "../../components/Toast";
 import { strings } from "../../strings";
-import { useWide } from "../../useWide";
 
 const S = strings.looks;
 const SCORES = ["1", "2", "3", "4", "5"] as const;
@@ -62,7 +61,6 @@ export function LooksForm({ plantId, onDone }: { plantId: string; onDone: () => 
   const add = useAddHealthScore(plantId);
   const undo = useUndoEntry(plantId);
   const toast = useToast();
-  const wide = useWide();
   const today = useToday();
   return (
     <SaveForm<Values>
@@ -78,19 +76,6 @@ export function LooksForm({ plantId, onDone }: { plantId: string; onDone: () => 
         onDone();
         toast.show(strings.timeline.score(score), () => undo({ kind: "health_score", entryId: id }));
       }}
-      renderLayout={(body, actions) => (
-        <>
-          {body}
-          <SheetFooter>
-            {wide && (
-              <button type="button" className="link-button" onClick={onDone}>
-                {strings.actions.cancel}
-              </button>
-            )}
-            {actions}
-          </SheetFooter>
-        </>
-      )}
       render={(v, set) => <Fields v={v} set={set} today={today} />}
     />
   );
@@ -131,9 +116,9 @@ export function LooksEditForm({
         <>
           {body}
           <SheetFooter>
-            <div className="sheet-foot-split">
-              {remove(patch.isPending)}
+            <div className="actions">
               {actions}
+              {remove(patch.isPending)}
             </div>
           </SheetFooter>
         </>

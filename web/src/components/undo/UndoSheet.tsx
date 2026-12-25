@@ -49,13 +49,7 @@ export function UndoSheet({
     p && undo.mutate({ all, check: p.check }, { onError: () => void preview.refetch({ cancelRefetch: false }) });
 
   return (
-    <Sheet
-      open
-      title={title}
-      sub={<span className="activity-sub">{sub}</span>}
-      onClose={onClose}
-      closeLabel={p?.refusal ? strings.actions.close : undefined}
-    >
+    <Sheet open title={title} sub={<span className="activity-sub">{sub}</span>} onClose={onClose}>
       <div className="activity-entry">
         {undo.error && (
           <p className="form-error" role="alert">
@@ -104,11 +98,6 @@ export function UndoSheet({
       </div>
       {!p?.refusal && (
         <SheetFooter>
-          {wide && (
-            <button type="button" className="button-outline" onClick={onClose}>
-              {strings.actions.cancel}
-            </button>
-          )}
           <button
             type="button"
             className="button-main"
@@ -117,6 +106,11 @@ export function UndoSheet({
           >
             {all && several ? T.confirmSome(p!.can) : T.confirm}
           </button>
+          {wide && (
+            <button type="button" className="button-outline" onClick={onClose}>
+              {strings.actions.cancel}
+            </button>
+          )}
         </SheetFooter>
       )}
     </Sheet>

@@ -114,14 +114,14 @@ export function CatchUpSheet({
       onClose={onClose}
       footer={
         <>
+          <button type="button" className="button-primary" disabled={!skip.length} onClick={submit}>
+            {T.skip(skip.length)}
+          </button>
           {wide && (
             <button type="button" className="button-soft" onClick={onClose}>
               {strings.actions.cancel}
             </button>
           )}
-          <button type="button" className="button-primary" disabled={!skip.length} onClick={submit}>
-            {T.skip(skip.length)}
-          </button>
         </>
       }
     >

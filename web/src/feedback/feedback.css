@@ -325,13 +325,6 @@
   background: var(--danger-bg);
   color: var(--danger);
 }
-.fb-actions {
-  display: flex;
-  gap: 10px;
-}
-.fb-actions > * {
-  flex: 1;
-}
 
 /* Wide: a dialog, picture left, form right. */
 .fb-sheet-wide {
@@ -344,7 +337,7 @@
   border-radius: var(--r-sheet);
   border: 1px solid var(--edge);
   background: var(--surface);
-  box-shadow: var(--dialog-shadow);
+  box-shadow: var(--shadow);
   overflow: hidden;
 }
 .fb-left {
@@ -410,7 +403,7 @@
   padding: 20px;
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: var(--dialog-shadow);
+  box-shadow: var(--shadow);
 }
 .fb-confirm-text {
   margin: 0;
@@ -456,9 +449,9 @@
     box-shadow 140ms var(--ease);
 }
 .fb-switch button[aria-pressed="true"] {
-  background: var(--seg-active-bg, var(--surface));
-  border-color: var(--seg-active-border, var(--edge));
-  color: var(--seg-active-text, var(--text));
+  background: var(--seg-on);
+  border-color: var(--line);
+  color: var(--accent-strong);
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
 }
 .fb-pill {
@@ -578,7 +571,6 @@
   background: var(--surface-2);
   border: 1px solid var(--edge);
   color: var(--muted);
-  box-shadow: var(--lift);
 }
 .fb-split-detail {
   background: var(--surface);
@@ -683,32 +675,6 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: var(--fs-xs);
-}
-.fb-actions {
-  display: grid;
-  gap: 8px;
-}
-.fb-detail-wide .fb-actions {
-  grid-auto-flow: column;
-  justify-content: end;
-}
-.fb-detail-wide .fb-actions .button-main,
-.fb-detail-wide .fb-actions .button-soft {
-  width: auto;
-  min-height: 42px;
-  padding: 0 18px;
-  font-size: var(--fs-md);
-  border-radius: var(--r-md);
-}
-.fb-delete {
-  min-height: 44px;
-  padding: 0 16px;
-  border: 0;
-  background: none;
-  color: var(--danger);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
 }
 .fb-zoom {
   display: block;

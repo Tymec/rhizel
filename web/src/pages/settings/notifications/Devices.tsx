@@ -151,10 +151,7 @@ function AllowSteps({
       sub={T.stepsSub}
       onClose={onClose}
       footer={
-        <div className="sheet-buttons">
-          <button type="button" className="button-soft" onClick={onClose}>
-            {T.notNow}
-          </button>
+        <div className="actions">
           {/* aria-disabled, not disabled: the button keeps the focus while the phone answers. */}
           <button
             type="button"
@@ -165,6 +162,9 @@ function AllowSteps({
             }}
           >
             {busy ? strings.actions.saving : T.allowedThem}
+          </button>
+          <button type="button" className="button-soft" onClick={onClose}>
+            {T.notNow}
           </button>
         </div>
       }

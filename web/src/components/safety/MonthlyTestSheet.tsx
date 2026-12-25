@@ -173,15 +173,14 @@ export function MonthlyTestSheet({
       open
       title={S.testTitle}
       sub={sub}
-      closeLabel={S.testEnd}
       onClose={handleClose}
       footer={
-        <div className="sheet-buttons">
-          <button type="button" className="button-soft" onClick={triggered ? handleClose : advance}>
-            {triggered ? S.testEnd : S.testSkip}
-          </button>
+        <div className="actions">
           <button type="button" className="button-main" disabled={!triggered} onClick={advance}>
             {isLast ? S.testFinish : S.testNext}
+          </button>
+          <button type="button" className="button-soft" onClick={triggered ? handleClose : advance}>
+            {triggered ? S.testEnd : S.testSkip}
           </button>
         </div>
       }

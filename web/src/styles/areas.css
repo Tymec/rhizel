@@ -72,27 +72,8 @@
 .area-delete-wrap {
   padding-top: 4px;
 }
-.area-delete-ask > p {
-  margin: 0;
-}
-/* Cancel and Delete side by side, the way a sheet's footer pairs them. */
-.area-delete-buttons {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 4px;
-}
 .area-delete-wrap > .button-danger {
   width: auto;
-  min-height: 40px;
-  padding: 0 16px;
-  font-size: var(--fs-md);
-  border-radius: var(--r-md);
-}
-@media (pointer: coarse) {
-  .area-delete-wrap > .button-danger {
-    min-height: var(--tap);
-  }
 }
 
 /* An empty room: one next step. */
@@ -106,7 +87,6 @@
 .room-empty .button-main {
   width: auto;
   margin-top: 8px;
-  padding: 0 22px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -174,10 +154,8 @@
 /* The phone room page's "About this room": Equipment, Money and Racks, each one folded row. */
 .room-fold-label {
   margin: 0;
-  font-size: var(--fs-xs);
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--t14);
+  font-weight: 700;
   color: var(--muted);
 }
 .room-fold {
@@ -191,10 +169,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  min-height: 48px;
-  padding: 10px 14px;
-  font-size: var(--fs-md);
+  gap: var(--s12);
+  min-height: var(--row);
+  padding: var(--s8) var(--s16);
+  font-size: var(--t16);
   font-weight: 700;
   cursor: pointer;
 }
@@ -282,8 +260,6 @@
 .select-bar .button-soft,
 .select-bar .button-main {
   width: auto;
-  min-height: var(--tap);
-  padding: 0 18px;
 }
 .select-bar-note {
   flex-basis: 100%;
@@ -354,11 +330,6 @@
 .card-group-label {
   margin: 0;
   padding: 10px 14px 4px;
-  font-size: var(--fs-xs);
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
 }
 .card-group-label:not(:first-child) {
   border-top: 1px solid var(--edge);

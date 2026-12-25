@@ -83,6 +83,9 @@ function Actions({
   const wide = useWide();
   return (
     <>
+      <button type="button" className="button-main" disabled={!canSave} onClick={onSave}>
+        {busy ? strings.actions.saving : S.save}
+      </button>
       {wide && (
         <>
           <button type="button" className="button-soft" onClick={onClose}>
@@ -93,9 +96,6 @@ function Actions({
           </button>
         </>
       )}
-      <button type="button" className="button-main" disabled={!canSave} onClick={onSave}>
-        {busy ? strings.actions.saving : S.save}
-      </button>
     </>
   );
 }

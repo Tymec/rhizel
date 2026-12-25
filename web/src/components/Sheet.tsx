@@ -33,9 +33,11 @@ export function useSheetCompanion(ref: RefObject<HTMLElement | null>, onClose: (
   }, [active, ownerCtx, ref]);
 }
 
-/** Portals action buttons into the enclosing Sheet's pinned full-bleed footer without remounting the Sheet. */
+/** A form's buttons: in the foot of the sheet around it, or in a row where they stand when it is on a page. */
 export function SheetFooter({ children }: { children: ReactNode }) {
   const target = useContext(SheetFooterCtx);
+  const inSheet = useContext(SheetOwnerCtx) !== null;
+  if (!inSheet) return <div className="actions">{children}</div>;
   return target ? createPortal(children, target) : null;
 }
 
@@ -45,8 +47,7 @@ type Props = {
   sub?: ReactNode;
   onClose: () => void;
   children: ReactNode;
-  closeLabel?: string;
-  /** Wide screens: 560 px dialog (normal) or 860 px (wide). */
+  /** Wide screens: 520 px dialog (normal) or 860 px (wide). */
   size?: "normal" | "wide";
   /** Actions under the body; on wide screens a right-aligned row above a hairline. */
   footer?: ReactNode;
@@ -55,8 +56,7 @@ type Props = {
   /** A way back to the step before, above the title. */
   back?: ReactNode;
   /**
-   * For a sheet that picks something: Done applies it (top right on the phone, in the footer on wide screens)
-   * and closing any other way cancels.
+   * For a sheet that picks something: Done in the foot applies it and closing any other way cancels.
    */
   onDone?: () => void;
   /** An extra class on the dialog, for a sheet with its own look (the camera's full picture). */
@@ -77,7 +77,6 @@ export function Sheet({
   sub,
   onClose,
   children,
-  closeLabel = "Cancel",
   size = "normal",
   footer,
   lead,
@@ -177,7 +176,6 @@ export function Sheet({
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: as above */}
       <div className="sheet-scrim" onClick={onClose} />
       <div ref={panel} className={cls} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
-        <div className="sheet-grab" aria-hidden="true" />
         <div className="sheet-head">
           {lead ? (
             <div className="sheet-head-main">
@@ -187,20 +185,14 @@ export function Sheet({
           ) : (
             heading
           )}
-          {onDone && !wide ? (
-            <button type="button" className="link-button" onClick={onDone}>
-              {strings.actions.done}
-            </button>
-          ) : (
-            <button
-              type="button"
-              className={wide ? "icon-button sheet-close" : "link-button"}
-              onClick={onClose}
-              aria-label={wide ? strings.actions.close : undefined}
-            >
-              {wide ? <Icon name="close" size={18} /> : closeLabel}
-            </button>
-          )}
+          <button
+            type="button"
+            className="icon-button sheet-close"
+            onClick={onClose}
+            aria-label={strings.actions.close}
+          >
+            <Icon name="close" size={18} />
+          </button>
         </div>
         <SheetOwnerCtx.Provider value={me}>
           <SheetFooterCtx.Provider value={footEl}>
@@ -213,8 +205,8 @@ export function Sheet({
             </div>
             <div ref={setFootEl} className="sheet-foot">
               {footer ??
-                (onDone && wide && (
-                  <button type="button" className="button-primary" onClick={onDone}>
+                (onDone && (
+                  <button type="button" className="button-main" onClick={onDone}>
                     {strings.actions.done}
                   </button>
                 ))}

@@ -3,7 +3,6 @@ import { useState } from "react";
 import { useBatches } from "../../api/propagationQueries";
 import { useLocations, usePlants, useSpeciesList, useSystems, useVessels } from "../../api/queries";
 import { strings } from "../../strings";
-import { useWide } from "../../useWide";
 import { Sheet } from "../Sheet";
 import { shortDay } from "./rangeWords";
 
@@ -85,7 +84,6 @@ export function TargetPicker({
   onPick: (t: TargetOption) => void;
   onClose: () => void;
 }) {
-  const wide = useWide();
   const [find, setFind] = useState("");
   const q = find.trim().toLowerCase();
   const left = options.filter(
@@ -96,13 +94,10 @@ export function TargetPicker({
       open={open}
       title={P.pickTarget}
       onClose={onClose}
-      closeLabel={P.done}
       footer={
-        wide ? (
-          <button type="button" className="button-main" onClick={onClose}>
-            {P.done}
-          </button>
-        ) : undefined
+        <button type="button" className="button-main" onClick={onClose}>
+          {P.done}
+        </button>
       }
     >
       <div className="field">

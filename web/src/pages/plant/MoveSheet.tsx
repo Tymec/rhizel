@@ -5,10 +5,9 @@ import { useSingleFlight } from "../../api/singleFlight";
 import { errorText } from "../../components/SaveForm";
 import { Sheet } from "../../components/Sheet";
 import { SpotPicker, usePickerRooms } from "../../components/SpotPicker";
-import { locate, placeLabel } from "../../components/spotPicker";
+import { placeLabel } from "../../components/spotPicker";
 import { useToast } from "../../components/Toast";
 import { strings } from "../../strings";
-import { useWide } from "../../useWide";
 
 const currentTarget = (p: PlantView): PlacementTarget | null =>
   !p.placement
@@ -27,7 +26,6 @@ export function MoveSheet({
   onClose: () => void;
   onDone: (emptied: { id: string; name: string } | null) => void;
 }) {
-  const wide = useWide();
   const move = useSingleFlight(useMovePlant(p.id));
   const toast = useToast();
   // biome-ignore lint/correctness/useExhaustiveDependencies: only a new placement changes the target
@@ -35,8 +33,6 @@ export function MoveSheet({
   const [target, setTarget] = useState<PlacementTarget | null>(current);
   const rooms = usePickerRooms(current);
   const same = (target?.type ?? null) === (current?.type ?? null) && (target?.id ?? null) === (current?.id ?? null);
-  const at = rooms ? locate(rooms, target) : null;
-  const short = target === null ? strings.picker.takeOut : (at?.spot?.label ?? at?.container.name ?? "");
   const submit = () =>
     move.mutate(target, {
       onSuccess: (r) => {
@@ -52,42 +48,19 @@ export function MoveSheet({
           {errorText(move.error)}
         </p>
       )}
-      {wide ? (
-        <div className="move-foot">
-          <span className="move-foot-to ellipsis">
-            {target === null ? (
-              <b>{strings.picker.takeOut}</b>
-            ) : (
-              <>
-                <span className="muted">{strings.picker.to} </span>
-                <b>{rooms ? placeLabel(rooms, target) : ""}</b>
-              </>
-            )}
-          </span>
-          <button type="button" className="button-soft" onClick={onClose}>
-            {strings.actions.cancel}
-          </button>
-          <button type="button" className="button-main" disabled={disabled} onClick={submit}>
-            {strings.picker.moveHere}
-          </button>
-        </div>
-      ) : (
-        <div className="move-foot-phone">
-          <span className="move-foot-to ellipsis">
-            {target === null ? (
-              <b>{strings.picker.takeOut}</b>
-            ) : (
-              <>
-                <span className="muted">{strings.picker.to} </span>
-                <b>{short}</b>
-              </>
-            )}
-          </span>
-          <button type="button" className="button-main" disabled={disabled} onClick={submit}>
-            {target === null ? strings.picker.takeOutShort : strings.picker.moveHere}
-          </button>
-        </div>
-      )}
+      <span className="move-foot-to">
+        {target === null ? (
+          <b>{strings.picker.takeOut}</b>
+        ) : (
+          <>
+            <span className="muted">{strings.picker.to} </span>
+            <b>{rooms ? placeLabel(rooms, target) : ""}</b>
+          </>
+        )}
+      </span>
+      <button type="button" className="button-main" disabled={disabled} onClick={submit}>
+        {target === null ? strings.picker.takeOutShort : strings.picker.moveHere}
+      </button>
     </>
   );
   return (

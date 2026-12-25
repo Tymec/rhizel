@@ -20,7 +20,7 @@ export function StorageNotice({ storage, onFree }: { storage: CameraStorageView;
     <div className="notice-warn stack-tight" role="status">
       <b>{title}</b>
       <span className="small">{body}</span>
-      <div className="row-actions">
+      <div className="actions">
         <button type="button" className="button-soft" onClick={onFree}>
           {S.freeUp}
         </button>

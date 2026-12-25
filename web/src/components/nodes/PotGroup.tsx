@@ -100,7 +100,7 @@ function ApplySheet({ n, onClose }: { n: NodeView; onClose: () => void }) {
   const [key, setKey] = useState<string | null>(currentKey);
   const chosen = choices.find((t) => t.key === key);
   return (
-    <Sheet open title={P.applyTitle} sub={P.applySub} onClose={onClose} closeLabel={strings.actions.cancel}>
+    <Sheet open title={P.applyTitle} sub={P.applySub} onClose={onClose}>
       <div className="stack">
         {list.isPending && <Skeleton kind="rows" rows={2} />}
         {list.isError && (
@@ -125,9 +125,6 @@ function ApplySheet({ n, onClose }: { n: NodeView; onClose: () => void }) {
         </div>
         <p className="muted small">{P.applyHint}</p>
         <SheetFooter>
-          <button type="button" className="button-soft" onClick={onClose}>
-            {strings.actions.cancel}
-          </button>
           <button
             type="button"
             className="button-main"
@@ -147,6 +144,9 @@ function ApplySheet({ n, onClose }: { n: NodeView; onClose: () => void }) {
             }
           >
             {P.applyAction}
+          </button>
+          <button type="button" className="button-soft" onClick={onClose}>
+            {strings.actions.cancel}
           </button>
         </SheetFooter>
       </div>
@@ -186,7 +186,7 @@ function SaveSheet({ n, onClose }: { n: NodeView; onClose: () => void }) {
       },
     );
   return (
-    <Sheet open title={P.saveTitle} sub={P.saveSub} onClose={onClose} closeLabel={strings.actions.cancel}>
+    <Sheet open title={P.saveTitle} sub={P.saveSub} onClose={onClose}>
       <form
         className="stack"
         onSubmit={(e) => {
@@ -196,11 +196,11 @@ function SaveSheet({ n, onClose }: { n: NodeView; onClose: () => void }) {
       >
         <TextField label={N.templates.name} required focusFirst maxLength={40} value={name} onChange={setName} />
         <SheetFooter>
-          <button type="button" className="button-soft" onClick={onClose}>
-            {strings.actions.cancel}
-          </button>
           <button type="button" className="button-main" disabled={!name.trim() || save.isPending} onClick={submit}>
             {N.templates.save}
+          </button>
+          <button type="button" className="button-soft" onClick={onClose}>
+            {strings.actions.cancel}
           </button>
         </SheetFooter>
       </form>

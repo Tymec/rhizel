@@ -69,7 +69,7 @@ export function HelpSheet({ open, onClose }: { open: boolean; onClose: () => voi
     onClose();
   };
   return (
-    <Sheet open={open} title={S.helpTitle} sub={S.helpSub} closeLabel={strings.actions.close} onClose={close}>
+    <Sheet open={open} title={S.helpTitle} sub={S.helpSub} onClose={close}>
       <p className="muted small">{S.helpIntro}</p>
       <Card>
         {GUIDES.map((g) => (

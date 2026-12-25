@@ -17,11 +17,9 @@
   --danger-solid: #c6373c;
   --danger-solid-text: #ffffff;
   --required: #f07174;
-  --scrim: rgb(0 0 0 / 0.52);
+  --scrim: rgb(0 0 0 / 0.6);
   --shadow: 0 8px 28px rgb(0 0 0 / 0.38);
-  --lift: 0 18px 40px -30px rgb(0 0 0 / 0.72);
   --hover: #202622;
-  --dialog-shadow: 0 32px 84px -24px rgb(0 0 0 / 0.82), 0 0 0 1px rgb(255 255 255 / 0.04);
   --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 32%, transparent);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   /* The edge of anything you can press or type in; the inside of a field; green text and pressed green. */
@@ -86,6 +84,11 @@
   font-size: var(--fs-base);
   line-height: 1.45;
   font-weight: 500;
+  --toast-bg: #1b211d;
+  --toast-text: #ffffff;
+  --toast-link: #aee0c5;
+  --toast-line: #3a433c;
+  --seg-on: var(--soft);
 }
 
 @media (prefers-color-scheme: light) {
@@ -108,12 +111,11 @@
     --danger-solid: #b3261e;
     --danger-solid-text: #ffffff;
     --required: #c62828;
-    --scrim: rgb(15 20 17 / 0.36);
+    --scrim: rgb(22 26 23 / 0.5);
     --shadow: 0 8px 28px rgb(0 0 0 / 0.14);
-    --lift: 0 12px 28px -22px rgb(15 26 19 / 0.18);
     --hover: #eaeee7;
-    --dialog-shadow: 0 28px 64px -24px rgb(15 26 19 / 0.28), 0 0 0 1px rgb(15 26 19 / 0.06);
     --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent);
+    --seg-on: var(--surface);
   }
 }
 :root[data-theme="light"] {
@@ -135,12 +137,11 @@
   --danger-solid: #b3261e;
   --danger-solid-text: #ffffff;
   --required: #c62828;
-  --scrim: rgb(15 20 17 / 0.36);
+  --scrim: rgb(22 26 23 / 0.5);
   --shadow: 0 8px 28px rgb(0 0 0 / 0.14);
-  --lift: 0 12px 28px -22px rgb(15 26 19 / 0.18);
   --hover: #eaeee7;
-  --dialog-shadow: 0 28px 64px -24px rgb(15 26 19 / 0.28), 0 0 0 1px rgb(15 26 19 / 0.06);
   --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent);
+  --seg-on: var(--surface);
 }
 
 /* Optional color schemes (Settings › General). Default has no data-palette attribute. */
@@ -501,14 +502,14 @@ h1 {
 }
 .field {
   display: grid;
-  gap: 6px;
+  gap: var(--s8);
 }
 .field > span,
 .field > label {
-  font-weight: 700;
-  font-size: var(--fs-sm);
-  color: var(--muted);
   margin-bottom: 0;
+  color: var(--text);
+  font-size: var(--t15);
+  font-weight: 700;
 }
 .field-req::after {
   content: " *";
@@ -518,42 +519,25 @@ h1 {
 input,
 select,
 textarea {
-  font: inherit;
-  color: var(--text);
-  background: var(--surface);
-  min-height: var(--tap);
-  padding: 0.55rem 0.85rem;
-  border: 1px solid var(--edge);
-  border-radius: var(--r-md);
   width: 100%;
-  transition:
-    border-color 140ms var(--ease),
-    background-color 140ms var(--ease),
-    box-shadow 140ms var(--ease);
+  min-height: var(--h);
+  padding: 0 var(--s12);
+  border: 1px solid var(--outline);
+  border-radius: var(--r12);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--t16);
+  caret-color: var(--accent);
+  transition: border-color 140ms var(--ease);
 }
-.kit-card input,
-.kit-card select,
-.kit-card textarea,
-.card input,
-.card select,
-.card textarea,
-.form-surface input,
-.form-surface select,
-.form-surface textarea,
-.fieldset input,
-.fieldset select,
-.fieldset textarea,
-.sheet input,
-.sheet select,
-.sheet textarea,
-.login-card input {
-  background-color: var(--surface-2);
-  border-color: var(--line);
+textarea {
+  padding-block: var(--s12);
 }
 input::placeholder,
 textarea::placeholder {
   color: var(--muted);
-  opacity: 0.8;
+  opacity: 1;
 }
 input:hover:not(:disabled),
 select:hover:not(:disabled),
@@ -563,20 +547,16 @@ textarea:hover:not(:disabled) {
 input:focus,
 select:focus,
 textarea:focus {
-  outline: none;
   border-color: var(--accent);
-  box-shadow: var(--focus-ring);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 select {
   appearance: none;
   padding-right: 2.25rem;
-  background-image:
-    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
-    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
-  background-position:
-    calc(100% - 17px) 50%,
-    calc(100% - 12px) 50%;
-  background-size: 5px 5px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237a857d' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right var(--s12) center;
+  background-size: 16px 16px;
   background-repeat: no-repeat;
 }
 /* A box with its unit after it ("45 W"); the box takes what's left, so two fit side by side on a phone. */
@@ -596,11 +576,6 @@ select {
   white-space: nowrap;
   pointer-events: none;
   font-size: 0.9em;
-}
-.form-actions {
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
 }
 .form-error {
   margin: 0;
@@ -644,7 +619,7 @@ details > summary {
   min-height: var(--tap);
   display: flex;
   align-items: center;
-  font-weight: 600;
+  font-weight: 700;
 }
 /* Expand affordance: every plain collapsible gets a trailing chevron that turns when open. */
 :where(.fieldset, .notify-more, .disclosure, .gear-fold, .use-pick-rest, .fb-details) > summary {
@@ -688,13 +663,10 @@ details > summary {
 .fieldset > legend {
   float: left;
   width: 100%;
-  margin-bottom: 4px;
   padding: 0;
-  font-size: var(--fs-xs);
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
+  font-size: var(--t16);
+  font-weight: 700;
+  color: var(--text);
 }
 .form-surface {
   background: var(--surface);
@@ -781,10 +753,6 @@ details > summary {
 }
 .bulk-actions .button-main {
   width: auto;
-  min-height: 42px;
-  padding: 0 20px;
-  font-size: var(--fs-base);
-  border-radius: var(--r-md);
 }
 .new-system-cols {
   display: grid;
@@ -807,11 +775,9 @@ details > summary {
   border: 1px solid var(--edge);
 }
 .form-card-title {
-  font-size: var(--fs-xs);
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
+  font-size: var(--t16);
+  font-weight: 700;
+  color: var(--text);
 }
 .preview-map-wrap {
   display: grid;

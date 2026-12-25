@@ -33,15 +33,14 @@ export function WhatsNew() {
       title={A.whatsNew}
       sub={A.updatedTo(about.version)}
       onClose={close}
-      closeLabel={strings.actions.close}
       footer={
         <>
-          <Link to="/settings/changelog" className="button-soft as-link" onClick={close}>
-            {A.fullChangelog}
-          </Link>
           <button type="button" className="button-main" onClick={close}>
             {A.gotIt}
           </button>
+          <Link to="/settings/changelog" className="button-soft as-link" onClick={close}>
+            {A.fullChangelog}
+          </Link>
         </>
       }
     >

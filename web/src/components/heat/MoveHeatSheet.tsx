@@ -137,7 +137,7 @@ export function MoveHeatSheet({
     );
 
   return (
-    <Sheet open title={S.title(warms.name)} sub={S.sub} onClose={onClose} closeLabel={strings.actions.cancel}>
+    <Sheet open title={S.title(warms.name)} sub={S.sub} onClose={onClose}>
       {failed ? (
         <p className="form-error" role="alert">
           {loadErrorText(failed.error)}
@@ -158,11 +158,6 @@ export function MoveHeatSheet({
         </p>
       )}
       <SheetFooter>
-        {wide && (
-          <button type="button" className="button-soft" onClick={onClose}>
-            {strings.actions.cancel}
-          </button>
-        )}
         <button
           type="button"
           className="button-main"
@@ -171,6 +166,11 @@ export function MoveHeatSheet({
         >
           {action()}
         </button>
+        {wide && (
+          <button type="button" className="button-soft" onClick={onClose}>
+            {strings.actions.cancel}
+          </button>
+        )}
       </SheetFooter>
     </Sheet>
   );

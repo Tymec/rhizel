@@ -52,11 +52,6 @@
 .side-nav-group {
   margin: 12px 0 2px;
   padding: 0 11px;
-  font-size: var(--fs-xs);
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
 }
 .side-nav-divider {
   display: none;
@@ -164,7 +159,6 @@
 }
 .start-step > .button-soft {
   width: auto;
-  min-height: 44px;
   text-decoration: none;
 }
 /* Phone: the first step's button is the one big thing on the screen, under its words. */
@@ -275,7 +269,7 @@
   }
 }
 .room-fold.fold-form > .room-fold-body {
-  padding: 14px;
+  padding: var(--s16);
 }
 /* Phone: the fold's note goes under its label, like a row's second line, so neither wraps beside the other. */
 @media (max-width: 899px) {
@@ -329,7 +323,6 @@
 }
 .plant-focus .button-primary {
   justify-content: center;
-  min-height: 48px;
 }
 /* Wide: one line inside the hero, the button at its end. */
 .plant-focus-inline {
@@ -341,7 +334,6 @@
 }
 .plant-focus-inline .button-primary {
   flex: none;
-  min-height: 44px;
 }
 .tiles.tiles-3 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -483,9 +475,6 @@
 }
 .kind-foot > button {
   white-space: nowrap;
-}
-.kind-foot > .button-outline {
-  padding: 0 18px;
 }
 /* On the Add plant page the row sits under the form, like a sheet's footer. */
 .kind-foot-page {

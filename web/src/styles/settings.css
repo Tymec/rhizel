@@ -48,11 +48,6 @@
 }
 .settings-sidebar-heading {
   padding: 2px 11px 8px;
-  font-size: var(--fs-xs);
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
 }
 .settings-sidebar-nav {
   display: flex;
@@ -85,33 +80,6 @@
 @media (min-width: 900px) and (max-width: 1140px) {
   .settings-shell {
     padding: 24px 28px 84px;
-  }
-}
-.money-inline-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-}
-.money-note {
-  margin-right: auto;
-}
-.money-inline-actions > button {
-  width: auto;
-  min-height: var(--tap);
-  padding: 0 22px;
-  border-radius: var(--r-md);
-}
-@media (max-width: 560px) {
-  .money-inline-actions {
-    flex-wrap: wrap;
-  }
-  .money-note {
-    flex: 1 0 100%;
-    margin: 0 0 2px;
-  }
-  .money-inline-actions > button {
-    flex: 1 1 0;
   }
 }
 .settings-section > .link-button {
@@ -263,11 +231,6 @@
 .settings-group h2 {
   flex: 1;
   margin: 0;
-  font-size: var(--fs-xs);
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
 }
 .settings-add {
   display: inline-flex;
@@ -397,24 +360,21 @@
   gap: 8px;
 }
 .notify-more {
-  border-radius: var(--radius-tile);
-  background: var(--surface-2);
-  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r16);
+  background: var(--surface);
+  padding: 0 var(--s16);
 }
 .notify-more summary {
   min-height: 44px;
   display: flex;
   align-items: center;
-  color: var(--muted);
   font-size: var(--fs-md);
   font-weight: 700;
   cursor: pointer;
 }
 .notify-more[open] {
   padding-bottom: 12px;
-}
-.notify-more .mini-stepper {
-  background: var(--surface);
 }
 .dot {
   width: 8px;
@@ -520,44 +480,27 @@
 }
 .switch {
   position: relative;
-  width: 52px;
-  height: 32px;
+  display: flex;
   flex: none;
+  width: 44px;
+  height: 26px;
   padding: 3px;
   border: 0;
-  border-radius: var(--r-pill);
-  display: flex;
-  background: var(--surface-2);
+  border-radius: var(--r-round);
+  background: var(--outline);
   cursor: pointer;
   transition: background 160ms;
 }
 .switch::before {
   content: "";
   position: absolute;
-  inset: -6px 0;
-}
-/* Phones: a 56 × 34 switch with a 64 × 44 hit area. */
-@media (pointer: coarse) {
-  .switch {
-    width: 56px;
-    height: 34px;
-  }
-  .switch::before {
-    inset: -5px -4px;
-  }
-  .switch-knob {
-    width: 28px;
-    height: 28px;
-  }
-  .switch[aria-checked="true"] .switch-knob {
-    transform: translateX(22px);
-  }
+  inset: -9px -4px;
 }
 .switch-knob {
-  width: 26px;
-  height: 26px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  background: var(--muted);
+  background: #ffffff;
   transition:
     transform 160ms var(--ease),
     background 160ms;
@@ -566,65 +509,47 @@
   background: var(--accent);
 }
 .switch[aria-checked="true"] .switch-knob {
-  transform: translateX(20px);
+  transform: translateX(18px);
   background: var(--accent-text);
 }
 .mini-stepper {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px;
-  border-radius: var(--radius-tile);
-  background: var(--surface-2);
+  gap: var(--s4);
+  min-height: var(--h);
+  border-radius: var(--r12);
+  background: var(--soft);
+  color: var(--accent-strong);
 }
 .mini-stepper button {
-  position: relative;
-  width: 36px;
-  height: 36px;
+  display: grid;
+  place-items: center;
+  width: var(--h);
+  height: var(--h);
+  padding: 0;
   border: 0;
-  border-radius: var(--r-md);
-  background: var(--hover);
-  color: var(--text);
+  border-radius: var(--r12);
+  background: none;
+  color: inherit;
   font: inherit;
-  font-size: var(--fs-xl);
+  font-size: var(--t20);
   font-weight: 700;
   cursor: pointer;
 }
-.mini-stepper button::before {
-  content: "";
-  position: absolute;
-  inset: -4px;
+@media (hover: hover) {
+  .mini-stepper button:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+  }
 }
 .mini-stepper button:disabled {
-  opacity: 0.4;
+  opacity: 0.35;
   cursor: default;
 }
 .mini-stepper b {
-  white-space: nowrap;
-  min-width: 52px;
+  min-width: 3ch;
+  font-weight: 800;
   text-align: center;
-}
-.sheet-buttons {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 8px;
-}
-.sheet-buttons .button-primary {
-  justify-content: center;
-  min-height: 48px;
-  border-radius: var(--radius-tile);
-}
-.sheet-buttons .button-primary:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-.dialog .sheet-foot .sheet-buttons {
-  display: flex;
-}
-.dialog .sheet-foot .sheet-buttons .button-primary {
-  min-height: 46px;
-  padding: 0 20px;
+  white-space: nowrap;
 }
 .sheet-remove {
   justify-self: center;
@@ -772,11 +697,6 @@
 /* About (Settings › General), the changelog and "What's new" (design: versioning). */
 .settings-group-title {
   margin: 12px 0 0;
-  font-size: var(--fs-xs);
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
 }
 .version-title {
   display: inline-flex;
@@ -1060,11 +980,6 @@ button.offline-line {
 }
 .outbox-group {
   margin: 8px 0 6px;
-  font-size: var(--fs-xs);
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
 }
 .outbox-group-failed {
   color: var(--warn);
@@ -1164,46 +1079,6 @@ button.offline-line {
   color: var(--text);
   font: inherit;
   padding: 0 2.25rem 0 12px;
-}
-.service-sheet-foot {
-  display: grid;
-  gap: 10px;
-  width: 100%;
-}
-.service-sheet-foot .test-pick {
-  display: flex;
-  width: 100%;
-}
-.service-sheet-foot .test-select {
-  flex: 1;
-  min-width: 0;
-}
-.service-sheet-foot .button-primary {
-  width: 100%;
-  justify-content: center;
-  min-height: 48px;
-  border-radius: var(--radius-tile);
-}
-.service-sheet-foot .button-primary:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-.dialog .sheet-foot .service-sheet-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.dialog .sheet-foot .service-sheet-foot .test-pick {
-  width: auto;
-}
-.dialog .sheet-foot .service-sheet-foot .test-select {
-  flex: none;
-}
-.dialog .sheet-foot .service-sheet-foot .button-primary {
-  width: auto;
-  min-height: 44px;
-  padding: 0 20px;
 }
 .who-card {
   padding: 0;
@@ -1569,10 +1444,6 @@ button.offline-line {
 .password-hint {
   margin: 0;
 }
-.password-card .form-actions .button-main,
-.recover .form-actions .button-main {
-  flex: 1;
-}
 .login-forgot {
   justify-self: center;
   display: inline-flex;
@@ -1636,17 +1507,6 @@ button.offline-line {
   .password-pair {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
-  }
-  .password-card .form-actions,
-  .recover .form-actions {
-    justify-content: flex-end;
-  }
-  .password-card .form-actions .button-main,
-  .recover .form-actions .button-main {
-    flex: none;
-    width: auto;
-    min-height: 46px;
-    padding: 0 22px;
   }
   .recover {
     padding-top: 32px;

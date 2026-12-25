@@ -204,7 +204,7 @@ export function Room() {
           <div className="page-head-actions">
             <button
               type="button"
-              className="square-button"
+              className="icon-button"
               aria-label={strings.roomPage.actions}
               onClick={() => setSheet("actions")}
             >
@@ -402,7 +402,7 @@ function DeleteRoom({ id, name, empty }: { id: string; name: string; empty: bool
   if (!empty) return <p className="muted small">{strings.places.deleteRoomBlocked}</p>;
   if (!asking)
     return (
-      <button type="button" className="button-danger" onClick={() => setAsking(true)}>
+      <button type="button" className="button-soft" onClick={() => setAsking(true)}>
         {strings.places.deleteRoom}
       </button>
     );

@@ -43,6 +43,7 @@ import { Segmented } from "../../components/kit";
 import { MiniStepper } from "../../components/MiniStepper";
 import { OtherNames } from "../../components/OtherNames";
 import { errorText, SaveForm } from "../../components/SaveForm";
+import { SheetFooter } from "../../components/Sheet";
 import { useToast } from "../../components/Toast";
 import { aliasesChanged } from "../../lib/aliases";
 import { strings } from "../../strings";
@@ -148,9 +149,11 @@ export function TargetsForm({
           {errorText(patch.error)}
         </p>
       )}
-      <button type="button" className="button-main" disabled={patch.isPending} onClick={save}>
-        {strings.plant.overridesSave}
-      </button>
+      <SheetFooter>
+        <button type="button" className="button-main" disabled={patch.isPending} onClick={save}>
+          {strings.plant.overridesSave}
+        </button>
+      </SheetFooter>
     </>
   );
 }
@@ -173,27 +176,29 @@ export function NoteForm({ owner, onDone }: { owner: NoteOwner; onDone: () => vo
     <>
       <TextArea label={strings.plant.noteTitle} required rows={5} value={text} onChange={setText} />
       <Failed error={add.error} />
-      <button
-        type="button"
-        className="button-main"
-        disabled={!text.trim() || add.isPending}
-        onClick={() =>
-          add.mutate(
-            { text: text.trim() },
-            {
-              onSuccess: (r) => {
-                onDone();
-                // A note still in the offline queue is taken back out of it; a saved one is deleted.
-                toast.show(strings.plant.toasts.note, () =>
-                  r.queued_id ? undoQueued({ queued_id: r.queued_id }) : undo({ kind: "journal", entryId: r.id }),
-                );
+      <SheetFooter>
+        <button
+          type="button"
+          className="button-main"
+          disabled={!text.trim() || add.isPending}
+          onClick={() =>
+            add.mutate(
+              { text: text.trim() },
+              {
+                onSuccess: (r) => {
+                  onDone();
+                  // A note still in the offline queue is taken back out of it; a saved one is deleted.
+                  toast.show(strings.plant.toasts.note, () =>
+                    r.queued_id ? undoQueued({ queued_id: r.queued_id }) : undo({ kind: "journal", entryId: r.id }),
+                  );
+                },
               },
-            },
-          )
-        }
-      >
-        {strings.plant.noteSave}
-      </button>
+            )
+          }
+        >
+          {strings.plant.noteSave}
+        </button>
+      </SheetFooter>
     </>
   );
 }
@@ -224,24 +229,26 @@ export function HealthForm({ plantId, onDone }: { plantId: string; onDone: () =>
         />
       </div>
       <Failed error={add.error} />
-      <button
-        type="button"
-        className="button-main"
-        disabled={!name.trim() || add.isPending}
-        onClick={() =>
-          add.mutate(
-            { kind, name: name.trim(), severity },
-            {
-              onSuccess: () => {
-                onDone();
-                toast.show(strings.plant.toasts.health);
+      <SheetFooter>
+        <button
+          type="button"
+          className="button-main"
+          disabled={!name.trim() || add.isPending}
+          onClick={() =>
+            add.mutate(
+              { kind, name: name.trim(), severity },
+              {
+                onSuccess: () => {
+                  onDone();
+                  toast.show(strings.plant.toasts.health);
+                },
               },
-            },
-          )
-        }
-      >
-        {strings.plant.healthSave}
-      </button>
+            )
+          }
+        >
+          {strings.plant.healthSave}
+        </button>
+      </SheetFooter>
     </>
   );
 }
@@ -339,24 +346,26 @@ export function TreatmentForm({ plantId, issueId, onDone }: { plantId: string; i
         recent={usage.recent}
       />
       <Failed error={add.error} />
-      <button
-        type="button"
-        className="button-main"
-        disabled={!what.trim() || add.isPending}
-        onClick={() =>
-          add.mutate(
-            { issueId, what: what.trim(), ...(uses.length ? { uses } : {}) },
-            {
-              onSuccess: () => {
-                onDone();
-                toast.show(strings.plant.toasts.treatment);
+      <SheetFooter>
+        <button
+          type="button"
+          className="button-main"
+          disabled={!what.trim() || add.isPending}
+          onClick={() =>
+            add.mutate(
+              { issueId, what: what.trim(), ...(uses.length ? { uses } : {}) },
+              {
+                onSuccess: () => {
+                  onDone();
+                  toast.show(strings.plant.toasts.treatment);
+                },
               },
-            },
-          )
-        }
-      >
-        {strings.plant.treatmentSave}
-      </button>
+            )
+          }
+        >
+          {strings.plant.treatmentSave}
+        </button>
+      </SheetFooter>
     </>
   );
 }
@@ -376,24 +385,26 @@ export function StageForm({ p, stages, onDone }: { p: PlantView; stages: Species
       </SelectField>
       {stage === "dormant" && <p className="muted small">{strings.settling.dormantNote}</p>}
       <Failed error={set.error} />
-      <button
-        type="button"
-        className="button-main"
-        disabled={stage === p.stage.stage || set.isPending}
-        onClick={() =>
-          set.mutate(
-            { stage },
-            {
-              onSuccess: () => {
-                onDone();
-                toast.show(strings.plant.toasts.stage);
+      <SheetFooter>
+        <button
+          type="button"
+          className="button-main"
+          disabled={stage === p.stage.stage || set.isPending}
+          onClick={() =>
+            set.mutate(
+              { stage },
+              {
+                onSuccess: () => {
+                  onDone();
+                  toast.show(strings.plant.toasts.stage);
+                },
               },
-            },
-          )
-        }
-      >
-        {strings.plant.stageSave}
-      </button>
+            )
+          }
+        >
+          {strings.plant.stageSave}
+        </button>
+      </SheetFooter>
     </>
   );
 }
@@ -498,24 +509,26 @@ export function EndForm({
       {status === "divided" && <p className="muted small">{strings.lineage.dividedHint}</p>}
       <TextField label={strings.plant.endReason} value={reason} onChange={setReason} />
       <Failed error={end.error} />
-      <button
-        type="button"
-        className="button-danger"
-        disabled={end.isPending}
-        onClick={() =>
-          end.mutate(
-            { status, ...(reason.trim() ? { reason: reason.trim() } : {}) },
-            {
-              onSuccess: (r) => {
-                toast.show(strings.plant.toasts.ended, undoEnd);
-                onDone(r.emptied_vessel);
+      <SheetFooter>
+        <button
+          type="button"
+          className="button-danger"
+          disabled={end.isPending}
+          onClick={() =>
+            end.mutate(
+              { status, ...(reason.trim() ? { reason: reason.trim() } : {}) },
+              {
+                onSuccess: (r) => {
+                  toast.show(strings.plant.toasts.ended, undoEnd);
+                  onDone(r.emptied_vessel);
+                },
               },
-            },
-          )
-        }
-      >
-        {strings.plant.endSave}
-      </button>
+            )
+          }
+        >
+          {strings.plant.endSave}
+        </button>
+      </SheetFooter>
     </>
   );
 }
@@ -529,21 +542,23 @@ export function PutBackForm({ p }: { p: { id: string; name: string; species: { c
     <>
       <p className="muted small">{strings.plant.putBackHint(p.name, p.species.common)}</p>
       <Failed error={back.error} />
-      <button
-        type="button"
-        className="button-danger"
-        disabled={back.isPending}
-        onClick={() =>
-          back.mutate(undefined, {
-            onSuccess: (r) => {
-              toast.show(strings.plant.toasts.putBack);
-              navigate(`/batches/${r.batch.id}`, { replace: true });
-            },
-          })
-        }
-      >
-        {strings.plant.putBack}
-      </button>
+      <SheetFooter>
+        <button
+          type="button"
+          className="button-danger"
+          disabled={back.isPending}
+          onClick={() =>
+            back.mutate(undefined, {
+              onSuccess: (r) => {
+                toast.show(strings.plant.toasts.putBack);
+                navigate(`/batches/${r.batch.id}`, { replace: true });
+              },
+            })
+          }
+        >
+          {strings.plant.putBack}
+        </button>
+      </SheetFooter>
     </>
   );
 }
@@ -554,21 +569,23 @@ export function ArchivePrompt({ vessel, onDone }: { vessel: { id: string; name: 
   return (
     <>
       <Failed error={archive.error} />
-      <button
-        type="button"
-        className="button-main"
-        disabled={archive.isPending}
-        onClick={() =>
-          archive.mutate(vessel.id, {
-            onSuccess: () => {
-              onDone();
-              toast.show(strings.plant.toasts.archived);
-            },
-          })
-        }
-      >
-        {strings.plant.archive}
-      </button>
+      <SheetFooter>
+        <button
+          type="button"
+          className="button-main"
+          disabled={archive.isPending}
+          onClick={() =>
+            archive.mutate(vessel.id, {
+              onSuccess: () => {
+                onDone();
+                toast.show(strings.plant.toasts.archived);
+              },
+            })
+          }
+        >
+          {strings.plant.archive}
+        </button>
+      </SheetFooter>
     </>
   );
 }

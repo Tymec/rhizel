@@ -63,7 +63,6 @@ function Full({ camera, sees, target, onClose }: Props) {
         className="cam-full"
         title={camera.name}
         sub={picture.frame && `${stale || !picture.frame.current ? "" : `${S.cardNow} · `}${S.time(picture.frame.at)}`}
-        closeLabel={strings.actions.close}
         onClose={onClose}
       >
         <div className={stale ? "cam-full-picture cam-dim" : "cam-full-picture"}>

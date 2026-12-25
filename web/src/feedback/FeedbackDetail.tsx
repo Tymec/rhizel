@@ -124,7 +124,7 @@ export function FeedbackDetail({ id, onDeleted }: { id: string; onDeleted: (id: 
           </dd>
         </dl>
       </details>
-      <div className="fb-actions">
+      <div className="actions">
         {fixed ? (
           <button type="button" className="button-soft" disabled={patch.isPending} onClick={reopen}>
             {F.reopen}
@@ -134,7 +134,7 @@ export function FeedbackDetail({ id, onDeleted }: { id: string; onDeleted: (id: 
             {F.markFixed}
           </button>
         )}
-        <button type="button" className="fb-delete" onClick={() => setAsking(true)}>
+        <button type="button" className="button-soft" onClick={() => setAsking(true)}>
           {F.delete}
         </button>
       </div>
@@ -144,7 +144,6 @@ export function FeedbackDetail({ id, onDeleted }: { id: string; onDeleted: (id: 
           size="wide"
           title={F.title}
           onClose={() => setZoom(false)}
-          closeLabel={strings.actions.close}
           lead={
             <a
               href={f.image_url}

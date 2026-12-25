@@ -38,7 +38,7 @@ import { OtherNames } from "../components/OtherNames";
 import { PhotoStrip } from "../components/photos/PhotoStrip";
 import { photosOfTimeline } from "../components/photos/PhotoViewerSheet";
 import { errorText, loadErrorText, SaveForm } from "../components/SaveForm";
-import { Sheet } from "../components/Sheet";
+import { Sheet, SheetFooter } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { Switch } from "../components/Switch";
 import { MaintenanceSheet, type MaintenanceTarget } from "../components/safety/MaintenanceSheet";
@@ -580,14 +580,16 @@ function RiskForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
           {errorText(patch.error)}
         </p>
       )}
-      <button
-        type="button"
-        className="button-soft"
-        disabled={patch.isPending}
-        onClick={() => patch.mutate({ water_risk_override: raising ? "static" : null }, { onSuccess: onDone })}
-      >
-        {raising ? strings.risk.treatHigher : strings.risk.clearOverride}
-      </button>
+      <SheetFooter>
+        <button
+          type="button"
+          className="button-main"
+          disabled={patch.isPending}
+          onClick={() => patch.mutate({ water_risk_override: raising ? "static" : null }, { onSuccess: onDone })}
+        >
+          {raising ? strings.risk.treatHigher : strings.risk.clearOverride}
+        </button>
+      </SheetFooter>
     </div>
   );
 }
@@ -657,7 +659,7 @@ function RetireForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
       {confirming ? (
         <>
           <p>{strings.retire.confirm}</p>
-          <div className="stack-tight">
+          <SheetFooter>
             <button
               type="button"
               className="button-danger"
@@ -669,12 +671,14 @@ function RetireForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
             <button type="button" className="button-soft" onClick={() => setConfirming(false)}>
               {strings.actions.cancel}
             </button>
-          </div>
+          </SheetFooter>
         </>
       ) : (
-        <button type="button" className="button-danger" onClick={() => setConfirming(true)}>
-          {strings.retire.action}
-        </button>
+        <SheetFooter>
+          <button type="button" className="button-soft" onClick={() => setConfirming(true)}>
+            {strings.retire.action}
+          </button>
+        </SheetFooter>
       )}
     </div>
   );

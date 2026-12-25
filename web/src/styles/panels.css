@@ -19,55 +19,6 @@
   margin: 2px 0 0;
   font-size: var(--fs-sm);
 }
-.button-outline {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-  text-decoration: none;
-}
-.button-outline:disabled {
-  opacity: 0.42;
-  cursor: not-allowed;
-}
-.button-outline svg {
-  color: var(--accent);
-}
-.square-button {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  border-radius: var(--radius-tile);
-  background: var(--soft);
-  color: var(--accent);
-  cursor: pointer;
-}
-.text-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 38px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: var(--r-md);
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  font-size: var(--fs-md);
-  font-weight: 700;
-  text-decoration: none;
-  cursor: pointer;
-}
 .group-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -110,8 +61,6 @@
 }
 .panel-foot .text-button {
   width: 100%;
-  min-height: 46px;
-  padding: 0 16px;
 }
 .empty-box {
   display: flex;
@@ -286,11 +235,6 @@
   align-items: center;
   gap: 6px;
   margin: 0;
-  font-size: var(--fs-xs);
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
 }
 .vessel-group-h > svg {
   color: var(--accent);
@@ -624,28 +568,6 @@
     text-decoration: underline;
   }
 }
-.packet-confirm-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-}
-.packet-confirm-actions > * {
-  width: auto;
-  min-height: 44px;
-  padding: 0 18px;
-  font-size: var(--fs-base);
-  border-radius: var(--r-md);
-}
-@media (max-width: 899px) {
-  .packet-confirm-actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  .packet-confirm-actions > * {
-    width: 100%;
-  }
-}
 @media (min-width: 900px) {
   .packet-photo {
     max-width: 420px;
@@ -653,10 +575,6 @@
   .batch-foot-actions .button-danger {
     margin-left: auto;
     width: auto;
-    min-height: 44px;
-    padding: 0 18px;
-    font-size: var(--fs-base);
-    border-radius: var(--r-md);
   }
 }
 
@@ -731,57 +649,6 @@
 .wish-kv-block dd {
   text-align: left;
   white-space: pre-line;
-}
-.wish-action {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-}
-.button-main.wish-action svg {
-  color: inherit;
-}
-.wish-actions-pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-.wish-actions-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-}
-.wish-actions-row .wish-action {
-  width: auto;
-  white-space: nowrap;
-  flex: none;
-  min-height: 40px;
-  padding: 0 12px;
-  font-size: var(--fs-md);
-  border-radius: var(--r-md);
-}
-.wish-actions-row .button-main {
-  min-height: 40px;
-  padding: 0 16px;
-  font-size: var(--fs-md);
-  border-radius: var(--r-md);
-}
-.wish-actions-gap {
-  flex: 1;
-}
-.wish-confirm-foot {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  width: 100%;
-}
-@media (max-width: 899px) {
-  .wish-confirm-foot {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
 }
 .sheet-head-main {
   display: flex;
