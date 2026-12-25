@@ -7,8 +7,9 @@ import { CameraCard } from "../src/components/cameras/CameraCard";
 import { CameraSheet, ConnectSheet } from "../src/components/cameras/CameraSheet";
 import { VideoParser } from "../src/components/cameras/video";
 import { reportReachable, reportUnreachable } from "../src/offline/online";
+import { Equipment } from "../src/pages/Equipment";
 import { strings } from "../src/strings";
-import { EQUIPMENT_ID, equipment, ROOM, VESSEL_ID } from "./fixtures";
+import { EQUIPMENT_ID, equipment, ROOM, settingsFixture, VESSEL_ID } from "./fixtures";
 import { mockApi, renderAt } from "./render";
 
 const S = strings.cameras;
@@ -216,6 +217,34 @@ describe("Watch live", () => {
     expect(screen.getByText(S.connecting)).toBeInTheDocument();
     await videos[1]!.frame();
     expect(await screen.findByText(S.live)).toBeInTheDocument();
+  });
+
+  it("lets go while the connection is being changed: some cameras serve only one viewer", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    api({
+      [`GET ${BASE}/camera/timelapse`]: { on: false, count: 0, bytes: 0, stopped: null, hours: [], lights: [] },
+      [`GET /api/equipment/${EQUIPMENT_ID}`]: { ...camera(), month_cost_minor: null, month_kwh: null, readings: [] },
+      "GET /api/locations": [ROOM],
+      "GET /api/settings": settingsFixture(),
+      "GET /api/racks": [],
+      "GET /api/systems": [],
+      "GET /api/vessels": [],
+      "GET /api/plants": [],
+      "GET /api/areas": [],
+    });
+    renderAt(<Equipment />, { path: "/equipment/:id", url: `/equipment/${EQUIPMENT_ID}` });
+    await screen.findByRole("button", { name: S.watchLive });
+    await tap(S.watchLive);
+    await waitFor(() => expect(videos).toHaveLength(1));
+    await videos[0]!.frame();
+    await screen.findByText(S.live);
+
+    await act(async () => void fireEvent.click(screen.getByText(S.liveRow)));
+    expect(videos[0]!.aborted).toBe(true);
+    await tick(20_000);
+    expect(videos).toHaveLength(1);
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await waitFor(() => expect(videos).toHaveLength(2));
   });
 
   it("goes on once Rhizel can be reached again", async () => {

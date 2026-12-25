@@ -75,9 +75,9 @@ export type LiveVideo = ReturnType<typeof useLiveVideo>;
 
 /**
  * Live video of one camera, from `start` until `stop` or until its page is left. It pauses while the page is hidden
- * or Rhizel can't be reached, and goes on by itself. Null for a camera without a live address.
+ * or Rhizel can't be reached, or while `held`, and goes on by itself. Null for a camera without a live address.
  */
-export function useLiveVideo(id: string, url: string | null) {
+export function useLiveVideo(id: string, url: string | null, held = false) {
   const online = useOnline();
   const visible = usePageVisible();
   const [state, setState] = useState<"off" | "connecting" | "playing" | "failed">("off");
@@ -90,7 +90,7 @@ export function useLiveVideo(id: string, url: string | null) {
   useEffect(() => () => screen.clear(), [screen]);
 
   const on = url !== null && (state === "connecting" || state === "playing");
-  const active = on && online && visible;
+  const active = on && online && visible && !held;
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new address starts it again
   useEffect(() => {
     if (!active) return;

@@ -51,6 +51,7 @@ export function CameraCard({
   target,
   room = false,
   bare = false,
+  held = false,
 }: {
   camera: EquipmentView;
   /** Its own section heading; left out where a list of cameras has one. */
@@ -61,6 +62,8 @@ export function CameraCard({
   room?: boolean;
   /** On the camera's own page: no name line, and live video if it has any. */
   bare?: boolean;
+  /** Its connection is being changed: live video lets go, as some cameras serve only one viewer. */
+  held?: boolean;
 }) {
   const id = camera.id;
   const detail = useCameraDetail(id, camera.camera !== null);
@@ -73,7 +76,7 @@ export function CameraCard({
   const everyS = detail.data?.show_every_s ?? camera.camera?.show_every_s ?? 5;
   const canSave = detail.data?.save_pictures ?? camera.camera?.save_pictures ?? false;
   const liveUrl = (bare && detail.data?.live_url) || null;
-  const video = useLiveVideo(id, liveUrl);
+  const video = useLiveVideo(id, liveUrl, held);
   const [saving, setSaving] = useState<Held | null>(null);
   // The full view and the save sheet cover the card: the card then waits. Live video takes its place.
   const live = useCameraLive(id, connected && onScreen && visible && online && !full && !saving && !video.on, everyS);
