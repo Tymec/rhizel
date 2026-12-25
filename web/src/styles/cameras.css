@@ -58,6 +58,34 @@
   pointer-events: none;
 }
 
+.cam-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cam-live i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+
+/* What the picture on a camera's own page is, under it. */
+.cam-foot {
+  margin: 0;
+  padding: 10px 14px;
+}
+
+.cam-foot b {
+  color: var(--text);
+}
+
+.cam-watch {
+  width: 100%;
+  justify-content: center;
+}
+
 .cam-state {
   position: relative;
   grid-area: 1 / 1;

@@ -3,6 +3,7 @@ import type {
   CameraCreate,
   CameraDetail,
   CameraLive,
+  CameraLiveTest,
   CameraPatch,
   CameraSave,
   CameraSpace,
@@ -138,6 +139,10 @@ export function useTryNow(id: string) {
 
 export const testCamera = (body: CameraTest) =>
   apiFetch<Blob>("/api/cameras/test", { method: "POST", json: body, timeoutMs: SLOW_MS, as: "blob" });
+
+/** Answers the first picture of the video. */
+export const testLiveVideo = (body: CameraLiveTest) =>
+  apiFetch<Blob>("/api/cameras/test-live", { method: "POST", json: body, timeoutMs: SLOW_MS, as: "blob" });
 
 export const useCreateCamera = () =>
   useChangeEquipment((body: CameraCreate) =>

@@ -18,7 +18,7 @@ export class ApiRequestError extends Error {
 }
 
 /** `timeoutMs`: give up after that long (a hung request on flaky Wi-Fi counts as no connection). */
-export type ApiInit = RequestInit & { json?: unknown; timeoutMs?: number; as?: "blob" };
+export type ApiInit = RequestInit & { json?: unknown; timeoutMs?: number; as?: "blob" | "stream" };
 
 /** Builds a "?a=1&b=2" query string, skipping undefined and empty values. */
 export function qs(q: Record<string, string | number | undefined>): string {
@@ -39,12 +39,16 @@ export const serverNow = (): Date => new Date(Date.now() + clockOffset);
 /** A phone time (like when a list was loaded) on the server's clock. */
 export const toServerTime = (ms: number): Date => new Date(ms + clockOffset);
 
-/** Same-origin fetch with the session cookie. Resolves to the parsed JSON body (undefined for 204), or the bytes with `as: "blob"`. */
+/**
+ * Same-origin fetch with the session cookie. Resolves to the parsed JSON body (undefined for 204), the bytes with
+ * `as: "blob"`, or the answer itself, still coming in, with `as: "stream"`.
+ */
 export async function apiFetch<T>(path: string, init: ApiInit = {}): Promise<T> {
   const { json, headers, timeoutMs, as, ...rest } = init;
   const h = new Headers(headers);
   if (json !== undefined) h.set("content-type", "application/json");
-  h.set("accept", "application/json");
+  // Video goes under this name because WebKit takes the usual one (x-mixed-replace) apart by itself.
+  h.set("accept", as === "stream" ? "multipart/mixed" : "application/json");
 
   const method = (rest.method ?? "GET").toUpperCase();
   // Offline, a write that can't wait in the queue (an edit, a delete) fails plainly instead of hanging. Logging in
@@ -62,6 +66,8 @@ export async function apiFetch<T>(path: string, init: ApiInit = {}): Promise<T> 
       ...(json !== undefined ? { body: JSON.stringify(json) } : {}),
     });
   } catch (err) {
+    // Stopped by whoever asked: says nothing about the connection.
+    if (rest.signal?.aborted) throw err;
     reportUnreachable();
     throw new ApiRequestError(0, "network", err instanceof Error ? err.message : "Network error");
   }
@@ -70,6 +76,7 @@ export async function apiFetch<T>(path: string, init: ApiInit = {}): Promise<T> 
   if (Number.isFinite(date)) clockOffset = date - Date.now();
 
   if (res.status === 204) return undefined as T;
+  if (res.ok && as === "stream") return res as T;
   if (res.ok && as === "blob") return (await res.blob()) as T;
   const body: unknown = await res.json().catch(() => undefined);
   if (res.ok) return body as T;

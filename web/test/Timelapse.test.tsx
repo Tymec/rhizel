@@ -87,6 +87,7 @@ const detail = (over: Record<string, unknown> = {}) => ({
   url: "http://192.168.1.40/capture",
   login_kind: "none",
   timelapse_link: null,
+  live_url: null,
   show_every_s: 5,
   save_pictures: true,
   timelapse: true,

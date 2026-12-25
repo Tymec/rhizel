@@ -1,4 +1,4 @@
-import type { CameraFound, ServeTarget } from "@rhizel/shared";
+import { CAMERA_MESSAGES, type CameraFound, isRtspUrl, liveUrlProblem, type ServeTarget } from "@rhizel/shared";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { useConnectCamera, useCreateCamera } from "../../api/cameraQueries";
 import { useLocations } from "../../api/queries";
@@ -9,45 +9,42 @@ import { useWide } from "../../useWide";
 import { ReachPicker } from "../gear/ReachPicker";
 import { cleanServes, reachKey, unkey } from "../gear/reach";
 import { useRoomThings } from "../gear/useRoomThings";
-import { errorText } from "../SaveForm";
 import { Sheet } from "../Sheet";
-import { ConnectionFields } from "./ConnectionFields";
+import { ConnectionFields, Field } from "./ConnectionFields";
 import {
   type Connection,
   connectionOf,
   type Draft,
   draftOf,
   failureText,
+  type LiveTest,
+  liveEdit,
+  liveTestOf,
+  maySave,
   type Saved,
+  type Test,
   useCameraTest,
+  useLiveTest,
 } from "./connection";
 import { FoundCameras } from "./FoundCameras";
 
 const S = strings.cameras;
 
-/** The test's button, picture or plain reason; the same in both dialogs. */
-function Result({
-  test,
-  connection,
-  wide,
-}: {
-  test: ReturnType<typeof useCameraTest>;
-  connection: Connection | null;
-  wide: boolean;
-}) {
-  const current = connection && JSON.stringify(connection) === test.key;
+/** A test's picture or plain reason; the same for a picture and for live video. */
+function Result<T>({ test, typed, texts }: { test: Test<T>; typed: T | null; texts: Texts }) {
+  const current = test.isFor(typed);
   if (test.pending)
     return (
       <p className="muted small" role="status">
         {S.testing}
       </p>
     );
-  if (test.ok && current)
+  if (test.passed(typed))
     return (
       <div className="cam-test">
-        {test.src && <img src={test.src} alt={S.testAlt} />}
+        {test.src && <img src={test.src} alt={texts.alt} />}
         <p className="muted small" role="status">
-          {S.tested}
+          {texts.good}
         </p>
       </div>
     );
@@ -57,12 +54,69 @@ function Result({
         {test.error}
       </p>
     );
-  if (test.key && !current) return <p className="muted small">{S.testAgain}</p>;
-  return wide ? <p className="muted small cam-untested">{S.testFirst}</p> : null;
+  if (test.tried && !current) return <p className="muted small">{texts.again}</p>;
+  return texts.first ? <p className="muted small cam-untested">{texts.first}</p> : null;
 }
+type Texts = { alt: string; good: string; again: string; first?: string };
+const pictureTexts = (wide: boolean): Texts => ({
+  alt: S.testAlt,
+  good: S.tested,
+  again: S.testAgain,
+  // The phone's button says it itself.
+  first: wide ? S.testFirst : undefined,
+});
+const LIVE_TEXTS: Texts = { alt: S.testLiveAlt, good: S.testedLive, again: S.testLiveAgain };
 
-const passed = (test: ReturnType<typeof useCameraTest>, c: Connection | null) =>
-  c !== null && test.ok && JSON.stringify(c) === test.key;
+/** The live video address with its own test. A form of its own, so Enter in it tests the video. */
+function LiveForm({
+  draft,
+  connection,
+  test,
+  online,
+  onChange,
+}: {
+  draft: Draft;
+  connection: Connection | null;
+  test: Test<LiveTest>;
+  online: boolean;
+  onChange: (d: Draft) => void;
+}) {
+  const typed = liveTestOf(draft, connection);
+  const rtsp = isRtspUrl(draft.live);
+  const problem = draft.live.trim() && !rtsp ? liveUrlProblem(draft.live.trim()) : null;
+  const canTest = online && typed !== null && !test.pending;
+  return (
+    <form
+      className="form"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (canTest) test.run(typed);
+      }}
+    >
+      <Field
+        label={S.liveAddress}
+        required={false}
+        inputMode="url"
+        value={draft.live}
+        hint={problem ?? S.liveHint}
+        invalid={problem !== null}
+        onChange={(live) => onChange({ ...draft, live })}
+      />
+      <button type="submit" className="button-outline cam-test-button" disabled={!canTest}>
+        {S.testLive}
+      </button>
+      {rtsp ? (
+        <div className="notice-warn stack-tight" role="status">
+          <b>{CAMERA_MESSAGES.rtspTitle}</b>
+          <span className="small">{CAMERA_MESSAGES.rtspText}</span>
+        </div>
+      ) : (
+        draft.live.trim() && <Result test={test} typed={typed} texts={LIVE_TEXTS} />
+      )}
+    </form>
+  );
+}
 
 /** Footer: Cancel on wide screens, Test there too (the phone has it under the login), Save after a good test. */
 function Actions({
@@ -126,6 +180,7 @@ function AddForm({
   const room = roomName ?? rooms.data?.find((r) => r.id === locationId)?.name ?? "";
   const { things, ready } = useRoomThings(locationId);
   const test = useCameraTest();
+  const liveTest = useLiveTest();
   const create = useSingleFlight(useCreateCamera());
   /** The camera picked from the list, if one was. */
   const [picked, setPicked] = useState<CameraFound>();
@@ -140,8 +195,9 @@ function AddForm({
   };
   const sent = picked !== undefined && draft.url === picked.url;
   const connection = connectionOf(draft);
-  const good = passed(test, connection);
+  const good = test.passed(connection);
   const canTest = online && connection !== null && !test.pending;
+  const canSave = maySave(draft, undefined, { picture: good, live: liveTest.passed(liveTestOf(draft, connection)) });
   const run = (e: FormEvent) => {
     e.preventDefault();
     if (canTest) test.run(connection);
@@ -154,7 +210,7 @@ function AddForm({
         location_id: locationId,
         name: name.trim(),
         power: "fixed",
-        connection: { url: connection.url, login: connection.login },
+        connection: { url: connection.url, login: connection.login, ...liveEdit(draft) },
         ...(wholeRoom ? { whole_room: true } : { serves: serves.map(unkey) }),
       },
       { onSuccess: onClose },
@@ -172,7 +228,7 @@ function AddForm({
           formId={formId}
           onClose={onClose}
           canTest={canTest}
-          canSave={online && good && name.trim() !== "" && !create.isPending}
+          canSave={online && canSave && name.trim() !== "" && !create.isPending}
           onSave={save}
           busy={create.isPending}
         />
@@ -202,9 +258,10 @@ function AddForm({
           {!online && <p className="muted small">{strings.offline.editOffline}</p>}
         </form>
         <div className="form">
-          <Result test={test} connection={connection} wide={wide} />
+          <Result test={test} typed={connection} texts={pictureTexts(wide)} />
           {good && (
             <>
+              <LiveForm draft={draft} connection={connection} test={liveTest} online={online} onChange={setDraft} />
               <ReachPicker
                 label={S.looksAt}
                 wholeNote={S.wholeRoomNote(room)}
@@ -263,9 +320,13 @@ function ConnectForm({
   const formId = useId();
   const [draft, setDraft] = useState<Draft>(() => draftOf(saved, replace));
   const test = useCameraTest(id);
+  const liveTest = useLiveTest(id);
   const connect = useSingleFlight(useConnectCamera(id));
   const connection = connectionOf(draft, saved);
-  const good = passed(test, connection);
+  const canSave = maySave(draft, saved, {
+    picture: test.passed(connection),
+    live: liveTest.passed(liveTestOf(draft, connection)),
+  });
   const canTest = online && connection !== null && !test.pending;
   return (
     <Sheet
@@ -279,8 +340,10 @@ function ConnectForm({
           formId={formId}
           onClose={onClose}
           canTest={canTest}
-          canSave={online && good && !connect.isPending}
-          onSave={() => connection && connect.mutate(connection, { onSuccess: onClose })}
+          canSave={online && canSave && !connect.isPending}
+          onSave={() =>
+            connection && connect.mutate({ ...connection, ...liveEdit(draft, saved) }, { onSuccess: onClose })
+          }
           busy={connect.isPending}
         />
       }
@@ -302,10 +365,11 @@ function ConnectForm({
           {!online && <p className="muted small">{strings.offline.editOffline}</p>}
         </form>
         <div className="form">
-          <Result test={test} connection={connection} wide={wide} />
+          <Result test={test} typed={connection} texts={pictureTexts(wide)} />
+          <LiveForm draft={draft} connection={connection} test={liveTest} online={online} onChange={setDraft} />
           {connect.error && (
             <p className="form-error" role="alert">
-              {errorText(connect.error)}
+              {failureText(connect.error, draft.url)}
             </p>
           )}
         </div>

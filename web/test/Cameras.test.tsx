@@ -114,6 +114,7 @@ const detail = (over: Record<string, unknown> = {}) => ({
   url: URL_A,
   login_kind: "none",
   timelapse_link: null,
+  live_url: null,
   sees: seen,
   ...over,
 });
@@ -307,7 +308,7 @@ describe("Changing a camera's connection", () => {
         open
         id={EQUIPMENT_ID}
         name="Shelf camera"
-        saved={{ url: URL_A, login_kind: "token", state: "ok" }}
+        saved={{ url: URL_A, live_url: null, login_kind: "token", state: "ok" }}
         onClose={() => {}}
       />,
       { path: "/", url: "/" },
