@@ -71,6 +71,7 @@ export function Equipment() {
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [connecting, setConnecting] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
   const [rule, setRule] = useState<{ editing: Rule | "new"; kind?: CareKind } | null>(null);
   const gone = detail.error instanceof ApiRequestError && detail.error.status === 404;
@@ -93,8 +94,10 @@ export function Equipment() {
     </button>
   );
   const camera = e.kind === "camera";
-  const picture = camera && e.camera && !stopped && <CameraCard camera={e} heading={strings.cameras.now} bare />;
-  const cameraCards = camera && <CameraCards e={e} roomName={room?.name ?? ""} />;
+  const picture = camera && e.camera && !stopped && (
+    <CameraCard camera={e} heading={strings.cameras.now} bare held={connecting} />
+  );
+  const cameraCards = camera && <CameraCards e={e} roomName={room?.name ?? ""} onConnecting={setConnecting} />;
   const upkeep = (
     <UpkeepCard e={e} onAdd={(kind) => setRule({ editing: "new", kind })} onEdit={(r) => setRule({ editing: r })} />
   );
