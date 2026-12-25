@@ -14,7 +14,7 @@ import type { Target } from "./CameraCard";
 
 const S = strings.cameras;
 
-type Held = NonNullable<CameraLive["frame"]>;
+export type Held = NonNullable<CameraLive["frame"]>;
 
 const keyOf = (t: { type: string; id: string }) => `${t.type}:${t.id}`;
 
@@ -101,6 +101,24 @@ export function useSavedToast() {
       await apiFetch(`/api/photos/${photo.id}`, { method: "DELETE" });
       invalidatePhotoViews(qc);
     });
+}
+
+/**
+ * The picture "Save this picture" is about: the one on screen at the tap. Live video isn't kept anywhere, so while it
+ * plays the camera is asked for an ordinary picture at the tap.
+ */
+export function useToSave(id: string, playing: boolean, shown: Held | undefined, save: (frame: Held) => void) {
+  const fresh = useSingleFlight(useTryNow(id));
+  const answer = fresh.data;
+  const tap = () => {
+    if (!playing) return shown && save(shown);
+    fresh.mutate(undefined, { onSuccess: (live) => live.state === "ok" && live.frame && save(live.frame) });
+  };
+  let error: string | null = null;
+  if (fresh.error) error = errorText(fresh.error);
+  else if (answer && (answer.state !== "ok" || !answer.frame))
+    error = answer.message ? `${answer.message}.` : S.noPicture;
+  return { tap, ready: (playing || shown !== undefined) && !fresh.isPending, error: playing ? error : null };
 }
 
 /** Saves the picture that was on screen at the tap as an ordinary photo of one thing the camera sees. */

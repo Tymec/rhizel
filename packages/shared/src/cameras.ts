@@ -45,6 +45,12 @@ export const CAMERA_ERRORS = [
   "error_answer",
   /** https with a certificate this server doesn't trust. */
   "untrusted_certificate",
+  /** Live video: a web page, one picture or another kind of video. */
+  "not_a_video",
+  /** Live video: it answered, but no picture came through in time or they stopped. */
+  "no_frames",
+  /** Live video: it asks for a login, and the one given is another host's. */
+  "live_login_host",
 ] as const;
 export type CameraErrorReason = (typeof CAMERA_ERRORS)[number];
 
@@ -61,6 +67,9 @@ export const CAMERA_ERROR_MESSAGES: Record<CameraErrorReason, string> = {
   redirected: "That address sends on to another one. Use the address it ends up at",
   error_answer: "The camera answered with an error, not a picture",
   untrusted_certificate: "The camera's https certificate isn't trusted. Try its http address",
+  not_a_video: "That address gives no MJPEG video",
+  no_frames: "No video came from that address",
+  live_login_host: "That address asks for a login. The login is only sent to the picture address's host",
 };
 
 /**
@@ -80,6 +89,10 @@ export const CAMERA_STATE_AFTER: Record<CameraErrorReason, Exclude<CameraState, 
   redirected: "not_a_picture",
   error_answer: "not_a_picture",
   untrusted_certificate: "unreachable",
+  // Live video never changes the camera's state: its pictures go on.
+  not_a_video: "not_a_picture",
+  no_frames: "unreachable",
+  live_login_host: "not_a_picture",
 };
 
 export const CAMERA_MESSAGES = {
@@ -98,6 +111,10 @@ export const CAMERA_MESSAGES = {
   noStill: "That picture is no longer in the timelapse",
   saveOff: "Saving pictures is switched off for this camera. Switch it on in the camera's options",
   noChange: "Give at least one option to change",
+  rtspTitle: "This is an RTSP address",
+  rtspText: "Rhizel can not play it. Look for an MJPEG address in the camera's settings.",
+  noLiveUrl: "That camera has no live video address",
+  liveFull: "Too many screens are watching live video. Stop one first",
 } as const;
 
 /** The one global this package needs that every browser and Node have (it is built without either's types). */
@@ -119,20 +136,33 @@ export function cameraUrlProblem(raw: string): string | null {
   return null;
 }
 
-/** One picture address, without a login in it. The fragment never goes to a camera and is dropped. */
-export const CameraUrlSchema = z
-  .string()
-  .trim()
-  .superRefine((raw, ctx) => {
-    const message = cameraUrlProblem(raw);
-    if (message) ctx.addIssue({ code: "custom", message });
-  })
-  .transform((raw) => {
-    if (cameraUrlProblem(raw)) return raw;
-    const url = new URL(raw);
-    url.hash = "";
-    return url.href;
-  });
+/** Whether it is the kind of video address cameras list most and Rhizel can't play. */
+export const isRtspUrl = (raw: string) => /^\s*rtsps?:/i.test(raw);
+
+/** What's wrong with a live video address: the same as a picture address, and RTSP by name. */
+export const liveUrlProblem = (raw: string): string | null =>
+  isRtspUrl(raw) ? `${CAMERA_MESSAGES.rtspTitle}. ${CAMERA_MESSAGES.rtspText}` : cameraUrlProblem(raw);
+
+/** An address the server asks, without a login in it. The fragment never goes to a camera and is dropped. */
+const askedUrl = (problem: (raw: string) => string | null) =>
+  z
+    .string()
+    .trim()
+    .superRefine((raw, ctx) => {
+      const message = problem(raw);
+      if (message) ctx.addIssue({ code: "custom", message });
+    })
+    .transform((raw) => {
+      if (problem(raw)) return raw;
+      const url = new URL(raw);
+      url.hash = "";
+      return url.href;
+    });
+
+/** One picture address. */
+export const CameraUrlSchema = askedUrl(cameraUrlProblem);
+/** One address of an MJPEG video. */
+export const LiveUrlSchema = askedUrl(liveUrlProblem);
 
 /** The page where a camera's own timelapse is watched: only kept and shown, never asked. `#` parts stay. */
 export const PageLinkSchema = z
@@ -217,25 +247,31 @@ export type CameraLoginEdit = z.infer<typeof CameraLoginEditSchema>;
 export const CameraConnectionSchema = z.strictObject({
   url: CameraUrlSchema,
   login: CameraLoginEditSchema,
+  /** Null for none; left out, it stays as it is. Tried too when it, or the login it gets, is new. */
+  live_url: LiveUrlSchema.nullable().optional(),
   /** Keep a timelapse; left out, it stays as it is. */
   timelapse: z.boolean().optional(),
 });
 export type CameraConnection = z.infer<typeof CameraConnectionSchema>;
 
+const TestFields = CameraConnectionSchema.omit({ timelapse: true, live_url: true }).extend({
+  equipment_id: z.uuid().optional(),
+});
+const saysWhichLogin = (t: z.infer<typeof TestFields>) => t.login.kind !== "keep" || t.equipment_id !== undefined;
+const WHICH_LOGIN = { path: ["equipment_id"], message: "Say which camera's login to keep" };
 /** POST /api/cameras/test: answers the picture itself (image/jpeg). `equipment_id` goes with a kept login. */
-export const CameraTestSchema = CameraConnectionSchema.omit({ timelapse: true })
-  .extend({ equipment_id: z.uuid().optional() })
-  .refine((t) => t.login.kind !== "keep" || t.equipment_id !== undefined, {
-    path: ["equipment_id"],
-    message: "Say which camera's login to keep",
-  });
+export const CameraTestSchema = TestFields.refine(saysWhichLogin, WHICH_LOGIN);
 export type CameraTest = z.infer<typeof CameraTestSchema>;
+/** POST /api/cameras/test-live: answers the first picture of the video. `url` says whose the login is. */
+export const CameraLiveTestSchema = TestFields.extend({ live_url: LiveUrlSchema }).refine(saysWhichLogin, WHICH_LOGIN);
+export type CameraLiveTest = z.infer<typeof CameraLiveTestSchema>;
 
 /** POST /api/cameras: the equipment (its kind is camera) and its connection, tried once before both are saved. */
 export const CameraCreateSchema = EquipmentBase.omit({ kind: true }).extend({
   connection: z.strictObject({
     url: CameraUrlSchema,
     login: CameraLoginSchema,
+    live_url: LiveUrlSchema.nullable().optional(),
     /** Each one left out starts as in CAMERA_OPTION_DEFAULTS. */
     ...CameraOptionsSchema.partial().shape,
   }),
@@ -393,6 +429,7 @@ export type CameraSeen = { type: CameraSaveTarget; id: string; name: string };
 export type CameraDetail = CameraInfo & {
   timelapse_link: string | null;
   url: string;
+  live_url: string | null;
   login_kind: CameraLoginKind;
   /** What it looks at now: the things a picture can be saved on. */
   sees: CameraSeen[];

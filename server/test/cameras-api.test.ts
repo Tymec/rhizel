@@ -118,6 +118,8 @@ describe("trying an address", () => {
     const connection = { url: url(), login: NONE };
     for (const [method, path, payload] of [
       ["POST", "/api/cameras/test", connection],
+      ["POST", "/api/cameras/test-live", { ...connection, live_url: url("/stream") }],
+      ["GET", `/api/equipment/${id}/camera/stream`],
       ["POST", "/api/cameras", { location_id: await room(), name: "Cam", power: "none", connection }],
       ["GET", `/api/equipment/${id}/camera`],
       ["PUT", `/api/equipment/${id}/camera`, connection],

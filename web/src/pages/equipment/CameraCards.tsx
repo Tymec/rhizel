@@ -143,6 +143,13 @@ export function CameraCards({ e, roomName }: { e: EquipmentDetail; roomName: str
                 onClick={edit("change")}
                 chevron={!stopped}
               />
+              <Row
+                title={S.liveRow}
+                sub={d.live_url ? <span className="cam-url">{d.live_url}</span> : S.liveNone}
+                side={stopped ? undefined : S.change}
+                onClick={edit("change")}
+                chevron={!stopped}
+              />
               {d.login_kind === "none" ? (
                 <Row
                   title={S.login}

@@ -10,6 +10,7 @@ import {
   type CameraErrorReason,
   type CameraInfo,
   type CameraLive,
+  type CameraLiveTest,
   type CameraLogin,
   type CameraLoginEdit,
   type CameraLoginKind,
@@ -33,9 +34,10 @@ import { type ProcessedImage, processImage } from "../photos/process.js";
 import { storePhoto } from "../photos/service.js";
 import type { CameraNet } from "./address.js";
 import { CameraError } from "./error.js";
-import { type Fetched, type FetchLimits, fetchBytes } from "./fetch.js";
+import { type Fetched, type FetchLimits, fetchBytes, playVideo, type VideoLimits } from "./fetch.js";
 import { toPicture } from "./picture.js";
 import { seenBy } from "./sees.js";
+import { LiveVideo, type Viewer } from "./video.js";
 
 type EquipmentRow = typeof equipment.$inferSelect;
 type CameraRow = typeof camera.$inferSelect;
@@ -77,7 +79,12 @@ type Live = {
   inFlight: Promise<void> | null;
 };
 
-export type CameraOptions = { net: CameraNet; limits?: FetchLimits; timing?: Partial<CameraTiming> };
+export type CameraOptions = {
+  net: CameraNet;
+  limits?: FetchLimits;
+  video?: VideoLimits;
+  timing?: Partial<CameraTiming>;
+};
 
 /** The login a row holds; null when it lost its secret (a restore). */
 function loginOf(row: CameraRow): CameraLogin | null {
@@ -98,6 +105,41 @@ const keyOf = (row: Pick<CameraRow, "url" | "loginKind" | "username" | "secret">
   createHash("sha256")
     .update(JSON.stringify([row.url, row.loginKind, row.username, row.secret]))
     .digest("hex");
+
+/**
+ * Whether a live video address gets the camera's login: only on the host of the picture address (small boards stream
+ * on another port), and not when that one is https and this one plain http, where anyone could read it.
+ */
+function getsLogin(liveUrl: string, pictureUrl: string): boolean {
+  const live = new URL(liveUrl);
+  const picture = new URL(pictureUrl);
+  return live.hostname === picture.hostname && (picture.protocol === "http:" || live.protocol === "https:");
+}
+
+/** A live video address and the login it gets. `withheld`: there is one, but not for this address. */
+type LiveSource = { url: string; login: CameraLogin; withheld: boolean };
+function liveSource(url: string, pictureUrl: string, login: CameraLogin): LiveSource {
+  const withheld = login.kind !== "none" && !getsLogin(url, pictureUrl);
+  return { url, login: withheld ? { kind: "none" } : login, withheld };
+}
+
+/** The live video a row holds: null without an address, `login_missing` when it lost the login it needs. */
+function liveOf(row: CameraRow): LiveSource | "login_missing" | null {
+  if (!row.liveUrl) return null;
+  const login = loginOf(row);
+  if (login) return liveSource(row.liveUrl, row.url, login);
+  if (getsLogin(row.liveUrl, row.url)) return "login_missing";
+  return { url: row.liveUrl, login: { kind: "none" }, withheld: true };
+}
+
+const liveKeyOf = (id: string, { url, login }: LiveSource) =>
+  createHash("sha256")
+    .update(JSON.stringify([id, url, login]))
+    .digest("hex");
+const savedLiveKey = (row: CameraRow | null) => {
+  const source = row && liveOf(row);
+  return source && source !== "login_missing" ? liveKeyOf(row.equipmentId, source) : null;
+};
 
 const optionsOf = (row: CameraRow): Options => ({
   show_every_s: row.showEveryS,
@@ -149,6 +191,9 @@ export class Cameras {
   private readonly timing: CameraTiming;
   private running = 0;
   private readonly queue: (() => void)[] = [];
+  private readonly video = new LiveVideo();
+  /** Cameras whose live video refused its login, with the liveKeyOf it was: not sent again until it is tested. */
+  private readonly liveRefused = new Map<string, string>();
 
   constructor(
     private readonly db: Db,
@@ -298,6 +343,98 @@ export class Cameras {
   /** Drops what is held of a camera that is no longer in use. */
   forget(id: string) {
     this.live.delete(id);
+    this.liveRefused.delete(id);
+    this.video.end(id);
+  }
+
+  // ------------------------------------------------------------------------------------------ live video
+
+  /** Plays a live video address. Outside the pictures' queue: one that is watched never holds a picture up. */
+  private async play(source: LiveSource, signal: AbortSignal, onFrame: (jpeg: Buffer) => void): Promise<never> {
+    try {
+      return await playVideo(new URL(source.url), source.login, this.opts.net, signal, onFrame, this.opts.video);
+    } catch (err) {
+      if (source.withheld && err instanceof CameraError && err.reason === "login_needed")
+        throw new CameraError("live_login_host");
+      throw err;
+    }
+  }
+
+  /** The first picture of a live video, once it proves to be one. */
+  private async firstOf(source: LiveSource): Promise<Buffer> {
+    const stop = new AbortController();
+    const frames: Buffer[] = [];
+    try {
+      await this.play(source, stop.signal, (jpeg) => {
+        frames.push(jpeg);
+        stop.abort();
+      });
+    } catch (err) {
+      if (!frames.length) throw err;
+    }
+    return toPicture(frames[0]!);
+  }
+
+  /**
+   * Adds a screen that watches live; resolves once there is a picture for it. The first one starts the camera's
+   * video, everyone after shares it, and it stops when the last leaves (`stopWatching`).
+   */
+  async watch(id: string, viewer: Viewer): Promise<void> {
+    const { row } = await this.inUse(this.db, id);
+    const source = liveOf(row);
+    if (!source) throw new NotFoundError(CAMERA_MESSAGES.noLiveUrl);
+    if (source === "login_missing") throw new CameraError("login_missing");
+    const key = liveKeyOf(id, source);
+    if (source.login.kind !== "none" && (row.refusedAt || this.liveRefused.get(id) === key))
+      throw new CameraError("login_refused");
+    if (viewer.ended) return;
+    try {
+      await this.video.watch(id, key, (signal, onFrame) => this.play(source, signal, onFrame), viewer);
+      // Changed, retired or deleted between reading it and starting: then nothing else would end this video.
+      if (savedLiveKey((await this.inUse(this.db, id)).row) !== key) throw new CameraError("no_frames");
+    } catch (err) {
+      this.video.leave(viewer);
+      if (err instanceof CameraError && err.reason === "login_refused") this.liveRefused.set(id, key);
+      throw err;
+    }
+  }
+
+  stopWatching(viewer: Viewer) {
+    this.video.leave(viewer);
+  }
+
+  /** Before a shutdown, which would wait for them. */
+  endLive() {
+    this.video.endAll();
+  }
+
+  /** Tries a live video address and gives its first picture. Trying the saved one again ends its refused login. */
+  async testLive(input: CameraLiveTest): Promise<Buffer> {
+    if (input.equipment_id) await this.equipmentRow(this.db, input.equipment_id);
+    const saved = input.equipment_id ? await this.rowOf(this.db, input.equipment_id) : null;
+    const source = liveSource(input.live_url, input.url, this.pickLogin(input.url, input.login, saved));
+    const savedKey = savedLiveKey(saved);
+    const same =
+      saved && savedKey === liveKeyOf(saved.equipmentId, source) ? { id: saved.equipmentId, key: savedKey! } : null;
+    try {
+      // Small boards have one viewer at a time: while someone watches, that video is the proof.
+      const playing = same && this.video.newest(same.key);
+      const jpeg = playing ? await toPicture(playing) : await this.firstOf(source);
+      if (same) this.liveRefused.delete(same.id);
+      return jpeg;
+    } catch (err) {
+      if (same && err instanceof CameraError && err.reason === "login_refused") this.liveRefused.set(same.id, same.key);
+      throw err;
+    }
+  }
+
+  /** Before saving a connection: its live video must work, like its picture. */
+  private async proveLive(liveUrl: string, url: string, login: CameraLogin) {
+    try {
+      await this.firstOf(liveSource(liveUrl, url, login));
+    } catch (err) {
+      throw err instanceof CameraError ? new CameraError(err.reason, true) : err;
+    }
   }
 
   // ------------------------------------------------------------------------------------------ reading
@@ -344,6 +481,7 @@ export class Cameras {
       ...this.info(row),
       timelapse_link: row.timelapseLink,
       url: row.url,
+      live_url: row.liveUrl,
       login_kind: row.loginKind as CameraLoginKind,
       sees: await seenBy(this.db, device),
     };
@@ -448,23 +586,27 @@ export class Cameras {
 
   /** The picture that proved a connection is the first one shown. */
   private seed(row: CameraRow, picture: Picture) {
-    this.forget(row.equipmentId);
+    this.live.delete(row.equipmentId);
     const live = this.entry(row);
     this.addFrame(live, picture);
     live.triedAt = Date.now();
+    // Whoever watches goes on when the live address and its login stayed the same.
+    this.video.end(row.equipmentId, savedLiveKey(row));
+    this.liveRefused.delete(row.equipmentId);
   }
 
   /** Adds a camera. It is asked once here, so nothing is saved that doesn't give a picture. */
   async create(input: CameraCreate, today: string): Promise<EquipmentView> {
     const { connection, ...fields } = input;
-    const { url, login, ...given } = connection;
+    const { url, login, live_url: liveUrl = null, ...given } = connection;
     const options = withOptions(CAMERA_OPTION_DEFAULTS, given);
     const picture = await this.picture(url, login);
+    if (liveUrl) await this.proveLive(liveUrl, url, login);
     const { id, row } = await this.db.transaction(async (tx) => {
       const made = await createEquipment(tx, { ...fields, kind: "camera" }, today);
       const [row] = await tx
         .insert(camera)
-        .values({ equipmentId: made.id, url, ...loginColumns(login), ...optionColumns(options) })
+        .values({ equipmentId: made.id, url, liveUrl, ...loginColumns(login), ...optionColumns(options) })
         .returning();
       if (options.timelapse) await recordTimelapse(tx, { ...made, locationId: made.location_id }, true);
       return { id: made.id, row: row! };
@@ -473,19 +615,23 @@ export class Cameras {
     return getEquipment(this.db, id);
   }
 
-  /** Sets or changes a camera's address and login, asked once first like a new one's. */
+  /** Sets or changes a camera's addresses and login, asked once first like a new one's. */
   async connect(id: string, input: CameraConnection): Promise<EquipmentView> {
     await this.equipmentRow(this.db, id);
     const saved = await this.rowOf(this.db, id);
     const login = this.pickLogin(input.url, input.login, saved);
     const picture = await this.picture(input.url, login);
+    const liveUrl = input.live_url === undefined ? (saved?.liveUrl ?? null) : input.live_url;
+    if (liveUrl && liveKeyOf(id, liveSource(liveUrl, input.url, login)) !== savedLiveKey(saved))
+      await this.proveLive(liveUrl, input.url, login);
     const row = await this.db.transaction(async (tx) => {
       const [device] = await tx.select().from(equipment).where(eq(equipment.id, id)).for("update");
       if (!device) throw new NotFoundError(EQUIPMENT_MESSAGES.noEquipment);
       if (device.kind !== "camera") throw invalid(CAMERA_MESSAGES.notCamera);
       const before = await this.rowOf(tx, id);
       const timelapse = input.timelapse ?? before?.timelapse ?? false;
-      const values = { timelapse, url: input.url, ...loginColumns(login), refusedAt: null, updatedAt: clockNow() };
+      const connection = { url: input.url, liveUrl, ...loginColumns(login), refusedAt: null };
+      const values = { timelapse, ...connection, updatedAt: clockNow() };
       const [row] = await tx
         .insert(camera)
         .values({ equipmentId: id, ...values })

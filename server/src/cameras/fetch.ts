@@ -5,10 +5,14 @@ import type { CameraLogin } from "@rhizel/shared";
 import type { Address, CameraNet } from "./address.js";
 import { answerChallenge, isStale } from "./auth.js";
 import { CameraError } from "./error.js";
+import { boundaryOf, MjpegParser } from "./mjpeg.js";
 
 /** For everything one picture takes: the name lookup, the login's second request and the whole body. */
 export const TOTAL_MS = 8_000;
 export const MAX_BYTES = 10 * 1024 * 1024;
+
+/** How long live video may go without a picture, its first one included. */
+export const STALL_MS = 10_000;
 
 export type FetchLimits = { totalMs?: number; maxBytes?: number };
 
@@ -34,7 +38,16 @@ async function resolve(url: URL, net: CameraNet, signal: AbortSignal): Promise<A
   return pick;
 }
 
-function ask(url: URL, at: Address, authorization: string | null, signal: AbortSignal): Promise<IncomingMessage> {
+const PICTURE = "image/*";
+const VIDEO = "multipart/x-mixed-replace";
+
+function ask(
+  url: URL,
+  at: Address,
+  authorization: string | null,
+  signal: AbortSignal,
+  accept: string,
+): Promise<IncomingMessage> {
   return new Promise((resolve, reject) => {
     const req = (url.protocol === "https:" ? https : http).request(url, {
       method: "GET",
@@ -46,7 +59,7 @@ function ask(url: URL, at: Address, authorization: string | null, signal: AbortS
         else done(null, at.address, at.family);
       },
       headers: {
-        accept: "image/*",
+        accept,
         "accept-encoding": "identity",
         "user-agent": "Rhizel",
         ...(authorization && { authorization }),
@@ -68,8 +81,14 @@ const authHeaders = (res: IncomingMessage) =>
  * A login goes only where it was asked for: a password after a 401 that names how, a token at once. It is given once
  * more only when the camera says the password was right and its Digest nonce had run out.
  */
-async function askWithLogin(url: URL, at: Address, login: CameraLogin, signal: AbortSignal): Promise<IncomingMessage> {
-  const res = await ask(url, at, login.kind === "token" ? `Bearer ${login.token}` : null, signal);
+async function askWithLogin(
+  url: URL,
+  at: Address,
+  login: CameraLogin,
+  signal: AbortSignal,
+  accept: string,
+): Promise<IncomingMessage> {
+  const res = await ask(url, at, login.kind === "token" ? `Bearer ${login.token}` : null, signal, accept);
   if (res.statusCode !== 401 && res.statusCode !== 403) return res;
   res.destroy();
   if (login.kind === "none") throw new CameraError("login_needed");
@@ -78,7 +97,7 @@ async function askWithLogin(url: URL, at: Address, login: CameraLogin, signal: A
   for (let tries = 0; tries < 2; tries++) {
     const answer = asked.statusCode === 401 && answerChallenge(authHeaders(asked), login, url.pathname + url.search);
     if (!answer) break;
-    asked = await ask(url, at, answer, signal);
+    asked = await ask(url, at, answer, signal, accept);
     if (asked.statusCode !== 401 && asked.statusCode !== 403) return asked;
     asked.destroy();
     if (asked.statusCode === 403 || !isStale(authHeaders(asked))) throw new CameraError("login_refused");
@@ -86,10 +105,14 @@ async function askWithLogin(url: URL, at: Address, login: CameraLogin, signal: A
   throw new CameraError(asked === res ? "login_unsupported" : "login_refused");
 }
 
-function checkAnswer(res: IncomingMessage, maxBytes: number) {
+function checkStatus(res: IncomingMessage) {
   const status = res.statusCode ?? 0;
   if (status >= 300 && status < 400) throw new CameraError("redirected");
   if (status < 200 || status >= 300) throw new CameraError("error_answer");
+}
+
+function checkAnswer(res: IncomingMessage, maxBytes: number) {
+  checkStatus(res);
   const type = (res.headers["content-type"] ?? "").trim().toLowerCase();
   if (type.startsWith("multipart/") || type.startsWith("video/")) throw new CameraError("video_stream");
   if (type.startsWith("text/") || /^application\/(json|xml|xhtml\+xml|javascript)\b/.test(type))
@@ -125,6 +148,10 @@ export type Fetched = { bytes: Buffer; ageMs: number | null; lastModified: strin
 const isCertificate = (err: unknown) =>
   /CERT|SELF_SIGNED|UNABLE_TO_(GET|VERIFY)/.test(String((err as { code?: unknown } | null)?.code ?? ""));
 
+/** Anything else that went wrong, as the closest reason. */
+const asCameraError = (err: unknown) =>
+  err instanceof CameraError ? err : new CameraError(isCertificate(err) ? "untrusted_certificate" : "unreachable");
+
 /**
  * One GET of a camera's address: the raw bytes, not yet known to be a picture, and how old the camera says they are.
  * Fails with a CameraError only, so nothing of the address, the login or the answer can end up in a message or a log.
@@ -140,15 +167,54 @@ export async function fetchBytes(
   let res: IncomingMessage | null = null;
   try {
     const at = await resolve(url, net, signal);
-    res = await askWithLogin(url, at, login, signal);
+    res = await askWithLogin(url, at, login, signal, PICTURE);
     checkAnswer(res, maxBytes);
     const ageMs = ageOf(res);
     const lastModified = ageMs === null ? null : res.headers["last-modified"]!;
     return { bytes: await readBody(res, maxBytes), ageMs, lastModified };
   } catch (err) {
-    if (err instanceof CameraError) throw err;
-    throw new CameraError(isCertificate(err) ? "untrusted_certificate" : "unreachable");
+    throw asCameraError(err);
   } finally {
+    res?.destroy();
+  }
+}
+
+export type VideoLimits = { stallMs?: number; maxFrame?: number };
+
+/**
+ * Plays a camera's MJPEG video until `signal` stops it: each picture goes to `onFrame`. Under the same rules as
+ * `fetchBytes`. Only ever ends with a CameraError, also when the camera ends the video or sends no picture for a while.
+ */
+export async function playVideo(
+  url: URL,
+  login: CameraLogin,
+  net: CameraNet,
+  signal: AbortSignal,
+  onFrame: (jpeg: Buffer) => void,
+  { stallMs = STALL_MS, maxFrame }: VideoLimits = {},
+): Promise<never> {
+  const stalled = new AbortController();
+  const either = AbortSignal.any([signal, stalled.signal]);
+  const timer = setTimeout(() => stalled.abort(), stallMs);
+  let res: IncomingMessage | null = null;
+  try {
+    const at = await resolve(url, net, either);
+    res = await askWithLogin(url, at, login, either, VIDEO);
+    checkStatus(res);
+    const boundary = boundaryOf(res.headers["content-type"]);
+    if (!boundary) throw new CameraError("not_a_video");
+    const parser = new MjpegParser(boundary, maxFrame);
+    for await (const chunk of res as AsyncIterable<Buffer>)
+      for (const jpeg of parser.push(chunk)) {
+        if (signal.aborted) break;
+        timer.refresh();
+        onFrame(jpeg);
+      }
+    throw new CameraError("no_frames");
+  } catch (err) {
+    throw res && !(err instanceof CameraError) ? new CameraError("no_frames") : asCameraError(err);
+  } finally {
+    clearTimeout(timer);
     res?.destroy();
   }
 }
