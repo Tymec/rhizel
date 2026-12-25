@@ -7,8 +7,9 @@ import { HelpSheet } from "./HelpSheet";
 
 const S = strings.cameras;
 
-function Field({
+export function Field({
   label,
+  required = true,
   value,
   onChange,
   type = "text",
@@ -18,6 +19,7 @@ function Field({
   maxLength,
 }: {
   label: string;
+  required?: boolean;
   value: string;
   onChange: (v: string) => void;
   type?: "text" | "password";
@@ -29,7 +31,7 @@ function Field({
   const id = useId();
   return (
     <div className="field">
-      <label htmlFor={id} className="field-req">
+      <label htmlFor={id} className={required ? "field-req" : undefined}>
         {label}
       </label>
       <input
@@ -38,7 +40,7 @@ function Field({
         inputMode={inputMode}
         value={value}
         maxLength={maxLength}
-        required
+        required={required}
         autoComplete={type === "password" ? "new-password" : "off"}
         autoCapitalize="none"
         spellCheck={false}

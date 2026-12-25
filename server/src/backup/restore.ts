@@ -11,6 +11,7 @@ import {
   CAMERA_LOGIN_KINDS,
   CameraOptionsSchema,
   cameraUrlProblem,
+  liveUrlProblem,
   type RestoreReport,
   type SetUpAgain,
   validateExtPrefix,
@@ -157,6 +158,8 @@ const camerasValid = (tables: BackupData): boolean =>
     (c) =>
       typeof c.url === "string" &&
       cameraUrlProblem(c.url) === null &&
+      // Backups from before live video don't have it.
+      (c.live_url == null || (typeof c.live_url === "string" && liveUrlProblem(c.live_url) === null)) &&
       (CAMERA_LOGIN_KINDS as readonly unknown[]).includes(c.login_kind) &&
       StoredOptions.safeParse(c).success,
   );

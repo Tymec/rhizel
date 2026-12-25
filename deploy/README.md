@@ -95,6 +95,7 @@ Point the proxy at the app and make sure it:
 - forwards `X-Forwarded-Proto` (and `X-Forwarded-For`). With `TRUST_PROXY=true` the app uses it to mark the session cookie `Secure`;
 - passes `/mcp` through like the rest, **without buffering responses**: assistants (Claude Code) talk to the built-in MCP endpoint there, and its answers can stream as server-sent events. Pass the `Authorization` and `Mcp-Session-Id` headers through unchanged;
 - passes `/api/events` **without buffering** and with a read (idle) timeout above 30 s: it's the app's live-update stream (server-sent events, a keep-alive every 25 s). Nginx honours the `X-Accel-Buffering: no` the app sends. Serve the app over HTTP/2 if you can: over HTTP/1.1 every open tab holds one of the browser's few connections. If the stream can't get through, the app still works and refreshes every 5 s;
+- passes `/api/equipment/<id>/camera/stream` (a camera's live video) **without buffering** too. The app sends `X-Accel-Buffering: no` there as well;
 - allows large request bodies (nginx's default is 1 MB): a little over 25 MB (e.g. 30 MB) for photos on `/api/` and on `/mcp/photos/…` (an assistant's photo uploads), and up to `RESTORE_MAX_BYTES` (10 GiB by default) for `/api/restore`, with a long read timeout there so a big restore isn't cut off.
 
 To connect an assistant, turn on **Assistants** in **Settings › Extras** (off on a new install), then make a key in **Settings › Assistants**; it shows the ready `claude mcp add` command with this server's address.

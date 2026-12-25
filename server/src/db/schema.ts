@@ -1205,6 +1205,8 @@ export const camera = pgTable(
       .primaryKey()
       .references(() => equipment.id, { onDelete: "cascade" }),
     url: text("url").notNull(),
+    /** Its MJPEG video, if it has one: only asked while someone watches live. */
+    liveUrl: text("live_url"),
     loginKind: text("login_kind").notNull(),
     username: text("username"),
     secret: text("secret"),

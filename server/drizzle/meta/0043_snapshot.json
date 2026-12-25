@@ -1,5 +1,5 @@
 {
-  "id": "c82e88a4-7920-4bde-8e1e-774a599f8a83",
+  "id": "2c85192f-7eb5-4a2f-8983-b921c1fb830f",
   "prevId": "054d8bac-d43e-4e9d-954b-95d07cf6021e",
   "version": "7",
   "dialect": "postgresql",
@@ -990,6 +990,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "live_url": {
+          "name": "live_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "login_kind": {
           "name": "login_kind",
@@ -2978,104 +2984,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.guide": {
-      "name": "guide",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "target_type": {
-          "name": "target_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "target_id": {
-          "name": "target_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "changed_by_type": {
-          "name": "changed_by_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "changed_by_label": {
-          "name": "changed_by_label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "guide_target_idx": {
-          "name": "guide_target_idx",
-          "columns": [
-            {
-              "expression": "target_type",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "target_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "guide_target_type_check": {
-          "name": "guide_target_type_check",
-          "value": "\"guide\".\"target_type\" in ('plant', 'species', 'location', 'area', 'system', 'vessel', 'equipment', 'node')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.harvest": {
       "name": "harvest",
       "schema": "",
@@ -4834,7 +4742,7 @@
       "checkConstraints": {
         "photo_owner_type_check": {
           "name": "photo_owner_type_check",
-          "value": "\"photo\".\"owner_type\" in ('plant', 'system', 'vessel', 'batch', 'journal', 'health_issue', 'packet', 'purchase', 'equipment', 'node', 'product', 'guide')"
+          "value": "\"photo\".\"owner_type\" in ('plant', 'system', 'vessel', 'batch', 'journal', 'health_issue', 'packet', 'purchase', 'equipment', 'node', 'product')"
         }
       },
       "isRLSEnabled": false

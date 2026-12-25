@@ -3,6 +3,7 @@ import type {
   CameraCreate,
   CameraDetail,
   CameraLive,
+  CameraLiveTest,
   CameraPatch,
   CameraSave,
   CameraSpace,
@@ -27,7 +28,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { apiFetch, qs } from "./client";
 import { useChangeEquipment, useEquipment } from "./gearQueries";
 import { invalidatePhotoViews } from "./plantQueries";
@@ -119,7 +120,8 @@ export function useFrame(id: string, frame: CameraLive["frame"]) {
 /** A URL for bytes in memory, let go when they change or the picture leaves the screen. */
 export function useObjectUrl(blob: Blob | undefined): string | undefined {
   const [url, setUrl] = useState<string>();
-  useEffect(() => {
+  // Before anything is painted: the old one is let go by then.
+  useLayoutEffect(() => {
     if (!blob) return setUrl(undefined);
     const made = URL.createObjectURL(blob);
     setUrl(made);
@@ -138,6 +140,10 @@ export function useTryNow(id: string) {
 
 export const testCamera = (body: CameraTest) =>
   apiFetch<Blob>("/api/cameras/test", { method: "POST", json: body, timeoutMs: SLOW_MS, as: "blob" });
+
+/** Answers the first picture of the video. */
+export const testLiveVideo = (body: CameraLiveTest) =>
+  apiFetch<Blob>("/api/cameras/test-live", { method: "POST", json: body, timeoutMs: SLOW_MS, as: "blob" });
 
 export const useCreateCamera = () =>
   useChangeEquipment((body: CameraCreate) =>
