@@ -11,12 +11,14 @@ import { ValueChips } from "../components/external/ValueChips";
 import { Fold } from "../components/Fold";
 import { AffectsCard } from "../components/gear/AffectsCard";
 import { GearRow, shownGear } from "../components/gear/GearRow";
+import { GuidesRow } from "../components/guides/GuidesRow";
 import { HarvestSheet } from "../components/HarvestSheet";
 import { Icon, type IconName, PlantGlyph } from "../components/icons";
 import { Badge, Card, Row, TopBar } from "../components/kit";
 import { useLogLight } from "../components/light/useLogLight";
 import { PhotoSheet } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
+import { PhotoOpen } from "../components/parts/Photo";
 import { PhotoStrip } from "../components/photos/PhotoStrip";
 import { photosOfTimeline } from "../components/photos/PhotoViewerSheet";
 import { loadErrorText } from "../components/SaveForm";
@@ -126,14 +128,9 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
   const latestPhoto = events.find((e) => e.kind === "photo") ?? null;
   const openPhoto = (img: React.ReactNode) =>
     latestPhoto ? (
-      <button
-        type="button"
-        className="photo-open"
-        aria-label={strings.photo.viewerTitle}
-        onClick={() => setEntry(latestPhoto)}
-      >
+      <PhotoOpen label={strings.photo.viewerTitle} onClick={() => setEntry(latestPhoto)}>
         {img}
-      </button>
+      </PhotoOpen>
     ) : (
       img
     );
@@ -283,6 +280,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
     </section>
   );
 
+  const guides = <GuidesRow type="plant" id={p.id} name={p.name} />;
   return (
     <section className={wide ? "page stack plant-wide" : "page stack"}>
       <TopBar backTo="/plants" backLabel={strings.pages.plants} title={p.name} menu={menu} />
@@ -343,6 +341,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
                   {targets}
                 </div>
               </Fold>
+              {guides}
             </div>
             <div className="stack">
               {moneyCard}
@@ -399,6 +398,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
               {affectsCard}
             </div>
           </Fold>
+          {guides}
         </>
       )}
 

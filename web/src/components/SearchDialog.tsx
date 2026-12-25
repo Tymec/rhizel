@@ -1,6 +1,7 @@
 import { createContext, useEffect, useId, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useAreas } from "../api/areaQueries";
+import { useGuides } from "../api/guideQueries";
 import { useLocations, usePlants, useSpeciesList, useSystems, useVessels } from "../api/queries";
 import { type Hit, searchAll } from "../search";
 import { strings } from "../strings";
@@ -25,6 +26,7 @@ function SearchBody({ onClose }: { onClose: () => void }) {
   const systems = useSystems();
   const vessels = useVessels();
   const species = useSpeciesList();
+  const guides = useGuides();
   const navigate = useNavigate();
   const id = useId();
   const [q, setQ] = useState("");
@@ -37,9 +39,10 @@ function SearchBody({ onClose }: { onClose: () => void }) {
       areas: areas.data ?? [],
       systems: systems.data ?? [],
       vessels: vessels.data ?? [],
+      guides: guides.data,
       speciesName: (sid) => names.get(sid) ?? sid,
     });
-  }, [q, plants.data, locations.data, areas.data, systems.data, vessels.data, species.data]);
+  }, [q, plants.data, locations.data, areas.data, systems.data, vessels.data, guides.data, species.data]);
   const quickPages: Hit[] = useMemo(
     () => [
       { id: "today", title: strings.pages.today, sub: strings.today.todo, to: "/" },
@@ -53,12 +56,13 @@ function SearchBody({ onClose }: { onClose: () => void }) {
       },
       { id: "activity", title: strings.activity.title, sub: strings.activity.sub, to: "/activity" },
       { id: "gallery", title: strings.gallery.title, sub: strings.gallery.navSub, to: "/gallery" },
+      { id: "guides", title: strings.guides.title, sub: strings.guides.navSub, to: "/guides" },
       { id: "settings", title: strings.pages.settings, sub: strings.settings.sections.general, to: "/settings" },
     ],
     [],
   );
   const empty = !q.trim();
-  const flat = empty ? quickPages : [...results.plants, ...results.places, ...results.pages];
+  const flat = empty ? quickPages : [...results.plants, ...results.places, ...results.guides, ...results.pages];
   const go = (h: Hit) => {
     onClose();
     void navigate(h.to);
@@ -130,7 +134,8 @@ function SearchBody({ onClose }: { onClose: () => void }) {
           <>
             {group(strings.search.plants, results.plants, 0)}
             {group(strings.search.places, results.places, results.plants.length)}
-            {group(strings.search.pages, results.pages, results.plants.length + results.places.length)}
+            {group(strings.guides.title, results.guides, results.plants.length + results.places.length)}
+            {group(strings.search.pages, results.pages, flat.length - results.pages.length)}
           </>
         )}
       </div>

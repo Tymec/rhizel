@@ -21,6 +21,7 @@ import {
   system,
   vessel,
 } from "../db/schema.js";
+import { listGuides } from "../guides/service.js";
 import { attachedSystems } from "../nodes/views.js";
 
 export const FIND_KINDS = [
@@ -37,6 +38,7 @@ export const FIND_KINDS = [
   "equipment",
   "device",
   "purchase",
+  "guide",
 ] as const;
 export type FindKind = (typeof FIND_KINDS)[number];
 /** Searched when no kinds are given: purchases only on request (every priced thing would have a purchase twin). */
@@ -291,6 +293,18 @@ async function candidates(db: Executor, kinds: Set<FindKind>): Promise<Candidate
         names: [e.name],
         aliases: e.aliases,
         ...(e.status !== "active" && { status: e.status }),
+      });
+  }
+  if (kinds.has("guide")) {
+    const guides = await listGuides(db);
+    for (const g of guides)
+      out.push({
+        id: g.id,
+        kind: "guide",
+        name: g.title,
+        where: g.covers.name ?? "deleted thing",
+        names: [g.title],
+        aliases: [],
       });
   }
   if (kinds.has("device"))

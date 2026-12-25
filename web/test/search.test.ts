@@ -53,7 +53,7 @@ describe("search", () => {
   });
 
   it("blank query finds nothing", () => {
-    expect(searchAll("  ", data([plant()]))).toEqual({ plants: [], places: [], pages: [] });
+    expect(searchAll("  ", data([plant()]))).toEqual({ plants: [], places: [], guides: [], pages: [] });
   });
 });
 

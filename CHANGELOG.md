@@ -3,7 +3,9 @@
 ## Coming next
 
 - Buttons, dialogs and rows look and work the same on every screen: the main button comes first, and every dialog closes with the × at the top right. Developer mode has a Style guide page that shows all the parts.
+- Care guides: write your own advice about a plant, a kind, a room or a piece of kit, with headings, lists, photos and "If this, then that" lines. It shows quietly at the bottom of that thing's page, all guides are under More, and assistants can write them too.
 - Each camera has its own options: how often its picture refreshes, whether pictures can be saved, how often its timelapse takes one and how long it keeps them, whether they are in backups, and a link to a timelapse the camera makes itself. All timelapses together stay under a storage limit you set, and you can free up space per camera.
+- Watch a camera live on its page: give it an MJPEG video address beside its picture address. It plays until you stop it or leave the page, and nothing is recorded.
 
 ## 0.8.0 — 2026-12-24
 

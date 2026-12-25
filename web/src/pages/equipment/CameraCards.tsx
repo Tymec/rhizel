@@ -1,5 +1,5 @@
 import type { EquipmentDetail } from "@rhizel/shared";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
 import { useCameraDetail } from "../../api/cameraQueries";
 import { usePatchEquipment } from "../../api/gearQueries";
@@ -78,12 +78,27 @@ function LooksSheet({ e, roomName, onClose }: { e: EquipmentDetail; roomName: st
 }
 
 /** A camera's "Options", "Sees" and "Connection". The login can only be replaced, never shown. */
-export function CameraCards({ e, roomName }: { e: EquipmentDetail; roomName: string }) {
+export function CameraCards({
+  e,
+  roomName,
+  onConnecting,
+}: {
+  e: EquipmentDetail;
+  roomName: string;
+  /** Told when the connection sheet opens and closes. */
+  onConnecting: (open: boolean) => void;
+}) {
   const connected = e.camera !== null;
   const detail = useCameraDetail(e.id, connected);
   const location = useLocation();
   const [looks, setLooks] = useState(false);
   const [connect, setConnect] = useState<"change" | "replace" | null>(null);
+  const connecting = connect !== null;
+  useEffect(() => {
+    if (!connecting) return;
+    onConnecting(true);
+    return () => onConnecting(false);
+  }, [connecting, onConnecting]);
   // "Enter login" on the picture leads here.
   const asked = Boolean((location.state as { login?: boolean } | null)?.login);
   const [answered, setAnswered] = useState<string | null>(null);
@@ -143,6 +158,13 @@ export function CameraCards({ e, roomName }: { e: EquipmentDetail; roomName: str
                 onClick={edit("change")}
                 chevron={!stopped}
               />
+              <Row
+                title={S.liveRow}
+                sub={d.live_url ? <span className="cam-url">{d.live_url}</span> : S.liveNone}
+                side={stopped ? undefined : S.change}
+                onClick={edit("change")}
+                chevron={!stopped}
+              />
               {d.login_kind === "none" ? (
                 <Row
                   title={S.login}
@@ -177,7 +199,7 @@ export function CameraCards({ e, roomName }: { e: EquipmentDetail; roomName: str
       </section>
       {looks && <LooksSheet e={e} roomName={roomName} onClose={() => setLooks(false)} />}
       <ConnectSheet
-        open={connect !== null}
+        open={connecting}
         id={e.id}
         name={e.name}
         saved={connected ? d : undefined}

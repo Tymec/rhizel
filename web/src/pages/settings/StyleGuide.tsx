@@ -7,11 +7,13 @@ import { Badge, Card, EmptyBox, Row, Segmented } from "../../components/kit";
 import { Button } from "../../components/parts/Button";
 import { Confirm } from "../../components/parts/Confirm";
 import { Options } from "../../components/parts/Options";
+import { PhotoTile } from "../../components/parts/Photo";
 import { SearchField } from "../../components/parts/Search";
 import { CardFoot, Section } from "../../components/parts/Section";
 import { SettingRow } from "../../components/parts/SettingRow";
 import { State } from "../../components/parts/State";
 import { Tiles } from "../../components/parts/Tiles";
+import { WritingBox } from "../../components/parts/Writing";
 import { Sheet } from "../../components/Sheet";
 import { Stepper } from "../../components/Stepper";
 import { Switch } from "../../components/Switch";
@@ -174,6 +176,7 @@ function Parts() {
   const [amount, setAmount] = useState("400");
   const [date, setDate] = useState(() => new Date().toLocaleDateString("sv"));
   const [name, setName] = useState(E.monstera);
+  const [text, setText] = useState<string>(E.textValue);
   const [query, setQuery] = useState("");
   const [dialog, setDialog] = useState<"fields" | "menu" | "ending" | null>(null);
   const close = () => setDialog(null);
@@ -265,6 +268,17 @@ function Parts() {
         <NumberField label={E.amount} value={amount} onChange={setAmount} unit="ml" />
         <DateField label={E.date} value={date} onChange={setDate} />
         <TextField label={E.name} value={name} onChange={setName} />
+        <WritingBox
+          label={E.text}
+          toolsLabel={strings.guides.tools}
+          tools={[
+            { label: strings.guides.heading, face: "H", onClick: tapped },
+            { label: strings.guides.bold, face: "B", onClick: tapped },
+            { label: strings.guides.list, face: <Icon name="list" size={20} />, onClick: tapped },
+          ]}
+          value={text}
+          onChange={setText}
+        />
       </Rule>
       <Rule of={P.buttons}>
         <div className="actions">
@@ -305,6 +319,12 @@ function Parts() {
               {E.badges[i]}
             </Badge>
           ))}
+        </div>
+      </Rule>
+      <Rule of={P.photos}>
+        <div className="gallery-grid">
+          <PhotoTile src="/icons/icon-512.png" label={E.photo} onClick={tapped} />
+          <PhotoTile src="/icons/icon-512.png" label={E.photo} onClick={tapped} />
         </div>
       </Rule>
       <Rule of={P.search}>

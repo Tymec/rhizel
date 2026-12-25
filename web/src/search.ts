@@ -1,5 +1,6 @@
-import type { AreaView, Location, PlantView, SystemView, VesselView } from "@rhizel/shared";
+import type { AreaView, GuideListItem, Location, PlantView, SystemView, VesselView } from "@rhizel/shared";
 import { areaHref } from "./areas";
+import { coversLabel } from "./components/guides/words";
 import { strings } from "./strings";
 
 /** `also` is the other name a result was found by; only set when no name the grower sees matched. */
@@ -10,6 +11,7 @@ type Data = {
   areas?: AreaView[];
   systems: SystemView[];
   vessels: VesselView[];
+  guides?: GuideListItem[];
   speciesName: (id: string) => string;
 };
 
@@ -48,11 +50,22 @@ const PAGES: (Hit & { words: string[] })[] = [
     to: "/gallery",
     words: ["gallery", "photos", "pictures"],
   },
+  {
+    id: "guides",
+    title: strings.guides.title,
+    sub: strings.guides.navSub,
+    to: "/guides",
+    words: ["guides", "advice"],
+  },
 ];
 
-export function searchAll(q: string, data: Data, max = MAX): { plants: Hit[]; places: Hit[]; pages: Hit[] } {
+export function searchAll(
+  q: string,
+  data: Data,
+  max = MAX,
+): { plants: Hit[]; places: Hit[]; guides: Hit[]; pages: Hit[] } {
   const needle = normalize(q.trim());
-  if (!needle) return { plants: [], places: [], pages: [] };
+  if (!needle) return { plants: [], places: [], guides: [], pages: [] };
   const pages = PAGES.filter((p) => p.words.some((w) => w.startsWith(needle))).map(({ words: _w, ...h }) => h);
   const has = (...fields: (string | null | undefined)[]) => hasText(needle, ...fields);
   const alias = (aliases: string[] | undefined, ...visible: (string | null | undefined)[]) =>
@@ -120,5 +133,11 @@ export function searchAll(q: string, data: Data, max = MAX): { plants: Hit[]; pl
       })),
   ].slice(0, max);
 
-  return { plants, places, pages };
+  // By title here; the Guides list also looks inside the text.
+  const guides = (data.guides ?? [])
+    .filter((g) => has(g.title))
+    .slice(0, max)
+    .map((g) => ({ id: g.id, title: g.title, sub: coversLabel(g.covers), to: `/guides/${g.id}` }));
+
+  return { plants, places, guides, pages };
 }

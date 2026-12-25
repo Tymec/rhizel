@@ -1,6 +1,7 @@
 import {
   CameraConnectionSchema,
   CameraCreateSchema,
+  CameraLiveTestSchema,
   CameraPatchSchema,
   CameraSaveSchema,
   CameraSpaceSchema,
@@ -9,13 +10,15 @@ import {
   TimelapseSaveSchema,
   todayIn,
 } from "@rhizel/shared";
-import type { FastifyReply } from "fastify";
+import type { FastifyReply, FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { withIdempotency } from "../offline/idempotency.js";
 import { removePhotoFiles } from "../photos/store.js";
 import { timezoneFor } from "../settings/service.js";
+import { CameraError } from "./error.js";
 import { foundCameras } from "./found.js";
+import { Viewer } from "./video.js";
 
 const IdParams = z.object({ id: z.uuid() });
 const FrameParams = IdParams.extend({ frame: z.string().max(64) });
@@ -46,6 +49,9 @@ export const cameraRoutes: FastifyPluginAsyncZod = async (app) => {
   app.post("/api/cameras/test", { schema: { body: CameraTestSchema } }, async (req, reply) =>
     sendPicture(reply, await cameras.test(req.body)),
   );
+  app.post("/api/cameras/test-live", { schema: { body: CameraLiveTestSchema } }, async (req, reply) =>
+    sendPicture(reply, await cameras.testLive(req.body)),
+  );
   app.post("/api/cameras", { schema: { body: CameraCreateSchema } }, async (req, reply) =>
     reply.code(201).send(await cameras.create(req.body, todayIn(await timezoneFor(db, app.config)))),
   );
@@ -65,6 +71,38 @@ export const cameraRoutes: FastifyPluginAsyncZod = async (app) => {
   );
   app.get("/api/equipment/:id/camera/frames/:frame", { schema: { params: FrameParams } }, async (req, reply) =>
     sendPicture(reply, await cameras.frame(req.params.id, req.params.frame)),
+  );
+
+  /** Who watches live; a new password ends those it logged out at once, as for /api/events. */
+  const watching = new Map<Viewer, FastifyRequest["session"]>();
+  app.auth.onChange(() => {
+    for (const [viewer, session] of [...watching]) if (!app.auth.valid(session)) viewer.end();
+  });
+  // Open videos would hold a shutdown forever.
+  app.addHook("preClose", async () => cameras.endLive());
+  // No HEAD route: it would start a video for an answer without a body.
+  app.get(
+    "/api/equipment/:id/camera/stream",
+    { exposeHeadRoute: false, schema: { params: IdParams } },
+    async (req, reply) => {
+      const viewer = new Viewer(reply.raw);
+      watching.set(viewer, req.session);
+      const leave = () => {
+        watching.delete(viewer);
+        cameras.stopWatching(viewer);
+      };
+      // Also while the camera is still being asked: then nobody waits for it any more.
+      reply.raw.on("close", leave);
+      reply.raw.on("error", leave);
+      await cameras.watch(req.params.id, viewer);
+      // Left, logged out or shut down meanwhile.
+      if (viewer.ended || !app.auth.valid(req.session)) {
+        leave();
+        throw new CameraError("no_frames");
+      }
+      reply.hijack();
+      viewer.start(/multipart\/mixed/i.test(req.headers.accept ?? ""));
+    },
   );
 
   app.post(

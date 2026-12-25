@@ -512,6 +512,7 @@ export function invalidatePhotoViews(qc: QueryClient) {
     "node-photos",
     "product-photos",
     "gallery",
+    "guides",
   ])
     void qc.invalidateQueries({ queryKey: [k] });
 }

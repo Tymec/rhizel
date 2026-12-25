@@ -126,6 +126,12 @@
 .button-danger {
   width: 100%;
 }
+/* In a header a button is as wide as its words. */
+:is(.page-head-actions, .top-bar) > :is(.button-main, .button-soft, .button-danger) {
+  flex: none;
+  width: auto;
+  white-space: nowrap;
+}
 .button-main,
 .button-primary {
   border-color: var(--accent);

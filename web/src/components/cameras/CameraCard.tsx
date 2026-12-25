@@ -6,9 +6,12 @@ import { useOnline } from "../../offline/online";
 import { strings } from "../../strings";
 import { Icon } from "../icons";
 import { Card } from "../kit";
+import { Button } from "../parts/Button";
 import { errorText } from "../SaveForm";
 import { FullView } from "./FullView";
-import { SaveSheet } from "./SaveSheet";
+import { LivePicture } from "./LivePicture";
+import { type Held, SaveSheet, useToSave } from "./SaveSheet";
+import { type LiveVideo, showsVideo, useLiveVideo } from "./useLiveVideo";
 import { useOnScreen, usePageVisible } from "./useOnScreen";
 
 const S = strings.cameras;
@@ -22,6 +25,24 @@ const seesLine = (camera: EquipmentView, names: string[]) => {
   return areas ? [areas, sees].filter(Boolean).join(" · ") : sees.charAt(0).toUpperCase() + sees.slice(1);
 };
 
+/** Under the picture of a camera with live video: what plays, why it doesn't, or how often there is a picture. */
+function LiveFoot({ video, pace, pictures }: { video: LiveVideo; pace: string | null; pictures: boolean }) {
+  const failed = video.failed && (
+    <>
+      <b>{video.reason ?? S.noLive}</b>
+      {pictures && `. ${S.stillWorks}.`}
+    </>
+  );
+  const text = video.on ? S.livePlaying : failed || pace;
+  return (
+    text && (
+      <p className="muted small cam-foot" role="status">
+        {text}
+      </p>
+    )
+  );
+}
+
 /**
  * One camera's picture: asked again at its own pace (its "Show pictures" option) only while on screen, the page is shown and there's a connection.
  */
@@ -31,6 +52,7 @@ export function CameraCard({
   target,
   room = false,
   bare = false,
+  held = false,
 }: {
   camera: EquipmentView;
   /** Its own section heading; left out where a list of cameras has one. */
@@ -39,8 +61,10 @@ export function CameraCard({
   target?: Target;
   /** On the room page: the line says where it stands and what it sees. */
   room?: boolean;
-  /** On the camera's own page: no name line. */
+  /** On the camera's own page: no name line, and live video if it has any. */
   bare?: boolean;
+  /** Its connection is being changed: live video lets go, as some cameras serve only one viewer. */
+  held?: boolean;
 }) {
   const id = camera.id;
   const detail = useCameraDetail(id, camera.camera !== null);
@@ -48,25 +72,30 @@ export function CameraCard({
   const visible = usePageVisible();
   const [ref, onScreen] = useOnScreen();
   const [full, setFull] = useState(false);
-  const [saving, setSaving] = useState<NonNullable<ReturnType<typeof useFrame>["frame"]> | null>(null);
   const navigate = useNavigate();
   const connected = camera.camera !== null;
   const everyS = detail.data?.show_every_s ?? camera.camera?.show_every_s ?? 5;
   const canSave = detail.data?.save_pictures ?? camera.camera?.save_pictures ?? false;
-  // The full view and the save sheet cover the card: the card then waits.
-  const live = useCameraLive(id, connected && onScreen && visible && online && !full && !saving, everyS);
+  const liveUrl = (bare && detail.data?.live_url) || null;
+  const video = useLiveVideo(id, liveUrl, held);
+  const [saving, setSaving] = useState<Held | null>(null);
+  // The full view and the save sheet cover the card: the card then waits. Live video takes its place.
+  const live = useCameraLive(id, connected && onScreen && visible && online && !full && !saving && !video.on, everyS);
   const tryNow = useTryNow(id);
   const frame = live.data?.frame ?? null;
   const picture = useFrame(id, frame);
+  const toSave = useToSave(id, video.on, picture.frame, setSaving);
+  const showVideo = showsVideo(video, live, picture);
   const state = live.data?.state ?? camera.camera?.state ?? "waiting";
   const lastAt = picture.frame?.at ?? camera.camera?.last_picture_at;
   const sees = detail.data?.sees ?? [];
   // Rhizel itself didn't give an answer about the camera: what was last known of it may no longer hold.
-  const dim = !online || state !== "ok" || live.isError;
+  const dim = !online || (!showVideo && state !== "ok") || (!video.on && live.isError);
 
   let problem: { title: string; sub?: string; action?: "try" | "login" } | null = null;
   if (!connected) problem = { title: S.noAddress };
   else if (!online) problem = { title: S.offline, sub: S.offlineSub };
+  else if (showVideo && (video.on || !live.isError)) problem = null;
   else if (state === "login_refused") problem = { title: S.refused, sub: S.refusedSub, action: "login" };
   else if (state === "login_missing") problem = { title: S.missing, sub: S.missingSub, action: "login" };
   else if (state === "unreachable" || state === "not_a_picture")
@@ -85,8 +114,8 @@ export function CameraCard({
   else if (live.isError) problem = { title: S.failed, sub: S.retryingSoon };
   else if (state === "waiting" || !picture.src) problem = { title: S.waiting, sub: S.waitingSub };
 
-  const save = canSave && sees.length > 0 && picture.frame && (
-    <button type="button" className="link-button cam-save" onClick={() => setSaving(picture.frame!)}>
+  const save = canSave && sees.length > 0 && (video.on || picture.frame) && (
+    <button type="button" className="link-button cam-save" disabled={!toSave.ready} onClick={toSave.tap}>
       {S.savePicture}
     </button>
   );
@@ -111,9 +140,13 @@ export function CameraCard({
       )}
       <Card className="cam-card">
         <div className={dim ? "cam-frame cam-dim" : "cam-frame"}>
-          {picture.src && (
+          {(showVideo || picture.src) && (
             <>
-              <img src={picture.src} alt={S.pictureAlt(camera.name)} />
+              {showVideo ? (
+                <LivePicture screen={video.screen} alt={S.pictureAlt(camera.name)} />
+              ) : (
+                <img src={picture.src} alt={S.pictureAlt(camera.name)} />
+              )}
               {!problem && (
                 <>
                   <button
@@ -122,9 +155,20 @@ export function CameraCard({
                     aria-label={S.open(camera.name)}
                     onClick={() => setFull(true)}
                   />
-                  <span className="cam-tag">
-                    {picture.frame && !picture.frame.current ? S.cardThen(picture.frame.at) : S.cardNow}
-                  </span>
+                  {video.playing ? (
+                    <span className="cam-tag cam-live">
+                      <i aria-hidden="true" />
+                      {S.live}
+                    </span>
+                  ) : video.on ? (
+                    <span className="cam-tag">{S.connecting}</span>
+                  ) : (
+                    !showVideo && (
+                      <span className="cam-tag">
+                        {picture.frame && !picture.frame.current ? S.cardThen(picture.frame.at) : S.cardNow}
+                      </span>
+                    )
+                  )}
                 </>
               )}
             </>
@@ -160,11 +204,12 @@ export function CameraCard({
             </div>
           )}
         </div>
-        {tryNow.error && (
+        {(tryNow.error || toSave.error) && (
           <p className="form-error cam-pad" role="alert">
-            {errorText(tryNow.error)}
+            {tryNow.error ? errorText(tryNow.error) : toSave.error}
           </p>
         )}
+        {liveUrl && <LiveFoot video={video} pace={line} pictures={!problem} />}
         {!bare && (
           <div className="cam-line">
             <Link to={`/equipment/${id}`} className="cam-line-main">
@@ -179,7 +224,12 @@ export function CameraCard({
           </div>
         )}
       </Card>
-      <FullView open={full} camera={camera} sees={sees} target={target} onClose={() => setFull(false)} />
+      {liveUrl && (
+        <Button disabled={!online && !video.on} onClick={video.on ? video.stop : video.start}>
+          {video.on ? S.stopLive : video.failed ? strings.actions.tryAgain : S.watchLive}
+        </Button>
+      )}
+      <FullView open={full} camera={camera} sees={sees} target={target} video={video} onClose={() => setFull(false)} />
       {saving && (
         <SaveSheet camera={camera} sees={sees} target={target} frame={saving} onClose={() => setSaving(null)} />
       )}

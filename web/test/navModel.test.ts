@@ -18,21 +18,21 @@ const safety = (over: Partial<SafetyNavInput>) => ({
 const labels = (xs: { label: string }[]) => xs.map((x) => x.label);
 
 describe("navModel", () => {
-  it("fresh install: four places, nothing risen, More is Activity and Gallery", () => {
+  it("fresh install: four places, nothing risen, More is Activity, Gallery and Guides", () => {
     const m = navModel(input());
     expect(labels(m.places)).toEqual(["Today", "Plants", "Spaces", "Propagate"]);
     expect(m.risen).toEqual([]);
-    expect(labels(m.more)).toEqual(["Activity", "Gallery"]);
+    expect(labels(m.more)).toEqual(["Activity", "Gallery", "Guides"]);
     expect(m.safetyPinned).toBe(false);
     expect(m.moreMark).toBeNull();
   });
   it("Costs extra on puts Costs under More", () => {
-    expect(labels(navModel(input({ costs: true })).more)).toEqual(["Activity", "Gallery", "Costs"]);
+    expect(labels(navModel(input({ costs: true })).more)).toEqual(["Activity", "Gallery", "Guides", "Costs"]);
   });
   it("a water system with badge ok lists Alerts and Safety under More", () => {
     const m = navModel(input({ safety: safety({}) }));
     expect(m.risen).toEqual([]);
-    expect(labels(m.more)).toEqual(["Activity", "Gallery", "Alerts", "Safety"]);
+    expect(labels(m.more)).toEqual(["Activity", "Gallery", "Guides", "Alerts", "Safety"]);
   });
   it("in use and not all good: Safety rises", () => {
     const m = navModel(input({ safety: safety({ badge: "warn" }) }));
@@ -51,7 +51,7 @@ describe("navModel", () => {
   it("unseen alerts rise and mark More", () => {
     const m = navModel(input({ alerts: 2, safety: safety({}) }));
     expect(labels(m.risen)).toEqual(["Alerts"]);
-    expect(labels(m.more)).toEqual(["Activity", "Gallery", "Safety"]);
+    expect(labels(m.more)).toEqual(["Activity", "Gallery", "Guides", "Safety"]);
     expect(m.moreMark).toBe("alerts");
   });
   it("a newer release alone marks More with the version", () => {

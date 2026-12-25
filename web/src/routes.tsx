@@ -25,6 +25,9 @@ import { Costs } from "./pages/Costs";
 import { Equipment } from "./pages/Equipment";
 import { Gallery } from "./pages/Gallery";
 import { Graduate } from "./pages/Graduate";
+import { Guide } from "./pages/Guide";
+import { GuideEdit } from "./pages/GuideEdit";
+import { Guides } from "./pages/Guides";
 import { History } from "./pages/History";
 import { Login } from "./pages/Login";
 import { More } from "./pages/More";
@@ -61,6 +64,7 @@ const TAB_ROOTS = new Set([
   "/safety",
   "/alerts",
   "/gallery",
+  "/guides",
   "/more",
 ]);
 const SETTINGS_TABS = new Set([
@@ -246,6 +250,10 @@ export const router = createBrowserRouter([
       { path: "/costs", element: <Costs /> },
       { path: "/settings/money", element: <Settings section="money" /> },
       { path: "/gallery", element: <Gallery /> },
+      { path: "/guides", element: <Guides /> },
+      { path: "/guides/new", element: <GuideEdit /> },
+      { path: "/guides/:id", element: <Guide /> },
+      { path: "/guides/:id/edit", element: <GuideEdit /> },
       { path: "/more", element: <More /> },
       { path: "*", element: <NotFound /> },
     ],

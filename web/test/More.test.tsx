@@ -44,10 +44,10 @@ describe("More page", () => {
     expect(screen.queryByRole("link", { name: strings.pages.today })).toBeNull();
   });
 
-  it("a fresh install lists Activity, Gallery and Settings only, and the version line", async () => {
+  it("a fresh install lists Activity, Gallery, Guides and Settings only, and the version line", async () => {
     open();
     expect(await screen.findByText("Rhizel 0.5.0")).toBeInTheDocument();
-    expect(rows()).toEqual(["Activity", "Gallery", "Settings"]);
+    expect(rows()).toEqual(["Activity", "Gallery", "Guides", "Settings"]);
     expect(screen.getByRole("link", { name: "What's new" })).toHaveAttribute("href", "/settings/changelog");
     expect(screen.getByRole("link", { name: /Today/ })).toHaveAttribute("href", "/");
   });
@@ -58,7 +58,9 @@ describe("More page", () => {
       "GET /api/alerts": [alertFixture()],
       "GET /api/settings": settingsFixture(),
     });
-    await waitFor(() => expect(rows()).toEqual(["Alerts", "Safety", "Activity", "Gallery", "Costs", "Settings"]));
+    await waitFor(() =>
+      expect(rows()).toEqual(["Alerts", "Safety", "Activity", "Gallery", "Guides", "Costs", "Settings"]),
+    );
     expect(screen.getByRole("link", { name: /Alerts/ })).toHaveTextContent("1 needs a look");
     expect(screen.getByRole("link", { name: /Safety/ })).toHaveTextContent("All good");
   });
@@ -67,9 +69,9 @@ describe("More page", () => {
     let answer: (settings: unknown) => void = () => {};
     open({ "GET /api/settings": () => new Promise((resolve) => (answer = resolve)) });
     expect(await screen.findByText("Rhizel 0.5.0")).toBeInTheDocument();
-    expect(rows()).toEqual(["Activity", "Gallery", "Settings"]);
+    expect(rows()).toEqual(["Activity", "Gallery", "Guides", "Settings"]);
     answer(settingsFixture());
-    await waitFor(() => expect(rows()).toEqual(["Activity", "Gallery", "Costs", "Settings"]));
+    await waitFor(() => expect(rows()).toEqual(["Activity", "Gallery", "Guides", "Costs", "Settings"]));
   });
 
   it("with nothing to look at, Alerts says so", async () => {

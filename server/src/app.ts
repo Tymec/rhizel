@@ -39,6 +39,7 @@ import { ExtSoil } from "./external/soil.js";
 import { feedbackRoutes } from "./feedback/routes.js";
 import { registerCameraHook } from "./gear/cameraHooks.js";
 import { gearRoutes } from "./gear/routes.js";
+import { guideRoutes } from "./guides/routes.js";
 import { keyRoutes } from "./keys/routes.js";
 import { createPhotoTickets, type PhotoTickets } from "./mcp/photoTickets.js";
 import { photoUploadRoutes } from "./mcp/photoUpload.js";
@@ -310,6 +311,7 @@ export async function buildApp(config: Config, deps: AppDeps): Promise<FastifyIn
   await app.register(feedbackRoutes);
   await app.register(mcpRoutes);
   await app.register(wishRoutes);
+  await app.register(guideRoutes);
   await app.register(gearRoutes);
   await app.register(cameraRoutes);
   await app.register(envRoutes);

@@ -14,6 +14,7 @@ import { TextField } from "../components/fields";
 import { EquipmentCard } from "../components/gear/EquipmentCard";
 import { EquipmentSheet } from "../components/gear/EquipmentSheet";
 import { GearRow } from "../components/gear/GearRow";
+import { GuidesRow } from "../components/guides/GuidesRow";
 import { Icon } from "../components/icons";
 import { Card, EmptyBox, Row, TopBar } from "../components/kit";
 import { errorText, loadErrorText, SaveForm } from "../components/SaveForm";
@@ -175,6 +176,7 @@ export function Room() {
     />
   );
 
+  const guides = <GuidesRow type="location" id={locationId} name={room.data.name} />;
   return (
     <section className={selecting ? "page stack room-selecting" : "page stack"}>
       <TopBar backTo="/places" backLabel={strings.pages.places} title={room.data.name} />
@@ -232,7 +234,10 @@ export function Room() {
       ) : hasAreas ? (
         wide ? (
           <div className="room-cols">
-            <div className="stack">{areaGroups}</div>
+            <div className="stack">
+              {areaGroups}
+              {guides}
+            </div>
             <div className="stack">
               {cameras}
               {equipmentCard}
@@ -247,6 +252,7 @@ export function Room() {
             {!selecting && (
               <RoomFolds locationId={locationId} roomName={room.data.name} racks={racks.data ?? []} systems={all} />
             )}
+            {guides}
           </>
         )
       ) : wide ? (
@@ -255,6 +261,7 @@ export function Room() {
             {rackPanels}
             {freeStanding}
             {vesselsPanel}
+            {guides}
           </div>
           <div className="stack">
             {cameras}
@@ -270,6 +277,7 @@ export function Room() {
           {moneyCard}
           {equipmentCard}
           {vesselsPanel}
+          {guides}
         </>
       )}
       {areas.isError && (

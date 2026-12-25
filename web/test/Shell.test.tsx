@@ -66,7 +66,16 @@ describe("Shell layout", () => {
     const { nav } = await sideNav();
     expect(nav).toHaveTextContent(strings.appName);
     await waitFor(() =>
-      expect(names(nav)).toEqual(["Today", "Plants", "Spaces", "Propagate", "Activity", "Gallery", "Settings"]),
+      expect(names(nav)).toEqual([
+        "Today",
+        "Plants",
+        "Spaces",
+        "Propagate",
+        "Activity",
+        "Gallery",
+        "Guides",
+        "Settings",
+      ]),
     );
     expect(within(nav).queryByRole("button", { name: strings.today.quickLog })).toBeNull();
     expect(within(nav).queryByRole("button", { name: strings.search.label })).toBeNull();
@@ -92,6 +101,7 @@ describe("Shell layout", () => {
         "Alerts",
         "Activity",
         "Gallery",
+        "Guides",
         "Safety",
         "Settings",
       ]),
@@ -111,6 +121,7 @@ describe("Shell layout", () => {
         "Safety",
         "Activity",
         "Gallery",
+        "Guides",
         "Alerts",
         "Settings",
       ]),

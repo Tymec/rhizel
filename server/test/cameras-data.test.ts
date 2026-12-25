@@ -131,6 +131,23 @@ describe("the secret", () => {
   });
 });
 
+describe("the live video address", () => {
+  const LIVE = "/live-path-77";
+  it("is in the export and backup like the picture address, never in Activity, equipment or the assistant", async () => {
+    await t.db.update(camera).set({ liveUrl: `${cam.origin}${LIVE}` });
+    const { tables } = await ok("GET", "/api/export.json");
+    expect(tables.cameras).toMatchObject([{ live_url: `${cam.origin}${LIVE}` }]);
+    const list = await call("list_equipment", { location_id: home });
+    const shown = [
+      list.all,
+      JSON.stringify(await ok("GET", `/api/equipment/${made.id}`)),
+      JSON.stringify(await ok("GET", "/api/activity?limit=100")),
+    ];
+    expect(shown.map((x) => x.includes(LIVE))).toEqual([false, false, false]);
+    await t.db.update(camera).set({ liveUrl: null });
+  });
+});
+
 describe("the assistant", () => {
   it("sees how a camera is and what it looks at, never its address", async () => {
     const list = await call("list_equipment", { location_id: home });
@@ -222,6 +239,33 @@ describe("a restore", () => {
     await writeFile(file, await writeTarGz(entries.map((e) => ({ name: e.name, data: e.data }))));
     return file;
   }
+
+  it("takes a live video address the app would take, none, and an older backup without one", async () => {
+    const empty = await makeTestApp({ species: true, cameras });
+    for (const live_url of ["rtsp://192.168.1.20/", "file:///etc/passwd", "http://a:b@192.168.1.20/", 5]) {
+      const bad = await variant("bad-live.tar.gz", (x) => {
+        x.cameras![0]!.live_url = live_url;
+      });
+      await expect(restore(empty, bad)).rejects.toThrow("The backup has a row this Rhizel can't take (cameras).");
+    }
+    await empty.close();
+    for (const live_url of ["http://192.168.1.20:81/stream", null, undefined]) {
+      const dst = await makeTestApp({ species: true, cameras });
+      try {
+        await restore(
+          dst,
+          await variant("live.tar.gz", (x) => {
+            if (live_url === undefined) delete x.cameras![0]!.live_url;
+            else x.cameras![0]!.live_url = live_url;
+          }),
+        );
+        const [row] = await dst.db.select().from(camera).where(eq(camera.equipmentId, made.id));
+        expect(row!.liveUrl).toBe(live_url ?? null);
+      } finally {
+        await dst.close();
+      }
+    }
+  });
 
   it("brings a camera back without its login, which is typed again in the app", async () => {
     const dst = await makeTestApp({ species: true, cameras });

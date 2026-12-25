@@ -23,6 +23,8 @@ export const ICON_MEANINGS: Record<IconName, string> = {
   end: "End",
   photo: "Photo",
   note: "Note, edit",
+  list: "List",
+  book: "Care guide",
   clip: "Attached",
   today: "Today, to do",
   calendar: "Date",

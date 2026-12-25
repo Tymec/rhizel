@@ -257,3 +257,45 @@
     background: var(--hover);
   }
 }
+
+/* A box for a long text, with its tools on top. */
+.part-writing-tools {
+  display: flex;
+  gap: var(--s2);
+  padding: var(--s4);
+  border-bottom: 1px solid var(--line);
+}
+.part-writing-tools button {
+  display: grid;
+  place-items: center;
+  min-width: var(--h);
+  height: var(--h);
+  padding: 0 var(--s8);
+  border: 0;
+  border-radius: var(--r8);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .part-writing-tools button:hover {
+    background: var(--hover);
+  }
+}
+textarea.part-writing-text {
+  display: block;
+  width: 100%;
+  min-height: 45vh;
+  padding: var(--s12) var(--s16);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  line-height: 1.55;
+  resize: vertical;
+}
+/* The card clips what sticks out of it: the focus ring is drawn inside. */
+textarea.part-writing-text:focus {
+  box-shadow: inset var(--focus-ring);
+}

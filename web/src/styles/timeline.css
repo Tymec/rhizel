@@ -313,11 +313,6 @@
 .stack > .page-title {
   margin-bottom: 0;
 }
-a.button-main {
-  display: grid;
-  place-items: center;
-  text-decoration: none;
-}
 .hole-add {
   background: none;
   padding: 0;

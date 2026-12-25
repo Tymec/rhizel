@@ -25,6 +25,7 @@ const ALERTS: NavItem = { to: "/alerts", label: strings.alerts.nav, icon: "bell"
 const SAFETY: NavItem = { to: "/safety", label: strings.safety.nav, icon: "shield", end: false };
 const ACTIVITY: NavItem = { to: "/activity", label: strings.activity.title, icon: "history", end: false };
 const GALLERY: NavItem = { to: "/gallery", label: strings.gallery.title, icon: "photo", end: false };
+const GUIDES: NavItem = { to: "/guides", label: strings.guides.title, icon: "book", end: false };
 const COSTS: NavItem = { to: "/costs", label: strings.nav.costs, icon: "costs", end: false };
 
 export type SafetyNavInput = { in_use: boolean; water_nodes: boolean; badge: SafetyBadgeLevel; emergency: boolean };
@@ -63,6 +64,7 @@ export function navModel({ alerts, safety: read, costs, newerRelease }: NavModel
   const more = [
     ACTIVITY,
     GALLERY,
+    GUIDES,
     ...(costs ? [COSTS] : []),
     ...(inUse && !alertsRisen ? [ALERTS] : []),
     ...(inUse && !pinned ? [SAFETY] : []),

@@ -127,6 +127,8 @@ const vesselIn = async () =>
   ).id as string;
 const wishIn = async () =>
   (await api("POST", "/api/wishes", { species_id: SPECIES, cultivar: "Habanada" })).id as string;
+const guideIn = async () =>
+  (await api("POST", "/api/guides", { title: "Guide", covers: { type: "system", id: await bucket() } })).id as string;
 const packetIn = async () =>
   (await api("POST", "/api/packets", { species_id: SPECIES, count_kind: "exact", count: 10 })).id as string;
 const batchIn = async () =>
@@ -890,6 +892,23 @@ const CASES: Record<string, Case> = {
     url: (i) => `/api/nodes/${i.id}`,
     expect: ["node.remove"],
   },
+  "POST /api/guides": {
+    setup: async () => ({ id: await bucket() }),
+    url: "/api/guides",
+    body: (i) => ({ title: "Topping up", covers: { type: "system", id: i.id } }),
+    expect: ["guide.create"],
+  },
+  "PATCH /api/guides/:id": {
+    setup: async () => ({ id: await guideIn() }),
+    url: (i) => `/api/guides/${i.id}`,
+    body: { title: "Topping up slowly" },
+    expect: ["guide.update"],
+  },
+  "DELETE /api/guides/:id": {
+    setup: async () => ({ id: await guideIn() }),
+    url: (i) => `/api/guides/${i.id}`,
+    expect: ["guide.delete"],
+  },
   "POST /api/wishes": {
     url: "/api/wishes",
     body: { species_text: "Moon flower", form: "plant" },
@@ -1473,6 +1492,7 @@ const NOT_LOGGED = new Set([
   "POST /api/external/preview",
   // Ask a camera for a picture: only its state in memory (or a refused login) changes.
   "POST /api/cameras/test",
+  "POST /api/cameras/test-live",
   "POST /api/equipment/:id/camera/try",
 ]);
 

@@ -42,6 +42,7 @@ export const EXPORT_TABLES = {
   treatments: { table: s.treatment },
   health_scores: { table: s.healthScore },
   journal: { table: s.journalEntry, where: isNull(s.journalEntry.deletedAt) },
+  guides: { table: s.guide },
   photos: { table: s.photo },
   maintenance: { table: s.maintenance },
   readings: { table: s.manualReading },
@@ -85,7 +86,7 @@ export const EXPORT_TABLES = {
   feedback: { table: s.feedback },
   /** Gear. Insert order: these must come after maintenance, treatments and the product tables they reference. */
   equipment: { table: s.equipment },
-  /** Cameras' picture addresses (after equipment); never their logins, which are typed again after a restore. */
+  /** Cameras' picture and live video addresses (after equipment); never their logins, which are typed again after a restore. */
   cameras: { table: s.camera, blank: ["username", "secret", "refusedAt"] },
   /** Their timelapse pictures (after equipment); the files are in a backup. */
   camera_stills: { table: s.cameraStill },

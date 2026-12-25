@@ -59,6 +59,8 @@ A screen is put together from these. It never draws its own control, and never r
 | One of some longer answers | `parts/Options` | A list of radio buttons; each may have a line under it. A list that can grow, such as rooms, is a menu (`SelectField` in `fields`). |
 | A count | `Stepper`, `MiniStepper` | Minus and plus (§7). |
 | An amount, text, date, time | `fields`, `DateField`, `TimeField` | The name is above the field. An amount is typed, with its unit. |
+| A long text | `parts/Writing` (`WritingBox`) | Its tools (heading, bold, list, photo) sit in one row on top. |
+| A photo | `parts/Photo` (`PhotoTile`, `PhotoOpen`) | A small square in a grid, or a wide one on a page. A tap opens it large. |
 | Something to do | `parts/Button` | `main` (green) is the one main thing here, `plain` (outlined) anything else, `danger` (red) ends or removes and only inside its question, `link` only for Undo, Back and Show all. |
 | How things stand | `parts/State` | One strip for all states: `ok`, `todo`, `wait`, `warn`, `danger`. |
 | Search in a list | `parts/Search` (`SearchField`) | On top of any list that can get long; filters while you type (§4.7). |

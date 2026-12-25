@@ -162,8 +162,18 @@ button.side-nav-item {
   font-size: var(--fs-md);
 }
 .crumbs a {
+  min-width: 0;
+  overflow: hidden;
   color: var(--muted);
   text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.crumbs > svg {
+  flex: none;
+}
+.crumbs-here {
+  min-width: 0;
 }
 .crumbs-here {
   color: var(--text);

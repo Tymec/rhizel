@@ -96,6 +96,7 @@ export function More() {
       <nav aria-label={M.rows.activity.title} className="kit-card">
         <MoreRow to="/activity" icon="history" title={M.rows.activity.title} sub={M.rows.activity.sub} />
         <MoreRow to="/gallery" icon="photo" title={M.rows.gallery.title} sub={M.rows.gallery.sub} />
+        <MoreRow to="/guides" icon="book" title={strings.guides.title} sub={strings.guides.navSub} />
         {has("/costs") && <MoreRow to="/costs" icon="costs" title={M.rows.costs.title} sub={M.rows.costs.sub} />}
       </nav>
       <nav aria-label={M.rows.settings.title} className="kit-card">

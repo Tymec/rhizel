@@ -10,6 +10,7 @@ import { areaHref } from "../areas";
 import { ActionMenu } from "../components/ActionMenu";
 import { CameraCard } from "../components/cameras/CameraCard";
 import { EquipmentSheet } from "../components/gear/EquipmentSheet";
+import { GuidesRow } from "../components/guides/GuidesRow";
 import { Icon } from "../components/icons";
 import { Card, Row, TopBar } from "../components/kit";
 import { PhotoSheet } from "../components/PhotoInput";
@@ -70,6 +71,7 @@ export function Equipment() {
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [connecting, setConnecting] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
   const [rule, setRule] = useState<{ editing: Rule | "new"; kind?: CareKind } | null>(null);
   const gone = detail.error instanceof ApiRequestError && detail.error.status === 404;
@@ -92,11 +94,14 @@ export function Equipment() {
     </button>
   );
   const camera = e.kind === "camera";
-  const picture = camera && e.camera && !stopped && <CameraCard camera={e} heading={strings.cameras.now} bare />;
-  const cameraCards = camera && <CameraCards e={e} roomName={room?.name ?? ""} />;
+  const picture = camera && e.camera && !stopped && (
+    <CameraCard camera={e} heading={strings.cameras.now} bare held={connecting} />
+  );
+  const cameraCards = camera && <CameraCards e={e} roomName={room?.name ?? ""} onConnecting={setConnecting} />;
   const upkeep = (
     <UpkeepCard e={e} onAdd={(kind) => setRule({ editing: "new", kind })} onEdit={(r) => setRule({ editing: r })} />
   );
+  const guides = <GuidesRow type="equipment" id={e.id} name={e.name} />;
   // Photos of equipment stay out of the Gallery: no See all, every photo is in the strip.
   const strip = <PhotoStrip photos={photos.data} error={photos.error} ownerName={e.name} hideWhenEmpty />;
   return (
@@ -138,6 +143,7 @@ export function Equipment() {
             {!camera && <NowCard e={e} withReach={false} />}
             {upkeep}
             <ReadingsCard e={e} />
+            {guides}
           </div>
           <div className="stack">
             {picture && cameraCards}
@@ -159,6 +165,7 @@ export function Equipment() {
           {strip}
           <ThisMonthCard e={e} />
           <WattsCard e={e} />
+          {guides}
         </div>
       )}
       <ActionMenu

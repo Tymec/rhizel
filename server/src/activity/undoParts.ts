@@ -12,6 +12,7 @@ import {
 import { and, asc, desc, eq, gt, inArray, isNull, ne, or, type SQL, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { heatAfterCountUndone } from "../care/heatTasks.js";
+import { clockNow } from "../clock.js";
 import type { Executor, Tx } from "../db/client.js";
 import {
   activity,
@@ -25,6 +26,7 @@ import {
   equipmentServes,
   extMapping,
   extSample,
+  guide,
   harvest,
   healthScore,
   journalEntry,
@@ -51,6 +53,8 @@ import {
 } from "../db/schema.js";
 import { pruneServesOf } from "../gear/equipment.js";
 import { reachChanged, syncPeriods } from "../gear/reach.js";
+import { guidePlace } from "../guides/place.js";
+import { changedBy, findGuide, type GuideSnapshot, nextUpdatedAt, removeGuide, snapshotOf } from "../guides/service.js";
 import { deleteOwnedPhotos } from "../photos/store.js";
 import { deleteLocationIn } from "../places/rooms.js";
 import { bringBackIn, oldPlaceOf } from "../plants/bringBack.js";
@@ -76,6 +80,7 @@ import {
 } from "../propagation/batches.js";
 import { putBackIn } from "../wishes/service.js";
 import { placeOf, record } from "./record.js";
+import { targetOf } from "./undoable.js";
 import { type ActivityRow, markUndone, newestEntry, undoesRef } from "./undone.js";
 
 export type PartRow = ActivityRow & { action: UndoAction };
@@ -128,6 +133,12 @@ export async function undoPart(tx: Tx, e: PartRow, group: ActivityRow[], timeZon
         return undoCount(tx, e);
       case "batch.graduate":
         return undoGraduation(tx, e);
+      case "guide.create":
+        return undoGuideAdd(tx, e);
+      case "guide.update":
+        return undoGuideChange(tx, e);
+      case "guide.delete":
+        return undoGuideDelete(tx, e);
     }
   })();
   // Bringing back and putting back in the batch mark the entry themselves; this makes sure it is this one.
@@ -573,6 +584,74 @@ async function undoGraduation(tx: Tx, e: PartRow): Promise<Done> {
   };
 }
 
+// ------------------------------------------------------------------------------------------ guides
+
+/** The new entry of an undone guide change. */
+const guideUndone = async (tx: Tx, e: PartRow, title: string, covers: Parameters<typeof guidePlace>[1]) =>
+  record(tx, {
+    action: "change.undo",
+    target: { type: "guide", id: e.targetId!, label: title },
+    placeId: await guidePlace(tx, covers),
+    data: { ...undoesRef(e) },
+  });
+
+const sameGuide = (a: GuideSnapshot, b: GuideSnapshot) =>
+  a.title === b.title && a.body === b.body && a.targetType === b.targetType && a.targetId === b.targetId;
+
+/** The guide as the change left it, locked; refused when it is gone or says something else by now. */
+async function guideAsLeft(tx: Tx, e: PartRow, after: GuideSnapshot) {
+  const row = await findGuide(tx, e.targetId!, true);
+  if (!row) throw refuse(M.guideGone);
+  if (!sameGuide(snapshotOf(row), after)) throw refuse(M.guideChanged, M.guideChangedNext, targetOf(e));
+  return row;
+}
+
+async function undoGuideAdd(tx: Tx, e: PartRow): Promise<Done> {
+  const row = await guideAsLeft(tx, e, (e.data as { undo: { after: GuideSnapshot } }).undo.after);
+  const covers = { type: row.targetType, id: row.targetId };
+  if ((await countRows(tx, photo, about(photo.ownerType, photo.ownerId, "guide", [row.id]))) > 0)
+    throw refuse(M.guidePhotos, M.guidePhotosNext, targetOf(e));
+  await removeGuide(tx, row);
+  const entryId = await guideUndone(tx, e, row.title, covers);
+  return { entryId, changes: [{ text: `The guide "${row.title}" is deleted` }], stays: [] };
+}
+
+async function undoGuideChange(tx: Tx, e: PartRow): Promise<Done> {
+  const { before, after } = (e.data as { undo: { before: GuideSnapshot; after: GuideSnapshot } }).undo;
+  const row = await guideAsLeft(tx, e, after);
+  await tx
+    .update(guide)
+    .set({ ...before, updatedAt: nextUpdatedAt(row.updatedAt), ...changedBy() })
+    .where(eq(guide.id, row.id));
+  const what = [
+    before.title !== after.title && "title",
+    before.body !== after.body && "text",
+    (before.targetType !== after.targetType || before.targetId !== after.targetId) && "cover",
+  ].filter((w): w is string => !!w);
+  const entryId = await guideUndone(tx, e, before.title, { type: before.targetType, id: before.targetId });
+  return {
+    entryId,
+    changes: [{ text: `The guide "${before.title}" gets its earlier ${wordList(what)} back` }],
+    stays: [],
+  };
+}
+
+async function undoGuideDelete(tx: Tx, e: PartRow): Promise<Done> {
+  const { row, photos } = (e.data as { undo: { row: GuideSnapshot & { createdAt: string }; photos: number } }).undo;
+  const [back] = await tx
+    .insert(guide)
+    .values({ ...row, id: e.targetId!, createdAt: new Date(row.createdAt), updatedAt: clockNow(), ...changedBy() })
+    .onConflictDoNothing()
+    .returning({ id: guide.id });
+  if (!back) throw refuse(M.guideBack);
+  const entryId = await guideUndone(tx, e, row.title, { type: row.targetType, id: row.targetId });
+  return {
+    entryId,
+    changes: [{ text: `The guide "${row.title}" is back` }],
+    stays: photos > 0 ? [{ text: `${many([photos, "photo", "photos"])} deleted with it can't come back` }] : [],
+  };
+}
+
 // ------------------------------------------------------------------------------------------ add
 
 /**
@@ -590,6 +669,7 @@ export const PLANT_REFS: Record<string, "removed" | "blocks" | "kept" | "never">
   light_beside: "removed",
   wish: "removed",
   photo: "blocks",
+  guide: "blocks",
   harvest: "blocks",
   health_issue: "blocks",
   health_score: "blocks",
@@ -618,6 +698,7 @@ export const SYSTEM_REFS: typeof PLANT_REFS = {
   task: "removed",
   light_beside: "removed",
   placement: "blocks",
+  guide: "blocks",
   commissioning: "blocks",
   target: "blocks",
   binding: "blocks",
@@ -697,6 +778,7 @@ async function potUsed(tx: Executor, systemId: string, plantId: string): Promise
   const uses: [PgTable, SQL | undefined][] = [
     [placement, and(inArray(placement.siteId, sites), ne(placement.plantId, plantId))],
     [commissioning, eq(commissioning.systemId, systemId)],
+    [guide, about(guide.targetType, guide.targetId, "system", sys)],
     [target, eq(target.systemId, systemId)],
     [binding, both(binding.targetType, binding.targetId)],
     [alert, both(alert.scopeType, alert.scopeId)],
@@ -822,6 +904,7 @@ async function removeRoom(tx: Tx, id: string): Promise<{ name: string; removed: 
       OR EXISTS (SELECT 1 FROM vessel WHERE location_id = ${id}::uuid)
       OR EXISTS (SELECT 1 FROM equipment WHERE location_id = ${id}::uuid)
       OR EXISTS (SELECT 1 FROM purchase_share WHERE target_type = 'room' AND target_id = ${id}::uuid)
+      OR EXISTS (SELECT 1 FROM guide WHERE target_type = 'location' AND target_id = ${id.toLowerCase()})
       OR EXISTS (SELECT 1 FROM photo WHERE owner_id = ${id.toLowerCase()}) AS used`)) as unknown as { used: boolean }[];
   if (used!.used) return { name: room.name, removed: false };
   await deleteLocationIn(tx, id);

@@ -1,0 +1,106 @@
+/* Care guides: the page you read and the page you write on. */
+.guides-list.is-stale {
+  opacity: 0.55;
+  transition: opacity 160ms var(--ease);
+}
+
+.guide-page {
+  min-width: 0;
+  font-size: var(--t16);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.guide-page > h1 {
+  margin: 0;
+}
+.guide-preview-title {
+  margin: 0;
+  font-size: var(--t26);
+  line-height: 1.2;
+}
+.guide-by {
+  margin: var(--s4) 0 var(--s16);
+}
+.guide-page > .part-state {
+  margin-bottom: var(--s16);
+}
+.guide-doc h2,
+.guide-doc h3,
+.guide-doc h4 {
+  margin: var(--s24) 0 var(--s8);
+  font-size: var(--t18);
+}
+.guide-doc p,
+.guide-doc ul,
+.guide-doc ol {
+  margin: 0 0 var(--s12);
+}
+.guide-doc ul,
+.guide-doc ol {
+  padding-left: var(--s24);
+}
+.guide-doc a {
+  color: var(--accent-strong);
+  text-decoration: underline;
+}
+.guide-doc pre {
+  overflow-x: auto;
+}
+.guide-figure {
+  display: block;
+}
+.guide-figure .photo-open {
+  display: block;
+  width: 100%;
+}
+.guide-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 70vh;
+  object-fit: contain;
+  border-radius: var(--r12);
+}
+.guide-caption,
+.guide-missing {
+  display: block;
+  color: var(--muted);
+  font-size: var(--t14);
+}
+.guide-caption {
+  margin-top: var(--s8);
+}
+/* "If this, then that": set apart from the text around it. */
+.guide-ifs {
+  display: grid;
+  gap: var(--s12);
+  margin: var(--s8) 0 var(--s16);
+  padding: var(--s12) var(--s16);
+  border-radius: var(--r12);
+  background: var(--soft);
+}
+.guide-doc .guide-ifs p {
+  margin: 0;
+}
+.guide-ifs b {
+  display: block;
+  font-weight: 700;
+}
+.guide-ifs b p {
+  display: contents;
+}
+
+.guide-actions {
+  display: flex;
+  flex: none;
+  gap: var(--s8);
+}
+.guide-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--s24);
+  align-items: start;
+}
+.page.guide-edit {
+  max-width: 1200px;
+}

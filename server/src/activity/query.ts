@@ -14,7 +14,7 @@ import { and, count, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { Config } from "../config.js";
 import { type Executor, isUuid } from "../db/client.js";
 import { decodeCursor, encodeCursor } from "../db/cursor.js";
-import { activity, equipment, location, plant, seedBatch, species, system, vessel } from "../db/schema.js";
+import { activity, equipment, guide, location, plant, seedBatch, species, system, vessel } from "../db/schema.js";
 import { NotFoundError } from "../errors.js";
 import { timezoneFor } from "../settings/service.js";
 import { cheapBlock, isUndoEntry, partsOf } from "./undoable.js";
@@ -157,7 +157,7 @@ export async function listActivity(db: Executor, config: Config, q: ActivityQuer
 }
 
 /** The tables behind the targets the app can open (`targetPath` on the web). */
-const OPENABLE = { plant, system, location, vessel, batch: seedBatch, species, equipment } as const;
+const OPENABLE = { plant, system, location, vessel, batch: seedBatch, species, equipment, guide } as const;
 
 /**
  * Targets removed since get `gone`, so the app doesn't open a missing page. A plant put back in its batch

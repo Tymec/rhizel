@@ -97,7 +97,7 @@ export const styleGuide = {
       },
       type: {
         title: "Number, date and text",
-        rule: "A count has minus and plus. An amount is typed, with its unit. The name of a field is always above it.",
+        rule: "A count has minus and plus. An amount is typed, with its unit. The name of a field is always above it. A long text has its tools on top.",
       },
       buttons: {
         title: "Buttons",
@@ -107,6 +107,7 @@ export const styleGuide = {
         title: "How things stand",
         rule: "One strip for every state. Colour and picture say how urgent it is.",
       },
+      photos: { title: "Photos", rule: "A small square in a grid, or a wide one on a page. A tap opens it large." },
       search: { title: "Search", rule: "On top of any list that can get long. It filters while you type." },
       empty: { title: "Nothing there yet", rule: "One quiet line, and what to do about it." },
       dialogs: {
@@ -191,6 +192,9 @@ export const styleGuide = {
       amount: "Amount",
       date: "Date",
       name: "Name",
+      text: "Text",
+      textValue: "Water when the top of the soil is dry",
+      photo: "Example photo",
       next: "Next",
       undo: "Undo",
       endPlant: "End plant",

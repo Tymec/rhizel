@@ -46,6 +46,8 @@ const ADVICE: Partial<Record<CameraErrorReason, string>> = {
   bad_image: "Try again, or use another picture address from the camera.",
   address_refused: "Only cameras on your own home network can be used.",
   error_answer: "Check the address and the login.",
+  not_a_video: "Look for an MJPEG address, not the page you watch it on or a picture address.",
+  no_frames: "Check that the camera is on. Some cameras play for one viewer at a time.",
 };
 
 export const cameras = {
@@ -62,7 +64,7 @@ export const cameras = {
     name: "Name",
     namePlaceholder: "Shelf cam",
     address: "Picture address",
-    addressHint: "Any web address that gives a picture.",
+    addressHint: "Any web address that gives a picture. Used everywhere in Rhizel.",
     help: "Where do I find it?",
     login: "Login",
     loginNone: "None",
@@ -88,6 +90,13 @@ export const cameras = {
     looksAt: "What does it look at?",
     wholeRoomNote: (room: string) => `Everything in ${room}, now and later.`,
     nothingTicked: (room: string) => `Nothing ticked: it shows on the ${room} page only.`,
+    liveAddress: "Live video address (optional)",
+    liveHint: "An MJPEG video address. It often ends in /stream or /video.",
+    testLive: "Test live video",
+    testedLive: "Live video works. This is its first picture.",
+    testLiveAlt: "First picture of the live video",
+    testLiveAgain: "The live video address or the login changed. Test live video again.",
+    aboutLive: (problem: string) => `Live video: ${problem}`,
     save: "Save",
     changeTitle: "Camera address",
     replaceTitle: "Camera login",
@@ -138,6 +147,12 @@ export const cameras = {
     noAddress: "No picture address yet",
     addAddress: "Add the picture address",
     noPicture: "No picture",
+    live: "Live",
+    watchLive: "Watch live",
+    stopLive: "Stop",
+    livePlaying: "Plays until you leave this page",
+    noLive: "No live video from the camera",
+    stillWorks: "Pictures still work",
     more: (n: number) => count(n, "more camera"),
     sees: (names: string[], n: number) => (n === 0 ? "" : n <= 1 ? `sees ${names[0]}` : `sees ${count(n, "thing")}`),
 
@@ -162,6 +177,8 @@ export const cameras = {
     change: "Change",
     connection: "Connection",
     addressRow: "Picture address",
+    liveRow: "Live video address",
+    liveNone: "None",
 
     options: {
       title: "Options",

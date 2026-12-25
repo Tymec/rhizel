@@ -58,6 +58,29 @@
   pointer-events: none;
 }
 
+.cam-live {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s8);
+}
+
+.cam-live i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+
+/* What the picture on a camera's own page is, under it. */
+.cam-foot {
+  margin: 0;
+  padding: var(--s12) var(--s16);
+}
+
+.cam-foot b {
+  color: var(--text);
+}
+
 .cam-state {
   position: relative;
   grid-area: 1 / 1;
@@ -147,7 +170,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .cam-cols > div {
+  .cam-cols > * {
     align-content: start;
   }
 }
@@ -240,8 +263,13 @@
 .cam-full-picture {
   display: grid;
   place-items: center;
-  min-height: 200px;
   background: var(--bg);
+}
+
+/* Not on the box: its row could then get smaller than the picture. */
+.cam-full-picture > p {
+  align-content: center;
+  min-height: 200px;
 }
 
 .cam-full-picture img {
