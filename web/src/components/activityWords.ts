@@ -318,6 +318,7 @@ export function targetPath(target: ActivityEntry["target"], placeId?: string | n
     batch: "/batches/",
     species: "/settings/species/",
     equipment: "/equipment/",
+    guide: "/guides/",
   };
   return to[t.type] ? `${to[t.type]}${t.id}` : null;
 }

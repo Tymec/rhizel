@@ -29,6 +29,7 @@ import { ValueChips } from "../components/external/ValueChips";
 import { SelectField, TextArea, TextField } from "../components/fields";
 import { AffectsCard } from "../components/gear/AffectsCard";
 import { GearRow, shownGear } from "../components/gear/GearRow";
+import { GuidesRow } from "../components/guides/GuidesRow";
 import { Icon } from "../components/icons";
 import { TopBar } from "../components/kit";
 import { LidMap, occupantsBySite } from "../components/LidMap";
@@ -346,6 +347,8 @@ export function System() {
           {photoStrip}
         </>
       )}
+
+      <GuidesRow type="system" id={s.id} name={s.name} />
 
       <Sheet
         open={spot !== null}

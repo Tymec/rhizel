@@ -7,6 +7,7 @@ import { type SpeciesView, useSaveSpecies, useSpecies, useSpeciesList } from "..
 import { useToday } from "../components/care/careWords";
 import { longDay, shortDay } from "../components/costs/rangeWords";
 import { NumberField, SelectField, TextField } from "../components/fields";
+import { GuidesRow } from "../components/guides/GuidesRow";
 import { HeatCompareCard, hasHeatComparison } from "../components/heat/HeatCompareCard";
 import { Icon } from "../components/icons";
 import { Badge, Card, PageTitle, Row, Segmented, TopBar } from "../components/kit";
@@ -150,6 +151,7 @@ export function SpeciesDetail() {
       <ProfileTable species={s} />
       <SpeciesHeatCard speciesId={s.id} name={s.names.common} />
       <MarketPriceCard speciesId={s.id} name={s.names.common} />
+      <GuidesRow type="species" id={s.id} name={s.names.common} />
       {editing && (
         <SpeciesForm
           existing={s}

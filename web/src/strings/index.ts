@@ -15,6 +15,7 @@ import { feedback } from "./feedback";
 import { gallery } from "./gallery";
 import { gear } from "./gear";
 import { gearBadges } from "./gearBadges";
+import { guideStrings } from "./guides";
 import { heat } from "./heat";
 import { kinds } from "./kinds";
 import { light } from "./light";
@@ -59,6 +60,7 @@ export const strings = {
   ...aliases,
   ...external,
   ...heat,
+  ...guideStrings,
   welcome,
   more,
   extras,

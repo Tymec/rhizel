@@ -126,6 +126,9 @@ export class LiveConnection {
         this.refresh(["tasks"]);
         this.refresh(["care"]);
         return;
+      case "guide":
+        this.refresh(["guides"]);
+        return;
       case "node":
         this.refresh(["nodes"]);
         this.refresh(["safety"]);

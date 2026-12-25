@@ -1,3 +1,4 @@
+import { useMutation } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { useUploadPhoto } from "../api/plantQueries";
 import { useSingleFlight } from "../api/singleFlight";
@@ -14,15 +15,24 @@ export function PhotoInput({
   ownerType,
   ownerId,
   onDone,
+  send,
   renderLayout,
 }: {
   ownerType: string;
   ownerId: string;
   onDone?: () => void;
+  /** Sends the photo instead of the usual upload, e.g. when the owner has to be saved first. */
+  send?: (file: File, caption: string) => Promise<unknown>;
   renderLayout?: (body: ReactNode, actions: ReactNode) => ReactNode;
 }) {
   const formId = useId();
-  const upload = useSingleFlight(useUploadPhoto());
+  const usual = useUploadPhoto();
+  const upload = useSingleFlight(
+    useMutation({
+      mutationFn: (v: { ownerType: string; ownerId: string; file: File; caption: string }) =>
+        send ? send(v.file, v.caption) : usual.mutateAsync(v),
+    }),
+  );
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [caption, setCaption] = useState("");

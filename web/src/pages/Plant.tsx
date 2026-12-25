@@ -11,6 +11,7 @@ import { ValueChips } from "../components/external/ValueChips";
 import { Fold } from "../components/Fold";
 import { AffectsCard } from "../components/gear/AffectsCard";
 import { GearRow, shownGear } from "../components/gear/GearRow";
+import { GuidesRow } from "../components/guides/GuidesRow";
 import { HarvestSheet } from "../components/HarvestSheet";
 import { Icon, type IconName, PlantGlyph } from "../components/icons";
 import { Badge, Card, Row, TopBar } from "../components/kit";
@@ -401,6 +402,8 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
           </Fold>
         </>
       )}
+
+      <GuidesRow type="plant" id={p.id} name={p.name} />
 
       <HarvestSheet open={sheet === "harvest"} plantId={p.id} plantName={p.name} onClose={close} />
       <Sheet open={sheet === "note"} title={strings.plant.noteTitle} sub={p.name} onClose={close}>

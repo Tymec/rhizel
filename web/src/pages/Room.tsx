@@ -14,6 +14,7 @@ import { TextField } from "../components/fields";
 import { EquipmentCard } from "../components/gear/EquipmentCard";
 import { EquipmentSheet } from "../components/gear/EquipmentSheet";
 import { GearRow } from "../components/gear/GearRow";
+import { GuidesRow } from "../components/guides/GuidesRow";
 import { Icon } from "../components/icons";
 import { Card, EmptyBox, Row, TopBar } from "../components/kit";
 import { errorText, loadErrorText, SaveForm } from "../components/SaveForm";
@@ -380,6 +381,8 @@ export function Room() {
           )}
         />
       )}
+
+      <GuidesRow type="location" id={locationId} name={room.data.name} />
 
       {racks.data && systems.data && vessels.data && equipment.data && (
         <div className="room-foot">

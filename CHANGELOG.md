@@ -2,6 +2,7 @@
 
 ## Coming next
 
+- Care guides: write your own advice about a plant, a kind, a room or a piece of kit, with headings, lists, photos and "If this, then that" lines. It shows quietly at the bottom of that thing's page, all guides are under More, and assistants can write them too.
 - Each camera has its own options: how often its picture refreshes, whether pictures can be saved, how often its timelapse takes one and how long it keeps them, whether they are in backups, and a link to a timelapse the camera makes itself. All timelapses together stay under a storage limit you set, and you can free up space per camera.
 
 ## 0.8.0 — 2026-12-24

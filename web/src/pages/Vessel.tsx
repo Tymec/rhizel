@@ -17,6 +17,7 @@ import { ValueChips } from "../components/external/ValueChips";
 import { SelectField, TextField } from "../components/fields";
 import { AffectsCard } from "../components/gear/AffectsCard";
 import { GearRow, shownGear } from "../components/gear/GearRow";
+import { GuidesRow } from "../components/guides/GuidesRow";
 import { Icon } from "../components/icons";
 import { Card, Row, TopBar } from "../components/kit";
 import { useLogLight } from "../components/light/useLogLight";
@@ -259,6 +260,7 @@ export function Vessel() {
           {photoStrip}
         </>
       )}
+      <GuidesRow type="vessel" id={v.id} name={v.name} />
       {lightLog.sheet}
       <ActionMenu open={menu} title={v.name} onClose={() => setMenu(false)} items={menuItems} />
       <BatchSheet open={sheet === "batch"} sub={v.name} vessels={[v]} vesselId={v.id} onClose={() => setSheet(null)} />

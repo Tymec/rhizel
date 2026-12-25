@@ -10,6 +10,7 @@ import { areaHref } from "../areas";
 import { ActionMenu } from "../components/ActionMenu";
 import { CameraCard } from "../components/cameras/CameraCard";
 import { EquipmentSheet } from "../components/gear/EquipmentSheet";
+import { GuidesRow } from "../components/guides/GuidesRow";
 import { Icon } from "../components/icons";
 import { Card, Row, TopBar } from "../components/kit";
 import { PhotoSheet } from "../components/PhotoInput";
@@ -161,6 +162,7 @@ export function Equipment() {
           <WattsCard e={e} />
         </div>
       )}
+      <GuidesRow type="equipment" id={e.id} name={e.name} />
       <ActionMenu
         open={menu}
         title={e.name}
