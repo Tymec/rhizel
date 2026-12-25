@@ -9,8 +9,11 @@ export type GuideTarget = (typeof GUIDE_TARGETS)[number];
 export const GUIDE_TITLE_MAX = 200;
 export const GUIDE_BODY_MAX = 50_000;
 
-/** A photo in a guide's Markdown: `![caption](photo:<uuid>)`. */
-const GUIDE_PHOTO = /!\[[^\]]*\]\(photo:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\)/gi;
+/**
+ * A photo in a guide's Markdown: `![caption](photo:<uuid>)`. Only the end of it is matched: looking for the caption
+ * too would be slow on a long text full of `![`.
+ */
+const GUIDE_PHOTO = /\]\(photo:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\)/gi;
 
 /** The photo ids a guide's text refers to, lower case, each once, in the order they appear. */
 export const guidePhotoIds = (body: string): string[] => [

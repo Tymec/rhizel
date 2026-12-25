@@ -3,8 +3,8 @@ import { ACTIVITY_ACTIONS } from "../src/activity.js";
 import { isUndoAction, UNDO_ACTIONS, UNDO_MESSAGES, UndoQuerySchema, UndoSchema, wordList } from "../src/undo.js";
 
 describe("undo", () => {
-  it("covers six kinds of change, all of them real ones", () => {
-    expect(UNDO_ACTIONS).toHaveLength(6);
+  it("covers nine kinds of change, all of them real ones", () => {
+    expect(UNDO_ACTIONS).toHaveLength(9);
     for (const a of UNDO_ACTIONS) expect(ACTIVITY_ACTIONS).toContain(a);
     expect(isUndoAction("plant.move")).toBe(true);
     expect(isUndoAction("change.undo")).toBe(false);

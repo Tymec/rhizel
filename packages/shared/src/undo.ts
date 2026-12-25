@@ -88,9 +88,9 @@ const INSTEAD: Record<UndoAction, string> = {
   "plant.end": "To get it back now, use Bring back on the plant's page.",
   "batch.count": "To change this now, record a new count on the batch's page.",
   "batch.graduate": "To put a seedling back now, use Put back in batch on the plant's page.",
-  "guide.create": "If you don't want the guide, delete it on its page.",
-  "guide.update": "To change it now, edit the guide.",
-  "guide.delete": "Write the guide again.",
+  "guide.create": "To remove the guide now, delete it on its page.",
+  "guide.update": "To change this now, edit the guide on its page.",
+  "guide.delete": "To have the guide again, write a new one.",
 };
 
 const DELETE_IT = "This can't be undone here. You can delete it where it was logged.";
