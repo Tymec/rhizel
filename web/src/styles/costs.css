@@ -300,7 +300,7 @@
 .purchase-delete-wrap {
   padding-top: 4px;
 }
-.dialog .purchase-delete-wrap > .button-danger {
+.purchase-delete-wrap > .button-soft {
   width: auto;
 }
 .purchase-h {

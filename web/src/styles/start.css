@@ -467,20 +467,3 @@
 .kind-stages > .room-fold-body > details.fieldset[open] > :not(summary) {
   margin-inline: 14px;
 }
-/* The kind step's footer in a phone sheet: Back keeps its width, Add kind takes the rest. */
-.kind-foot {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 10px;
-}
-.kind-foot > button {
-  white-space: nowrap;
-}
-/* On the Add plant page the row sits under the form, like a sheet's footer. */
-.kind-foot-page {
-  margin-top: 16px;
-}
-.dialog .sheet-foot .kind-foot {
-  display: flex;
-  gap: 12px;
-}

@@ -59,9 +59,6 @@
 }
 .page-title h1 {
   margin: 0;
-  font-size: var(--fs-3xl);
-  font-weight: 800;
-  letter-spacing: -0.02em;
 }
 .page-title-aside {
   color: var(--muted);
@@ -1008,13 +1005,7 @@
 }
 .hero-title {
   margin: 0;
-  font-size: var(--fs-2xl);
   line-height: 1.15;
-  font-weight: 800;
-  letter-spacing: -0.015em;
-}
-.page-head .hero-title {
-  font-size: var(--fs-2xl);
 }
 .menu-list {
   display: grid;
@@ -1055,9 +1046,6 @@
 }
 .login-title {
   margin: 0;
-  font-size: var(--fs-3xl);
-  font-weight: 800;
-  letter-spacing: -0.025em;
 }
 .login-sub {
   margin: -4px 0 0;

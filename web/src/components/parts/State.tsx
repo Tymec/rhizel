@@ -9,7 +9,7 @@ const ICONS = { ok: "check", todo: "today", wait: "clock", warn: "warn", danger:
 
 /**
  * How things stand: ready, to do, waiting, a warning or a danger, always in this one shape.
- * All but "to do" are announced when they appear.
+ * A danger is an alert, read out as it appears; ready, waiting and a warning are status texts; "to do" is plain.
  */
 export function State({
   kind,
@@ -40,7 +40,10 @@ export function State({
     </>
   );
   return (
-    <div className={`part-state part-state-${kind}`} role={kind === "todo" ? undefined : "status"}>
+    <div
+      className={`part-state part-state-${kind}`}
+      role={kind === "danger" ? "alert" : kind === "todo" ? undefined : "status"}
+    >
       {to ? (
         <Link to={to} className="part-state-in">
           {body}

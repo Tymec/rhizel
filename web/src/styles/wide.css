@@ -246,10 +246,6 @@ button.side-nav-item {
   .shell-wide .top-bar {
     padding-top: 0;
   }
-  .shell-wide .page-title h1 {
-    font-size: var(--fs-4xl);
-    letter-spacing: -0.025em;
-  }
   .toast {
     bottom: 24px;
   }
@@ -494,7 +490,7 @@ button.side-nav-item {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .dialog .sheet-body > .button-main,
-.dialog .sheet-body > .button-danger,
+.dialog .sheet-body > :is(.button-danger, .button-soft),
 .dialog .form > .button-main {
   width: auto;
   justify-self: start;

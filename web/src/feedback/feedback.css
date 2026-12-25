@@ -295,37 +295,6 @@
   resize: vertical;
 }
 
-.fb-save,
-.fb-cancel,
-.fb-discard {
-  min-height: var(--tap);
-  padding: 0 18px;
-  border-radius: var(--r-md);
-  font: inherit;
-  font-weight: 800;
-  cursor: pointer;
-}
-.fb-save {
-  width: 100%;
-  border: 0;
-  background: var(--accent);
-  color: var(--accent-text);
-}
-.fb-save:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-.fb-cancel {
-  border: 1px solid var(--line);
-  background: none;
-  color: var(--text);
-}
-.fb-discard {
-  border: 0;
-  background: var(--danger-bg);
-  color: var(--danger);
-}
-
 /* Wide: a dialog, picture left, form right. */
 .fb-sheet-wide {
   position: relative;

@@ -116,9 +116,6 @@ export function TemplateEditor({
           <button type="button" className="button-main" disabled={!name.trim() || save.isPending} onClick={submit}>
             {T.save}
           </button>
-          <button type="button" className="button-soft" onClick={onClose}>
-            {strings.actions.cancel}
-          </button>
         </SheetFooter>
       </form>
     </Sheet>

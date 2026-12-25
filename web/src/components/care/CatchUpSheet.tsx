@@ -3,7 +3,6 @@ import { useRef, useState } from "react";
 import { useCatchUp, useUndoCatchUp } from "../../api/careQueries";
 import { isQueued } from "../../offline/queue";
 import { strings } from "../../strings";
-import { useWide } from "../../useWide";
 import { Card } from "../kit";
 import { errorText } from "../SaveForm";
 import { Sheet } from "../Sheet";
@@ -50,7 +49,6 @@ export function CatchUpSheet({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const wide = useWide();
   const save = useCatchUp();
   const undo = useUndoCatchUp();
   const toast = useToast();
@@ -113,16 +111,9 @@ export function CatchUpSheet({
       sub={sub}
       onClose={onClose}
       footer={
-        <>
-          <button type="button" className="button-primary" disabled={!skip.length} onClick={submit}>
-            {T.skip(skip.length)}
-          </button>
-          {wide && (
-            <button type="button" className="button-soft" onClick={onClose}>
-              {strings.actions.cancel}
-            </button>
-          )}
-        </>
+        <button type="button" className="button-primary" disabled={!skip.length} onClick={submit}>
+          {T.skip(skip.length)}
+        </button>
       }
     >
       <div className="stack">

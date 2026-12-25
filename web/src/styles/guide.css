@@ -43,10 +43,10 @@
 }
 .guide-icons {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
   gap: var(--s20) var(--s8);
   margin: 0;
-  padding: 0;
+  padding: var(--s12) 0;
   list-style: none;
 }
 .guide-icons li {

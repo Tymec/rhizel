@@ -10,6 +10,7 @@ export function Confirm({
   ok,
   busy,
   blocked,
+  error,
   onOk,
   onClose,
 }: {
@@ -20,9 +21,12 @@ export function Confirm({
   busy?: boolean;
   /** Why it can't be done right now. */
   blocked?: string;
+  /** Why it didn't work. */
+  error?: string;
   onOk: () => void;
   onClose: () => void;
 }) {
+  const about = useId();
   const why = useId();
   return (
     <Sheet
@@ -34,7 +38,7 @@ export function Confirm({
           <Button
             look="danger"
             disabled={busy || Boolean(blocked)}
-            aria-describedby={blocked ? why : undefined}
+            aria-describedby={blocked ? `${about} ${why}` : about}
             onClick={onOk}
           >
             {ok}
@@ -43,7 +47,12 @@ export function Confirm({
         </>
       }
     >
-      <p>{text}</p>
+      <p id={about}>{text}</p>
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
       {blocked && (
         <p id={why} className="notice-warn">
           {blocked}

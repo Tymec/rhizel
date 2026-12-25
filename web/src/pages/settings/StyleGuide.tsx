@@ -2,7 +2,6 @@ import { PLANT_ICONS, type PlantIconName } from "@rhizel/shared";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { DateField } from "../../components/DateField";
 import { NumberField, SelectField, TextField } from "../../components/fields";
-import { ICON_MEANINGS } from "../../components/iconMeanings";
 import { ICON_NAMES, Icon, PlantGlyph } from "../../components/icons";
 import { Badge, Card, EmptyBox, Row, Segmented } from "../../components/kit";
 import { Button } from "../../components/parts/Button";
@@ -19,6 +18,7 @@ import { Switch } from "../../components/Switch";
 import { TimeField } from "../../components/TimeField";
 import { useToast } from "../../components/Toast";
 import { strings } from "../../strings";
+import { ICON_MEANINGS } from "../../strings/iconMeanings";
 
 const G = strings.styleGuide;
 const E = G.demo;

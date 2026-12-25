@@ -71,7 +71,7 @@ A screen is put together from these. It never draws its own control, and never r
 - **A new part** goes in `components/parts/`, on the Style guide page and in this table, in the same change.
 
 ### 2.3 Icons
-- One icon has one meaning everywhere, listed in `web/src/components/iconMeanings.ts`; the types make a new icon without a meaning fail. Icons come from `components/icons.tsx`.
+- One icon has one meaning everywhere, listed in `web/src/strings/iconMeanings.ts`; the types make a new icon without a meaning fail. Icons come from `components/icons.tsx`.
 - Sizes: 16 in a line of text, 18 in a button, 20 in the menu, 24 in a picture.
 - A plant without a photo gets the drawing closest to its kind.
 
@@ -87,6 +87,8 @@ A screen is put together from these. It never draws its own control, and never r
 `web/test/one-look.test.ts` reads the sources and counts, per file, controls drawn outside the parts, sizes off the scale and texts with a wrong full stop. `web/test/one-look.counts.json` holds what is left from before. A new file starts at 0 and a count can only go down:
 - **Over its count:** use the part or the step the message names. Raising a number needs a reason in the pull request.
 - **Under its count:** the message says which number to write, or which line to remove.
+- **Page titles:** it also fails when a page title gets a size of its own. `base.css` has the only one: 26 on a phone, 34 on a PC.
+- **What it can't see:** inline styles, the `font:` shorthand, sizes in `rem` or `em` or behind a custom property, and one count traded for another in the same file. Look for those in review.
 
 ### 2.6 Themes and CSS hygiene
 
@@ -263,8 +265,9 @@ There are **three distinct card modes** — never conflate their padding:
 - **Flex layout:** Pinned `.sheet-head` → scrollable `.sheet-body` → pinned `.sheet-foot`, through `Sheet`'s `footer` prop or `<SheetFooter>`.
 - **Head:** the title at the left, one `×` at the top right that always says `Close`. A step dialog has its way back above the title.
 - **Foot:** the main button comes first and takes the space left, then the ways out. That goes for `Next` before `Back` too. A form in a dialog always has its `Save` in the foot (`SaveForm` does it). A menu has nothing to save, so it has no foot.
+- **Cancel:** a form or a picker has none: its `×` closes it without saving. A question has one (`Cancel`, or `Keep` where that says it better), and so does something already running (`End test`), the same on a phone and on a PC. A form that stands open on a page, with no `×`, has one too.
 - **Finished:** a dialog that is done shows only `Done`.
-- **Ending or removing** takes two steps: a plain button first, then the question with the one red button (`Confirm`).
+- **Ending or removing** takes two steps: a plain button first, then the question with the one red button (`Confirm`). The red button never takes the place of the plain one, so a double tap can't answer the question.
 - **Pick sheets (`onDone`):** Sheets that pick a value (`TimeField` wheels, `DateField` calendar) pass `onDone`: `Done` is the main button in the foot, on a phone and on a PC. Closing by Escape, the scrim or `×` cancels without applying. An explicit `footer` prop wins over `onDone`'s own foot.
 - **Empty footer rule:** Both `.sheet-foot:empty` and `.dialog .sheet-foot:empty` **must** be `display: none` (declared *after* `.dialog .sheet-foot` so specificity never overrides it). Instant-pick sheets with no footer buttons (e.g. `RangeSheet` presets) must never display a stray bottom divider.
 - **No vestigial sticky footer hacks:** Because `.dialog` is a flex column with `overflow: hidden` and a flex-pinned `.sheet-foot`, never apply `position: sticky` to `.dialog .sheet-foot`.
@@ -296,7 +299,7 @@ There are **three distinct card modes** — never conflate their padding:
 - `Delete purchase` and `Remove line` are plain buttons as wide as their text; only the question they open has the red one.
 
 ### 6.4 Form fields, alignment, required `*` & dates
-- **Controls:** `--h` high, `--r12` corners, `--outline` around them, `--field` inside, `--focus-ring` `:focus-visible` outline. Under `pointer: coarse` a `Segmented` option is `40 px` with the track's padding in its hit area (`44 px`+), and the `<Switch>` grows to `56 × 34 px` with a `64 × 44 px` hit area.
+- **Controls:** `--h` high, `--r12` corners, `--outline` around them, `--field` inside, `--focus-ring` `:focus-visible` outline. Under `pointer: coarse` a `Segmented` option is `40 px` with the track's padding in its hit area (`44 px`+), and the `<Switch>` keeps its `44 × 26 px` with a `52 × 44 px` hit area.
 - **Required `*` vs optional fields:**
   - Mark required inputs via the `required` prop (`.field-req::after { content: " *"; color: var(--required); }` + `aria-required="true"` on the control).
   - **Never** render `<span>*</span>` inside `<label>` (breaks Testing Library `getByLabelText("Name")`).

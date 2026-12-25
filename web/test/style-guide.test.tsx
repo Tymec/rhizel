@@ -1,10 +1,10 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
-import { ICON_MEANINGS } from "../src/components/iconMeanings";
 import { ICON_NAMES, Icon } from "../src/components/icons";
 import { Settings } from "../src/pages/Settings";
 import { strings } from "../src/strings";
+import { ICON_MEANINGS } from "../src/strings/iconMeanings";
 import { mockApi, renderAt } from "./render";
 
 const G = strings.styleGuide;

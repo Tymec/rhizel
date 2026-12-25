@@ -200,7 +200,7 @@ export function FeedbackSheet({ shot, captureError, onClose }: Props) {
     </p>
   );
   const saveButton = (
-    <button type="button" className="fb-save" disabled={!canSave} onClick={() => void save()}>
+    <button type="button" className="button-main" disabled={!canSave} onClick={() => void save()}>
       {F.save}
     </button>
   );
@@ -231,12 +231,7 @@ export function FeedbackSheet({ shot, captureError, onClose }: Props) {
               <Categories wide value={category} onChange={setCategory} />
               {noteField}
               {alert}
-              <div className="fb-actions">
-                <button type="button" className="fb-cancel" onClick={requestClose}>
-                  {F.cancel}
-                </button>
-                {saveButton}
-              </div>
+              <div className="actions">{saveButton}</div>
               <p className="fb-keys">{F.keys}</p>
             </div>
           </>
@@ -253,7 +248,7 @@ export function FeedbackSheet({ shot, captureError, onClose }: Props) {
               {noteField}
               {alert}
             </div>
-            <div className="fb-foot">{saveButton}</div>
+            <div className="fb-foot actions">{saveButton}</div>
           </>
         )}
       </div>
@@ -279,12 +274,12 @@ function Confirm({ onDiscard, onKeep }: { onDiscard: () => void; onKeep: () => v
         <p id={id} className="fb-confirm-text">
           {F.discard}
         </p>
-        <div className="fb-actions">
-          <button ref={keep} type="button" className="fb-cancel" onClick={onKeep}>
-            {F.keepEditing}
-          </button>
-          <button type="button" className="fb-discard" onClick={onDiscard}>
+        <div className="actions">
+          <button type="button" className="button-danger" onClick={onDiscard}>
             {F.discardYes}
+          </button>
+          <button ref={keep} type="button" className="button-soft" onClick={onKeep}>
+            {F.keepEditing}
           </button>
         </div>
       </div>

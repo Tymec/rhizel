@@ -45,6 +45,15 @@ function wrongStops(source: string): number {
   }).length;
 }
 
+/** Rules that give a page title a size of its own. base.css has the only one: 26 on a phone, 34 on a PC. */
+function ownTitleSizes(css: string, titleClasses: string[]): string[] {
+  const names = new RegExp(`(^|[\\s>+~])h1(?![\\w-])|\\.(${titleClasses.join("|")})(?![\\w-])`);
+  return [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{};]+)\{([^{}]*)\}/g)]
+    .filter(([, , body]) => /(^|[;\s])font(-size)?\s*:/.test(body!))
+    .flatMap(([, selector]) => selector!.split(",").map((one) => one.trim()))
+    .filter((one) => names.test(one.split(/[\s>+~]+/).at(-1)!));
+}
+
 /** One line per file that isn't at its count, saying what to do. */
 function problems(found: Counts, counts: Counts, what: string, help: string): string[] {
   return [...new Set([...Object.keys(found), ...Object.keys(counts)])].sort().flatMap((file) => {
@@ -93,6 +102,19 @@ describe("one look", () => {
   });
 });
 
+describe("page titles", () => {
+  it("have one size, set in base.css", () => {
+    const classes = files(".tsx").flatMap((f) =>
+      [...readFileSync(join(SRC, f), "utf8").matchAll(/<h1 className="([^"]+)"/g)].flatMap((m) => m[1]!.split(" ")),
+    );
+    expect(classes).toContain("plant-name");
+    const own = files(".css").flatMap((f) =>
+      ownTitleSizes(readFileSync(join(SRC, f), "utf8"), classes).map((selector) => `${f}: ${selector}`),
+    );
+    expect(own).toEqual(["styles/base.css: h1", "styles/base.css: h1"]);
+  });
+});
+
 describe("the check itself", () => {
   const { what, help } = CHECKS.controls;
 
@@ -133,5 +155,13 @@ describe("the check itself", () => {
       wrongStops(`{ a: (n: number) => \`Off. The ${open}n === 1 ? \`picture ${open}n}\` : "pictures"} stay.\` }`),
     ).toBe(0);
     expect(wrongStops('// It\'s fine.\n{ a: "It\'s dry", b: "Sure? This can\'t be undone." }')).toBe(0);
+  });
+
+  it("finds a title with a size of its own, not the text beside it", () => {
+    const css = ".head h1 { font-size: 20px } @media (min-width: 900px) { .name, .x { font: 700 1rem a } }";
+    expect(ownTitleSizes(css, ["name"])).toEqual([".head h1", ".name"]);
+    expect(ownTitleSizes("h1 + p { font-size: 1px } .name { margin: 0 } .name-x { font-size: 1px }", ["name"])).toEqual(
+      [],
+    );
   });
 });

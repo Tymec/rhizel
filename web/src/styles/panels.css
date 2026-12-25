@@ -11,9 +11,6 @@
 }
 .page-head h1 {
   margin: 0;
-  font-size: var(--fs-3xl);
-  font-weight: 800;
-  letter-spacing: -0.02em;
 }
 .page-head p {
   margin: 2px 0 0;
@@ -179,10 +176,6 @@
   }
 }
 @media (min-width: 900px) {
-  .page-head h1 {
-    font-size: var(--fs-4xl);
-    letter-spacing: -0.025em;
-  }
   .group-panel {
     padding: 18px 20px 20px;
     gap: 16px;
@@ -572,7 +565,7 @@
   .packet-photo {
     max-width: 420px;
   }
-  .batch-foot-actions .button-danger {
+  .batch-foot-actions .button-soft {
     margin-left: auto;
     width: auto;
   }

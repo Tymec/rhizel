@@ -639,6 +639,7 @@ describe("Plant page care", () => {
     await user.click(screen.getByRole("button", { name: strings.plant.end }));
     await user.click(screen.getByRole("button", { name: strings.plant.endSave }));
     expect(await screen.findByText(strings.plant.archivePrompt("Jar"))).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: strings.plant.keep })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: strings.actions.undo, hidden: true }));
     await waitFor(() => expect(screen.queryByText(strings.plant.archivePrompt("Jar"))).toBeNull());
   });

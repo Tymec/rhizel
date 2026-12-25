@@ -37,7 +37,7 @@ describe("Button", () => {
 });
 
 describe("State", () => {
-  it.each(["warn", "danger", "ok", "wait"] as const)("%s is announced", (kind) => {
+  it.each(["warn", "ok", "wait"] as const)("%s is announced", (kind) => {
     show(<State kind={kind} title="Tank is low" text="Fill it today" />);
     expect(within(screen.getByRole("status")).getByRole("heading", { name: "Tank is low" })).toBeInTheDocument();
   });
@@ -48,9 +48,9 @@ describe("State", () => {
     expect(screen.getByRole("heading", { name: "Move 3 sprouts" })).toBeInTheDocument();
   });
 
-  it("leads somewhere as one link, and a warning still is announced", () => {
+  it("leads somewhere as one link, and a danger is an alert", () => {
     show(<State kind="danger" title="Pump is off" text="A leak was found" to="/safety" />);
-    const link = within(screen.getByRole("status")).getByRole("link", { name: /Pump is off/ });
+    const link = within(screen.getByRole("alert")).getByRole("link", { name: /Pump is off/ });
     expect(link).toHaveAttribute("href", "/safety");
     expect(link).toHaveTextContent("A leak was found");
   });
@@ -182,7 +182,7 @@ describe("Confirm", () => {
     show(<Confirm {...props} blocked="Move its 2 plants first" />);
     const ok = screen.getByRole("button", { name: "Remove" });
     expect(ok).toBeDisabled();
-    expect(ok).toHaveAccessibleDescription("Move its 2 plants first");
+    expect(ok).toHaveAccessibleDescription(/Move its 2 plants first/);
     expect(screen.getByText("Move its 2 plants first")).toBeVisible();
   });
 

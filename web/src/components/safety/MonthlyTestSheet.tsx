@@ -5,6 +5,7 @@ import { subscribeLive } from "../../api/liveEvents";
 import { useRecordSafetyTest, useSafetyTestMode, useSimSafetyTrigger } from "../../api/safetyQueries";
 import { strings } from "../../strings";
 import { Icon } from "../icons";
+import { Button } from "../parts/Button";
 import { errorText } from "../SaveForm";
 import { Sheet } from "../Sheet";
 import { useToast } from "../Toast";
@@ -179,9 +180,8 @@ export function MonthlyTestSheet({
           <button type="button" className="button-main" disabled={!triggered} onClick={advance}>
             {isLast ? S.testFinish : S.testNext}
           </button>
-          <button type="button" className="button-soft" onClick={triggered ? handleClose : advance}>
-            {triggered ? S.testEnd : S.testSkip}
-          </button>
+          {!triggered && <Button onClick={advance}>{S.testSkip}</Button>}
+          <Button onClick={handleClose}>{S.testEnd}</Button>
         </div>
       }
     >

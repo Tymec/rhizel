@@ -1,4 +1,4 @@
-import type { IconName } from "./icons";
+import type { IconName } from "../components/icons";
 
 /** What each icon stands for, everywhere. A new icon needs a meaning no other icon has. */
 export const ICON_MEANINGS: Record<IconName, string> = {

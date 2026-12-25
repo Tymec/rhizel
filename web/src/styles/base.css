@@ -401,9 +401,16 @@ body {
 a {
   color: var(--accent);
 }
+/* The one page title: 26 on a phone, 34 on a PC. */
 h1 {
-  font-size: var(--fs-2xl);
+  font-size: var(--t26);
+  letter-spacing: -0.02em;
   margin: 0 0 1rem;
+}
+@media (min-width: 900px) {
+  h1 {
+    font-size: var(--t34);
+  }
 }
 
 .shell {

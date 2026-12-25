@@ -64,17 +64,15 @@ function Result({
 const passed = (test: ReturnType<typeof useCameraTest>, c: Connection | null) =>
   c !== null && test.ok && JSON.stringify(c) === test.key;
 
-/** Footer: Cancel on wide screens, Test there too (the phone has it under the login), Save after a good test. */
+/** Footer: Save after a good test, and Test on wide screens (the phone has it under the login). */
 function Actions({
   formId,
-  onClose,
   canTest,
   canSave,
   onSave,
   busy,
 }: {
   formId: string;
-  onClose: () => void;
   canTest: boolean;
   canSave: boolean;
   onSave: () => void;
@@ -87,14 +85,9 @@ function Actions({
         {busy ? strings.actions.saving : S.save}
       </button>
       {wide && (
-        <>
-          <button type="button" className="button-soft" onClick={onClose}>
-            {strings.actions.cancel}
-          </button>
-          <button type="submit" form={formId} className="button-outline" disabled={!canTest}>
-            {S.test}
-          </button>
-        </>
+        <button type="submit" form={formId} className="button-outline" disabled={!canTest}>
+          {S.test}
+        </button>
       )}
     </>
   );
@@ -170,7 +163,6 @@ function AddForm({
       footer={
         <Actions
           formId={formId}
-          onClose={onClose}
           canTest={canTest}
           canSave={online && good && name.trim() !== "" && !create.isPending}
           onSave={save}
@@ -277,7 +269,6 @@ function ConnectForm({
       footer={
         <Actions
           formId={formId}
-          onClose={onClose}
           canTest={canTest}
           canSave={online && good && !connect.isPending}
           onSave={() => connection && connect.mutate(connection, { onSuccess: onClose })}

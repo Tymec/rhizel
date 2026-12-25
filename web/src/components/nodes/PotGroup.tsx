@@ -145,9 +145,6 @@ function ApplySheet({ n, onClose }: { n: NodeView; onClose: () => void }) {
           >
             {P.applyAction}
           </button>
-          <button type="button" className="button-soft" onClick={onClose}>
-            {strings.actions.cancel}
-          </button>
         </SheetFooter>
       </div>
     </Sheet>
@@ -198,9 +195,6 @@ function SaveSheet({ n, onClose }: { n: NodeView; onClose: () => void }) {
         <SheetFooter>
           <button type="button" className="button-main" disabled={!name.trim() || save.isPending} onClick={submit}>
             {N.templates.save}
-          </button>
-          <button type="button" className="button-soft" onClick={onClose}>
-            {strings.actions.cancel}
           </button>
         </SheetFooter>
       </form>

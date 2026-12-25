@@ -405,11 +405,12 @@ describe("Purchase sheet", () => {
       const pane = await screen.findByRole("complementary", { name: P.receipt });
       expect(document.body).toHaveClass("receipt-side");
       expect(pane.querySelector(".receipt-pane-body img.receipt-full")).toHaveAttribute("src", "/api/photos/ph1/full");
-      const foot = pane.querySelector(".sheet-foot") as HTMLElement;
-      expect(foot).not.toBeNull();
-      await user.click(within(foot).getByRole("button", { name: P.removeReceipt }));
+      expect(pane.querySelector(".sheet-foot")).toBeNull();
+      await user.click(within(pane).getByRole("button", { name: P.removeReceipt }));
       expect(calls.some((c) => c.method === "DELETE")).toBe(false);
-      expect(within(foot).getByText(P.removeReceiptAsk)).toBeInTheDocument();
+      expect(within(pane).getByText(P.removeReceiptAsk)).toBeInTheDocument();
+      // The red button stands in the foot, not where the first tap was.
+      const foot = pane.querySelector(".sheet-foot") as HTMLElement;
       await user.click(within(foot).getByRole("button", { name: P.removeReceipt }));
       await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path === "/api/photos/ph1")).toBe(true));
       await waitFor(() => expect(screen.queryByRole("complementary", { name: P.receipt })).toBeNull());

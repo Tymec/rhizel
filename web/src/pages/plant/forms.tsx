@@ -42,6 +42,7 @@ import { UsageSection, type UseRow, useUsePrefill } from "../../components/gear/
 import { Segmented } from "../../components/kit";
 import { MiniStepper } from "../../components/MiniStepper";
 import { OtherNames } from "../../components/OtherNames";
+import { Button } from "../../components/parts/Button";
 import { errorText, SaveForm } from "../../components/SaveForm";
 import { SheetFooter } from "../../components/Sheet";
 import { useToast } from "../../components/Toast";
@@ -585,6 +586,7 @@ export function ArchivePrompt({ vessel, onDone }: { vessel: { id: string; name: 
         >
           {strings.plant.archive}
         </button>
+        <Button onClick={onDone}>{strings.plant.keep}</Button>
       </SheetFooter>
     </>
   );

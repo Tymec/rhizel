@@ -4,7 +4,6 @@ import { useUndoChange, useUndoPreview } from "../../api/activityQueries";
 import { useSingleFlight } from "../../api/singleFlight";
 import { useOnline } from "../../offline/online";
 import { strings } from "../../strings";
-import { useWide } from "../../useWide";
 import { targetPath } from "../activityWords";
 import { errorText, loadErrorText } from "../SaveForm";
 import { Sheet, SheetFooter } from "../Sheet";
@@ -29,7 +28,6 @@ export function UndoSheet({
 }) {
   const toast = useToast();
   const online = useOnline();
-  const wide = useWide();
   const undo = useSingleFlight(
     useUndoChange(id, (r) => {
       toast.show(T.done(r.entries.length));
@@ -106,11 +104,9 @@ export function UndoSheet({
           >
             {all && several ? T.confirmSome(p!.can) : T.confirm}
           </button>
-          {wide && (
-            <button type="button" className="button-outline" onClick={onClose}>
-              {strings.actions.cancel}
-            </button>
-          )}
+          <button type="button" className="button-soft" onClick={onClose}>
+            {strings.actions.cancel}
+          </button>
         </SheetFooter>
       )}
     </Sheet>
