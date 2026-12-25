@@ -60,6 +60,8 @@ export const common = {
     logIn: "Log in",
     logOut: "Log out",
     edit: "Edit",
+    clear: "Clear",
+    remove: "Remove",
   },
   fields: {
     hour: "Hour",

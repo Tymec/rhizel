@@ -55,14 +55,7 @@ function AreaForm({ onClose, locationId, roomName, area, onSaved }: Omit<Props, 
         onClose();
       }}
       renderLayout={(body, footer) => (
-        <Sheet
-          open
-          title={area ? S.editTitle : S.addTitle}
-          sub={roomName}
-          onClose={onClose}
-          closeLabel={strings.actions.cancel}
-          footer={footer}
-        >
+        <Sheet open title={area ? S.editTitle : S.addTitle} sub={roomName} onClose={onClose} footer={footer}>
           {body}
         </Sheet>
       )}
@@ -126,13 +119,13 @@ function DeleteArea({
   if (!asking)
     return (
       <div className="area-delete-wrap">
-        <button type="button" className="button-danger" onClick={() => setAsking(true)}>
+        <button type="button" className="button-soft" onClick={() => setAsking(true)}>
           {S.delete}
         </button>
       </div>
     );
   return (
-    <div className="card stack-tight area-delete-ask">
+    <div className="card stack-tight">
       <p>
         <b>{S.deleteAsk(area.name)}</b>
       </p>
@@ -142,10 +135,7 @@ function DeleteArea({
           {errorText(del.error)}
         </p>
       )}
-      <div className="area-delete-buttons">
-        <button type="button" className="button-soft" onClick={() => setAsking(false)}>
-          {strings.actions.cancel}
-        </button>
+      <div className="actions">
         <button
           type="button"
           className="button-danger"
@@ -153,6 +143,9 @@ function DeleteArea({
           onClick={() => del.mutate(undefined, { onSuccess: onDeleted })}
         >
           {S.deleteConfirm}
+        </button>
+        <button type="button" className="button-soft" onClick={() => setAsking(false)}>
+          {strings.actions.cancel}
         </button>
       </div>
       {!online && <p className="muted small">{strings.offline.needsConnection}</p>}

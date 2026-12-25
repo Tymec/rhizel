@@ -134,10 +134,10 @@ export function AddPlant() {
                 }}
                 // Back and Add kind share one row, as in the dialog.
                 renderLayout={(kindBody, kindFooter) => (
-                  <>
+                  <div className="form">
                     {kindBody}
-                    <div className="kind-foot kind-foot-page">{kindFooter}</div>
-                  </>
+                    <div className="actions">{kindFooter}</div>
+                  </div>
                 )}
                 extraActions={
                   <button type="button" className="button-outline" onClick={() => setKind(null)}>
@@ -255,9 +255,7 @@ function AddPlantDialog({ siteId, sub, onClose }: { siteId: string | null; sub?:
                 renderLayout={(kindBody, kindFooter) => (
                   <>
                     {kindBody}
-                    <SheetFooter>
-                      <div className="kind-foot">{kindFooter}</div>
-                    </SheetFooter>
+                    <SheetFooter>{kindFooter}</SheetFooter>
                   </>
                 )}
                 extraActions={

@@ -210,7 +210,27 @@ describe("System page", () => {
     renderAt(<System />, { path: "/systems/:id", url: `/systems/${SYS_ID}` });
     await user.click(await screen.findByRole("button", { name: strings.system.menu }));
     await user.click(screen.getByRole("button", { name: strings.retire.action }));
-    expect(screen.getByRole("dialog", { name: strings.retire.action })).toBeInTheDocument();
+    const question = screen.getByRole("dialog", { name: strings.retire.action });
+    expect(question).toHaveTextContent(strings.retire.confirm);
+    await user.click(within(question).getByRole("button", { name: strings.actions.cancel }));
+    expect(screen.queryByRole("dialog", { name: strings.retire.action })).toBeNull();
+  });
+
+  it("retiring that fails says why and keeps the question open", async () => {
+    const user = userEvent.setup();
+    mockApi({
+      [`GET /api/systems/${SYS_ID}`]: system(),
+      "GET /api/plants": [],
+      "GET /api/species": species,
+      [`POST /api/systems/${SYS_ID}/retire`]: () => {
+        throw new TypeError("offline");
+      },
+    });
+    renderAt(<System />, { path: "/systems/:id", url: `/systems/${SYS_ID}` });
+    await user.click(await screen.findByRole("button", { name: strings.system.menu }));
+    await user.click(screen.getByRole("button", { name: strings.retire.action }));
+    await user.click(screen.getByRole("button", { name: strings.retire.yes }));
+    expect(await within(screen.getByRole("dialog")).findByRole("alert")).toBeInTheDocument();
   });
 
   describe("search", () => {

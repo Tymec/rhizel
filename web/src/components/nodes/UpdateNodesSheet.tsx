@@ -73,13 +73,7 @@ export function UpdateNodesSheet({ saved, onClose }: { saved: TemplateSaved; onC
     );
   };
   return (
-    <Sheet
-      open
-      title={T.update.title(rows.length)}
-      sub={T.update.sub(saved.template.name)}
-      onClose={onClose}
-      closeLabel={strings.actions.cancel}
-    >
+    <Sheet open title={T.update.title(rows.length)} sub={T.update.sub(saved.template.name)} onClose={onClose}>
       <p className="muted">{T.update.body}</p>
       <div className="kit-card">
         {rows.map((n) => (
@@ -108,11 +102,11 @@ export function UpdateNodesSheet({ saved, onClose }: { saved: TemplateSaved; onC
       </div>
       <p className="muted small">{T.update.note}</p>
       <SheetFooter>
-        <button type="button" className="button-soft" onClick={onClose}>
-          {T.update.notNow}
-        </button>
         <button type="button" className="button-main" disabled={picked.size === 0 || apply.isPending} onClick={go}>
           {T.update.submit(picked.size)}
+        </button>
+        <button type="button" className="button-soft" onClick={onClose}>
+          {T.update.notNow}
         </button>
       </SheetFooter>
     </Sheet>

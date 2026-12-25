@@ -163,12 +163,14 @@ function ReceiptSheet({ id, onClose }: { id: string; onClose: () => void }) {
           {errorText(del.error)}
         </p>
       )}
+      {asking ? (
+        <p>{P.removeReceiptAsk}</p>
+      ) : (
+        <button type="button" className="button-soft" onClick={() => setAsking(true)}>
+          {P.removeReceipt}
+        </button>
+      )}
     </>
-  );
-  const removeButton = (
-    <button type="button" className="button-soft purchase-remove" onClick={() => setAsking(true)}>
-      {P.removeReceipt}
-    </button>
   );
   const confirmButton = (
     <button
@@ -185,16 +187,12 @@ function ReceiptSheet({ id, onClose }: { id: string; onClose: () => void }) {
       {strings.actions.cancel}
     </button>
   );
-  const footer = asking ? (
-    <div className="receipt-confirm">
-      <p className="receipt-confirm-ask">{P.removeReceiptAsk}</p>
-      <div className="receipt-confirm-acts">
-        {cancelButton}
-        {confirmButton}
-      </div>
-    </div>
-  ) : (
-    removeButton
+  // The question stands in the foot, away from the button that asked it: a double tap can't answer it.
+  const footer = asking && (
+    <>
+      {confirmButton}
+      {cancelButton}
+    </>
   );
   if (side) {
     return createPortal(
@@ -211,7 +209,7 @@ function ReceiptSheet({ id, onClose }: { id: string; onClose: () => void }) {
           </button>
         </div>
         <div className="sheet-body receipt-pane-body">{body}</div>
-        <div className="sheet-foot">{footer}</div>
+        {footer && <div className="sheet-foot">{footer}</div>}
       </aside>,
       document.body,
     );
@@ -360,13 +358,10 @@ function PurchaseForm({
         size="wide"
         footer={
           <>
+            {saveButton}
             <span className="purchase-tot" data-testid="purchase-total">
               {P.totalIs(money(total))}
             </span>
-            <button type="button" className="button-soft" onClick={onClose}>
-              {strings.actions.cancel}
-            </button>
-            {saveButton}
           </>
         }
       >
@@ -442,7 +437,7 @@ function PurchaseForm({
                 />
                 <button
                   type="button"
-                  className="button-soft purchase-remove"
+                  className="button-soft"
                   onClick={() => {
                     removeLine(sel.key);
                     setSelectedKey(null);
@@ -518,7 +513,7 @@ function DeletePurchase({ id, onDone }: { id: string; onDone: () => void }) {
   const [asking, setAsking] = useState(false);
   if (!asking)
     return (
-      <button type="button" className="button-danger" onClick={() => setAsking(true)}>
+      <button type="button" className="button-soft" onClick={() => setAsking(true)}>
         {P.delete}
       </button>
     );

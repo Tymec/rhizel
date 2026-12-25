@@ -30,6 +30,7 @@ import { safety } from "./safety";
 import { sensors } from "./sensors";
 import { settings } from "./settings";
 import { extras, more, plantFocus, shortAdd, welcome } from "./start";
+import { styleGuide } from "./styleGuide";
 import { wishes } from "./wishes";
 
 export const strings = {
@@ -59,6 +60,7 @@ export const strings = {
   ...gearBadges,
   ...aliases,
   ...external,
+  ...styleGuide,
   ...heat,
   ...guideStrings,
   welcome,

@@ -47,10 +47,6 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.chip-row .chip-button {
-  min-height: 40px;
-  padding: 6px 14px;
-}
 @media (max-width: 560px) {
   .wake-grid {
     display: grid;
@@ -59,7 +55,6 @@
   .wake-grid .chip-button {
     justify-content: center;
     text-align: center;
-    padding: 6px 8px;
   }
 }
 
@@ -130,8 +125,6 @@
 .node-bad-head .button-soft {
   width: auto;
   flex: none;
-  min-height: 36px;
-  padding: 0 14px;
 }
 .node-bad code {
   overflow-wrap: anywhere;
@@ -225,14 +218,6 @@
 }
 .add-node-alt {
   justify-self: start;
-}
-
-.step-of {
-  font-size: var(--fs-xs);
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-weight: 800;
 }
 .add-node-title {
   margin: 0;
@@ -628,8 +613,6 @@
   background: var(--line);
 }
 .alert-tag {
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   font-size: var(--fs-xs);
   font-weight: 800;
 }
@@ -703,8 +686,6 @@
 .alert-banner-badge {
   background: var(--warn);
   color: var(--accent-text);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   font-size: var(--fs-xs);
   font-weight: 800;
 }
@@ -941,13 +922,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-}
-.node-unbound-bar .button-soft {
-  width: auto;
-  flex: none;
-  min-height: 36px;
-  padding: 0 14px;
-  font-size: var(--fs-md);
 }
 .node-sensor-wrap {
   display: grid;
@@ -1196,7 +1170,6 @@ button.node-sensor-btn {
 
 @media (max-width: 899px) {
   .node-row-action,
-  .node-unbound-bar .button-soft,
   .node-test-light-btn {
     min-height: 44px;
   }

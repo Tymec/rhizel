@@ -7,7 +7,6 @@ import { SheetFooter } from "../../components/Sheet";
 import { useToast } from "../../components/Toast";
 import { useOnline } from "../../offline/online";
 import { strings } from "../../strings";
-import { useWide } from "../../useWide";
 import { Failed } from "./forms";
 
 type Choice = "old" | "none" | "else";
@@ -19,7 +18,6 @@ export function BringBackForm({ p, onDone }: { p: PlantView; onDone: (pickPlace:
   const bringBack = useSingleFlight(useBringBack(p.id));
   const toast = useToast();
   const online = useOnline();
-  const wide = useWide();
   const [choice, setChoice] = useState<Choice>("none");
 
   if (!options.data)
@@ -73,11 +71,6 @@ export function BringBackForm({ p, onDone }: { p: PlantView; onDone: (pickPlace:
       </fieldset>
       <Failed error={bringBack.error} />
       <SheetFooter>
-        {wide && (
-          <button type="button" className="button-outline" onClick={() => onDone(false)}>
-            {strings.actions.cancel}
-          </button>
-        )}
         <button type="button" className="button-main" disabled={bringBack.isPending || !online} onClick={save}>
           {S.action}
         </button>

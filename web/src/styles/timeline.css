@@ -48,33 +48,6 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.entry-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  margin-top: 6px;
-}
-.entry-foot > p {
-  margin: 0;
-  min-width: 0;
-}
-.entry-foot > .button-danger {
-  flex: none;
-  width: auto;
-  min-height: 44px;
-  padding: 0 18px;
-}
-@media (max-width: 520px) {
-  .entry-foot {
-    flex-direction: column-reverse;
-    align-items: stretch;
-    gap: 8px;
-  }
-  .entry-foot > .button-danger {
-    width: 100%;
-  }
-}
 .entry-hint {
   margin: 0;
 }
@@ -135,7 +108,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  min-height: 28px;
+  min-height: var(--h);
   gap: 8px;
 }
 .section-h h2 {
@@ -148,23 +121,14 @@
 .section-h .link-button {
   display: inline-flex;
   align-items: center;
-  min-height: 28px;
-  padding: 2px 8px;
-  margin-right: -8px;
-  border-radius: var(--r-sm);
-  color: var(--accent);
+  gap: var(--s8);
+  min-height: var(--h);
+  margin-right: calc(var(--s8) * -1);
+  padding: 0 var(--s8);
+  border-radius: var(--r8);
+  color: var(--accent-strong);
   font-weight: 700;
   text-decoration: none;
-  font-size: var(--fs-md);
-}
-/* Touch: a full 44 px target; the negative margins keep the heading row at 28 px. */
-@media (pointer: coarse) {
-  .section-h a,
-  .section-h .link-button {
-    min-height: var(--tap);
-    margin-top: -8px;
-    margin-bottom: -8px;
-  }
 }
 .hero-main {
   min-width: 0;
@@ -212,9 +176,6 @@
 .alert-card.is-suggest b {
   color: var(--text);
 }
-.alert-card.is-suggest .alert-actions .button-soft {
-  border-color: color-mix(in srgb, var(--accent) 30%, var(--edge));
-}
 .alert-actions {
   display: flex;
   flex-wrap: wrap;
@@ -223,22 +184,6 @@
 .alert-actions .button-soft {
   width: auto;
   flex: 0 0 auto;
-  min-height: 38px;
-  padding: 0 14px;
-  font-size: var(--fs-md);
-  border-radius: var(--r-md);
-  background: var(--surface);
-  border: 1px solid color-mix(in srgb, var(--warn) 26%, var(--edge));
-}
-.alert-actions .button-soft:first-child {
-  background: color-mix(in srgb, var(--warn) 18%, var(--surface));
-  border-color: color-mix(in srgb, var(--warn) 42%, transparent);
-}
-@media (hover: hover) {
-  .alert-actions .button-soft:hover:not(:disabled) {
-    background: var(--hover);
-    border-color: var(--warn);
-  }
 }
 @media (min-width: 900px) {
   .alert-card {
@@ -259,8 +204,6 @@
   .alert-actions .button-soft {
     flex: 1 1 auto;
     justify-content: center;
-    min-height: var(--tap);
-    padding: 0 10px;
     white-space: nowrap;
   }
 }
@@ -308,13 +251,6 @@
   flex: none;
   white-space: nowrap;
 }
-.month-h {
-  font-size: var(--fs-xs);
-  font-weight: 800;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
 .number-tiles {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -336,17 +272,6 @@
 }
 .step-h {
   margin: 0;
-  font-size: var(--fs-xs);
-  font-weight: 800;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-.wizard-actions {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 8px;
 }
 .mono-area {
   font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
@@ -387,11 +312,6 @@
 }
 .stack > .page-title {
   margin-bottom: 0;
-}
-a.button-main {
-  display: grid;
-  place-items: center;
-  text-decoration: none;
 }
 .hole-add {
   background: none;

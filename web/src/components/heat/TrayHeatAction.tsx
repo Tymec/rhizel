@@ -2,7 +2,6 @@ import type { HeaterWarms, VesselView } from "@rhizel/shared";
 import { useState } from "react";
 import { usePutOnHeat, useTakeOffHeat, useTrayHeat } from "../../api/heatQueries";
 import { strings } from "../../strings";
-import { useWide } from "../../useWide";
 import { errorText } from "../SaveForm";
 import { Sheet, SheetFooter } from "../Sheet";
 import { useToast } from "../Toast";
@@ -53,7 +52,6 @@ function PutOnHeatSheet({
   const [picked, setPicked] = useState(heaters[0]?.equipment_id);
   const put = usePutOnHeat(vessel.id);
   const toast = useToast();
-  const wide = useWide();
   const heater = heaters.find((h) => h.equipment_id === picked) ?? heaters[0];
   if (!heater) return null;
   const busy = heater.places.length > 0;
@@ -79,7 +77,7 @@ function PutOnHeatSheet({
     </button>
   );
   return (
-    <Sheet open title={S.put} sub={vessel.name} onClose={onClose} closeLabel={strings.actions.cancel}>
+    <Sheet open title={S.put} sub={vessel.name} onClose={onClose}>
       {heaters.length === 1 ? (
         <div className="kit-card">
           <div className="kit-row">
@@ -113,19 +111,12 @@ function PutOnHeatSheet({
         </p>
       )}
       <SheetFooter>
-        {wide ? (
-          <button type="button" className="button-soft" onClick={onClose}>
-            {strings.actions.cancel}
-          </button>
-        ) : (
-          main
-        )}
+        {main}
         {busy && (
           <button type="button" className="button-soft" disabled={put.isPending} onClick={() => go(true)}>
             {oneTray ? S.warmBoth : S.warmAll}
           </button>
         )}
-        {wide && main}
       </SheetFooter>
     </Sheet>
   );

@@ -104,7 +104,15 @@ function ServiceSheet({ target, tz, onClose }: { target: TargetView | null; tz: 
       sub={target && statusSub(lastResult(target.status, target.enabled, tz))}
       onClose={onClose}
       footer={
-        <div className={target ? "service-sheet-foot" : "sheet-buttons"}>
+        <div className="actions">
+          <button
+            type="button"
+            className="button-primary"
+            disabled={busy || !name.trim() || (!target && !url.trim())}
+            onClick={save}
+          >
+            {strings.actions.save}
+          </button>
           {target && (
             <TestButton
               busy={test.isPending}
@@ -116,14 +124,6 @@ function ServiceSheet({ target, tz, onClose }: { target: TargetView | null; tz: 
               }
             />
           )}
-          <button
-            type="button"
-            className="button-primary"
-            disabled={busy || !name.trim() || (!target && !url.trim())}
-            onClick={save}
-          >
-            {strings.actions.save}
-          </button>
         </div>
       }
     >

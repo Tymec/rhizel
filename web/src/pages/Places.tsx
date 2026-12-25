@@ -314,7 +314,7 @@ export function Places() {
           <div className="today-head-actions">
             <button
               type="button"
-              className="square-button"
+              className="icon-button"
               aria-label={addLabel}
               onClick={() => (shelf ? setAddingProduct(true) : setAdding(true))}
             >

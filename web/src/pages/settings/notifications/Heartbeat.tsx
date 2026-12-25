@@ -74,15 +74,7 @@ function HeartbeatSheet({ hb, tz, onClose }: { hb: HeartbeatView; tz: string; on
       sub={hb.host ? <HeartbeatStatus hb={hb} tz={tz} /> : undefined}
       onClose={onClose}
       footer={
-        <div className="sheet-buttons">
-          <button
-            type="button"
-            className="button-soft"
-            disabled={!hb.host || ping.isPending}
-            onClick={() => ping.mutate(undefined, { onSuccess: () => toast.show(T.pinged), onError: fail })}
-          >
-            {T.pingNow}
-          </button>
+        <div className="actions">
           <button
             type="button"
             className="button-primary"
@@ -90,6 +82,14 @@ function HeartbeatSheet({ hb, tz, onClose }: { hb: HeartbeatView; tz: string; on
             onClick={submit}
           >
             {strings.actions.save}
+          </button>
+          <button
+            type="button"
+            className="button-soft"
+            disabled={!hb.host || ping.isPending}
+            onClick={() => ping.mutate(undefined, { onSuccess: () => toast.show(T.pinged), onError: fail })}
+          >
+            {T.pingNow}
           </button>
         </div>
       }

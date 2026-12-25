@@ -5,6 +5,9 @@ import { useGallery } from "../../api/galleryQueries";
 import { useOnline } from "../../offline/online";
 import { strings } from "../../strings";
 import { PhotoInput } from "../PhotoInput";
+import { Button } from "../parts/Button";
+import { PhotoTile } from "../parts/Photo";
+import { Section } from "../parts/Section";
 import { loadErrorText } from "../SaveForm";
 import { Sheet } from "../Sheet";
 import { Skeleton } from "../Skeleton";
@@ -32,13 +35,10 @@ export function GuidePhotoSheet({
 }) {
   const online = useOnline();
   return (
-    <Sheet open={open} title={S.photoTitle} closeLabel={strings.actions.close} onClose={onClose}>
+    <Sheet open={open} title={S.photoTitle} onClose={onClose}>
       {open && (
         <div className="stack" tabIndex={-1} data-autofocus>
-          <section className="stack-tight" aria-label={S.photoNew}>
-            <div className="section-h">
-              <h2>{S.photoNew}</h2>
-            </div>
+          <Section title={S.photoNew}>
             {!online ? (
               <p className="muted small">{strings.offline.needsConnection}</p>
             ) : canAdd ? (
@@ -46,7 +46,7 @@ export function GuidePhotoSheet({
             ) : (
               <p className="muted small">{S.photoNeedsTitle}</p>
             )}
-          </section>
+          </Section>
           <YourPhotos guideId={guideId} onPick={onPick} />
         </div>
       )}
@@ -65,10 +65,7 @@ function YourPhotos({ guideId, onPick }: { guideId: string | null; onPick: (p: P
   const photos = [...(own.data ?? []), ...(rest.data?.pages.flatMap((p) => p.photos) ?? [])];
   const error = rest.error ?? own.error;
   return (
-    <section className="stack-tight" aria-label={S.photoYours}>
-      <div className="section-h">
-        <h2>{S.photoYours}</h2>
-      </div>
+    <Section title={S.photoYours}>
       {rest.isPending && <Skeleton kind="rows" rows={2} />}
       {error && (
         <p className="form-error" role="alert">
@@ -78,27 +75,19 @@ function YourPhotos({ guideId, onPick }: { guideId: string | null; onPick: (p: P
       {rest.data && !photos.length && <p className="muted small">{S.photoNone}</p>}
       <div className="gallery-grid">
         {photos.map((p) => (
-          <button
+          <PhotoTile
             key={p.id}
-            type="button"
-            className="gallery-tile"
-            aria-label={p.caption ?? strings.photos.tile(relTime(p.taken_at))}
+            src={p.thumb_url}
+            label={p.caption ?? strings.photos.tile(relTime(p.taken_at))}
             onClick={() => onPick(p)}
-          >
-            <img src={p.thumb_url} alt="" loading="lazy" />
-          </button>
+          />
         ))}
       </div>
       {rest.hasNextPage && (
-        <button
-          type="button"
-          className="button-soft"
-          disabled={rest.isFetchingNextPage}
-          onClick={() => void rest.fetchNextPage()}
-        >
+        <Button disabled={rest.isFetchingNextPage} onClick={() => void rest.fetchNextPage()}>
           {strings.gallery.showOlder}
-        </button>
+        </Button>
       )}
-    </section>
+    </Section>
   );
 }

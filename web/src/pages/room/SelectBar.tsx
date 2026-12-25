@@ -11,11 +11,11 @@ export function SelectBar({ count, onCancel, onMove }: Props) {
       <b className="tabular select-bar-count" aria-live="polite">
         {strings.areas.selected(count)}
       </b>
-      <button type="button" className="button-soft" onClick={onCancel}>
-        {strings.actions.cancel}
-      </button>
       <button type="button" className="button-main" disabled={count === 0 || !online} onClick={onMove}>
         {strings.areas.move}
+      </button>
+      <button type="button" className="button-soft" onClick={onCancel}>
+        {strings.actions.cancel}
       </button>
       {!online && <p className="muted small select-bar-note">{strings.offline.needsConnection}</p>}
     </div>

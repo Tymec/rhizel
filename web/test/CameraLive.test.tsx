@@ -278,7 +278,7 @@ describe("Watch live", () => {
     };
     await tap(S.watchLive);
     expect(await screen.findByText(S.noLive)).toBeInTheDocument();
-    expect(screen.getByText(S.noLive).parentElement).toHaveTextContent(`${S.noLive} ${S.stillWorks}`);
+    expect(screen.getByText(S.noLive).parentElement).toHaveTextContent(`${S.noLive}. ${S.stillWorks}.`);
     const before = polls();
     await tick();
     expect(polls()).toBeGreaterThan(before);
@@ -298,7 +298,7 @@ describe("Watch live", () => {
     refuse = () =>
       new Response(JSON.stringify({ error: { code: "busy", message: CAMERA_MESSAGES.liveFull } }), { status: 503 });
     await tap(S.watchLive);
-    expect(await screen.findByText(`${CAMERA_MESSAGES.liveFull}.`)).toBeInTheDocument();
+    expect(await screen.findByText(CAMERA_MESSAGES.liveFull)).toBeInTheDocument();
   });
 
   it("starts again by itself after a break, but not when it breaks at once", async () => {

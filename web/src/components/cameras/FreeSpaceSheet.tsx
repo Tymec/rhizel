@@ -21,13 +21,7 @@ export function FreeSpaceSheet({ id, name, onClose }: { id: string; name: string
   const [asking, setAsking] = useState<CameraSpaceAction | null>(null);
   const v = space.data;
   return (
-    <Sheet
-      open
-      title={S.freeUp}
-      sub={v ? `${name} · ${sizeText(v.bytes)}` : name}
-      closeLabel={strings.actions.close}
-      onClose={onClose}
-    >
+    <Sheet open title={S.freeUp} sub={v ? `${name} · ${sizeText(v.bytes)}` : name} onClose={onClose}>
       {free.data && (
         <p role="status">
           <b>{S.freed(free.data.pictures, sizeText(free.data.bytes))}</b>

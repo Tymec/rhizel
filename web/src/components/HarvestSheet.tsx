@@ -81,10 +81,7 @@ function HarvestDialog({
   };
 
   const footer = (
-    <div className="sheet-foot-split">
-      <button type="button" className="link-button" onClick={() => setEach(!each)}>
-        {each ? strings.harvest.weighTotal : strings.harvest.weighEach}
-      </button>
+    <div className="actions">
       <button
         type="button"
         className="button-main"
@@ -92,6 +89,9 @@ function HarvestDialog({
         onClick={save}
       >
         {each ? strings.harvest.saveFruits(fruits.length, total) : strings.harvest.save}
+      </button>
+      <button type="button" className="link-button" onClick={() => setEach(!each)}>
+        {each ? strings.harvest.weighTotal : strings.harvest.weighEach}
       </button>
     </div>
   );

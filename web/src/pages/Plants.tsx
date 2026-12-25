@@ -12,6 +12,7 @@ import { Icon } from "../components/icons";
 import { Badge, Card, EmptyBox, GroupHeader, Row } from "../components/kit";
 import { MoreButton } from "../components/MoreButton";
 import { PlantIcon } from "../components/PlantIcon";
+import { SearchField } from "../components/parts/Search";
 import { loadErrorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
 import { hasText, normalize, otherName } from "../search";
@@ -122,7 +123,7 @@ export function Plants() {
             <>
               <button
                 type="button"
-                className="square-button"
+                className="icon-button"
                 aria-label={strings.plants.addMenu}
                 aria-haspopup="dialog"
                 onClick={() => setAddMenu(true)}
@@ -136,27 +137,12 @@ export function Plants() {
         </div>
       </header>
       <div className="plants-toolbar">
-        <div className="search-field">
-          <Icon name="search" size={17} />
-          <input
-            type="search"
-            className="search-input"
-            placeholder={strings.plants.search}
-            aria-label={strings.plants.search}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          {query && (
-            <button
-              type="button"
-              className="icon-button search-clear"
-              aria-label={strings.actions.close}
-              onClick={() => setQuery("")}
-            >
-              <Icon name="close" size={15} />
-            </button>
-          )}
-        </div>
+        <SearchField
+          label={strings.plants.search}
+          placeholder={strings.plants.search}
+          value={query}
+          onChange={setQuery}
+        />
       </div>
       {plants.error && <p className="form-error">{loadErrorText(plants.error)}</p>}
       {!ready && !plants.error && <Skeleton kind="rows" rows={4} />}

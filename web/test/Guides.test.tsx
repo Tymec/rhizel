@@ -72,12 +72,12 @@ describe("a guide's text", () => {
     expect(container.querySelector("img, script")).toBeNull();
     expect(container.querySelectorAll('a[href^="javascript"]')).toHaveLength(0);
     expect(screen.getByRole("link", { name: "good" })).toHaveAttribute("rel", "noopener noreferrer");
-    expect(screen.getByText("Only your own photos are shown here.")).toBeInTheDocument();
+    expect(screen.getByText("Only your own photos are shown here")).toBeInTheDocument();
   });
 
   it("says when a photo is gone", () => {
     doc("![leaf](photo:11111111-1111-4111-8111-111111111111)");
-    expect(screen.getByText("This photo is no longer here.")).toBeInTheDocument();
+    expect(screen.getByText("This photo is no longer here")).toBeInTheDocument();
   });
 
   it("sets If lines apart", () => {
@@ -95,16 +95,16 @@ describe("the guide page", () => {
     expect(await screen.findByText(/For Kitchen · changed .* by your assistant/)).toBeInTheDocument();
   });
 
-  it("offers to point it elsewhere when the thing is gone, and deletes after asking", async () => {
+  it("offers to point it elsewhere when the thing is gone, and removes after asking", async () => {
     const calls = mockApi({
       "GET /api/guides/g1": view({ covers: { ...room, name: null } }),
       "DELETE /api/guides/g1": { deleted: true },
     });
     const { router } = page();
     expect(await screen.findByRole("link", { name: "Point it at something else" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Delete guide" }));
-    expect(screen.getByText(/photos taken for it are deleted/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove guide" }));
+    expect(screen.getByText(/photos taken for it go too/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/guides"));
     expect(calls.some((c) => c.method === "DELETE")).toBe(true);
   });
@@ -320,7 +320,7 @@ describe("the Guides list", () => {
     await userEvent.type(await screen.findByRole("searchbox"), "x");
     expect(await screen.findByRole("alert")).toHaveTextContent(/didn't load/);
     expect(screen.queryByRole("link", { name: /Watering/ })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await userEvent.click(screen.getByRole("button", { name: "Clear" }));
     expect(await screen.findByRole("link", { name: /Watering/ })).toBeInTheDocument();
   });
 

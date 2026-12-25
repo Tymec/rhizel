@@ -61,7 +61,7 @@
 .cam-live {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s8);
 }
 
 .cam-live i {
@@ -74,16 +74,11 @@
 /* What the picture on a camera's own page is, under it. */
 .cam-foot {
   margin: 0;
-  padding: 10px 14px;
+  padding: var(--s12) var(--s16);
 }
 
 .cam-foot b {
   color: var(--text);
-}
-
-.cam-watch {
-  width: 100%;
-  justify-content: center;
 }
 
 .cam-state {
@@ -130,8 +125,7 @@
 }
 
 .cam-save,
-.cam-help,
-.cam-kept .link-button {
+.cam-help {
   min-height: var(--tap);
 }
 
@@ -151,12 +145,6 @@
 .cam-card-pad {
   margin: 0;
   padding: 12px 14px;
-}
-
-@media (pointer: coarse), (max-width: 899px) {
-  .sheet .cam-targets .chip-button {
-    min-height: var(--tap);
-  }
 }
 
 .cam-pad {
@@ -381,19 +369,6 @@
   border-top: 0;
 }
 
-/* The ways out of a storage notice, and Cancel beside Delete. */
-.notice-warn .row-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.notice-warn .row-actions > * {
-  flex: 1 1 0;
-  width: auto;
-  max-width: 200px;
-}
-
 /* In a card the switch is one of its rows, not a tile of its own. */
 .cam-options > .switch-row {
   border-width: 1px 0 0;
@@ -457,12 +432,6 @@
 .cam-custom p {
   width: 100%;
   margin: 0;
-}
-
-.cam-custom .button-soft,
-.cam-own .button-soft,
-.cam-own .link-button {
-  min-height: var(--tap);
 }
 
 .cam-own {

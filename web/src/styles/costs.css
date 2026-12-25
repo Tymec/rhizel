@@ -300,12 +300,8 @@
 .purchase-delete-wrap {
   padding-top: 4px;
 }
-.dialog .purchase-delete-wrap > .button-danger {
+.purchase-delete-wrap > .button-soft {
   width: auto;
-  min-height: 40px;
-  padding: 0 16px;
-  font-size: var(--fs-md);
-  border-radius: var(--r-md);
 }
 .purchase-h {
   margin: 0;
@@ -422,19 +418,9 @@
   font-weight: 800;
 }
 .purchase-tot {
-  margin-right: auto;
   font-size: var(--fs-lg);
   font-weight: 800;
-}
-.dialog .sheet-foot:has(> .purchase-tot) {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.dialog .sheet-foot:has(> .purchase-tot) > button {
-  width: auto;
-  min-height: 46px;
-  padding: 0 20px;
+  margin-left: auto;
 }
 .purchase-table-wrap {
   border: 1px solid var(--edge);
@@ -449,11 +435,6 @@
 .purchase-table th {
   padding: 10px 12px;
   text-align: left;
-  font-size: var(--fs-xs);
-  font-weight: 800;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   background: var(--surface-2);
   border-bottom: 1px solid var(--line);
 }
@@ -540,18 +521,6 @@
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-}
-.purchase-line-acts {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 10px;
-}
-.purchase-line-acts > button {
-  white-space: nowrap;
-  padding: 0 18px;
-}
-.purchase-remove {
-  color: var(--danger);
 }
 .share-rows {
   display: grid;
@@ -911,7 +880,6 @@
   border: 1px solid var(--edge);
   border-radius: var(--r-sheet);
   background: var(--surface);
-  box-shadow: var(--dialog-shadow);
 }
 .receipt-pane .sheet-title {
   font-size: var(--fs-xl);
@@ -935,46 +903,6 @@
   margin: 0 -26px -22px;
   padding: 16px 26px;
   border-top: 1px solid var(--edge);
-}
-.receipt-confirm {
-  display: grid;
-  gap: 10px;
-  width: 100%;
-}
-.receipt-confirm-ask {
-  margin: 0;
-}
-.receipt-confirm-acts {
-  display: grid;
-  gap: 10px;
-}
-.dialog .sheet-foot .receipt-confirm {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.dialog .sheet-foot .receipt-confirm-acts {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: none;
-}
-.receipt-pane .sheet-foot .receipt-confirm-acts {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-}
-.receipt-pane .sheet-foot .button-main,
-.receipt-pane .sheet-foot .button-soft,
-.receipt-pane .sheet-foot .button-danger,
-.dialog .sheet-foot .receipt-confirm-acts .button-danger {
-  width: auto;
-  min-height: 44px;
-  padding: 0 20px;
-  font-size: var(--fs-base);
-  border-radius: var(--r-md);
 }
 @media (min-width: 1200px) {
   body.receipt-side {
@@ -1008,7 +936,6 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
 }
 .costs-note {
   margin: 0;
@@ -1016,11 +943,6 @@
 /* A link under a note lines its words up with the note; the chip is a full touch target on a phone. */
 .costs-place > .link-button:first-child {
   margin-left: -8px;
-}
-@media (pointer: coarse) {
-  .costs-place .chip-button {
-    min-height: var(--tap);
-  }
 }
 .cost-amount {
   display: grid;

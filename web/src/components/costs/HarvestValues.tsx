@@ -25,7 +25,7 @@ export function HarvestValues({ plantId, species }: { plantId: string; species: 
         ))}
       </ul>
       {v.byKg && v.kgNow !== null && (
-        <p className="muted small money-note">
+        <p className="muted small">
           {H.valuedAt(formatUnitPrice(v.kgNow, currency), species.common.toLocaleLowerCase())}{" "}
           <Link to={`/settings/species/${species.id}`}>{H.change}</Link>
         </p>

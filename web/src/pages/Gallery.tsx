@@ -6,6 +6,7 @@ import { filterFromParams, filterToSearch, type GalleryFilter, useGallery } from
 import { TimelapsesSection } from "../components/cameras/TimelapsesSection";
 import { Icon } from "../components/icons";
 import { Card, TopBar } from "../components/kit";
+import { PhotoTile } from "../components/parts/Photo";
 import { GalleryPicker } from "../components/photos/GalleryPicker";
 import { PhotoViewerSheet } from "../components/photos/PhotoViewerSheet";
 import { loadErrorText } from "../components/SaveForm";
@@ -121,15 +122,12 @@ export function Gallery() {
             <h2 className="step-h tabular">{T.month(label, counts[m.ym] ?? m.photos.length)}</h2>
             <div className="gallery-grid">
               {m.photos.map((p) => (
-                <button
+                <PhotoTile
                   key={p.id}
-                  type="button"
-                  className="gallery-tile"
-                  aria-label={p.caption ?? P.tile(relTime(p.taken_at))}
+                  src={p.thumb_url}
+                  label={p.caption ?? P.tile(relTime(p.taken_at))}
                   onClick={() => setViewing(p)}
-                >
-                  <img src={p.thumb_url} alt="" loading="lazy" />
-                </button>
+                />
               ))}
             </div>
           </section>

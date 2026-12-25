@@ -184,29 +184,26 @@ describe("A wish's sheet", () => {
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
 
-  it("puts Open link and Add as plant above Edit and Remove on a phone", async () => {
+  it.each([
+    ["phone", false],
+    ["wide screen", true],
+  ])("puts Add as plant first, then the rest, Remove last on a %s", async (_, w) => {
+    setWide(w);
     setup();
     tab();
     await userEvent.click(await screen.findByText("Little Miss Figgy"));
     const dialog = screen.getByRole("dialog");
-    const order = [...dialog.querySelectorAll(".wish-action")].map((e) => e.textContent);
-    expect(order).toEqual([S.openLink, S.gotIt.plant, S.edit, S.remove]);
+    const order = [...dialog.querySelectorAll(".sheet-foot :is(a, button)")].map((e) => e.textContent);
+    expect(order).toEqual([S.gotIt.plant, S.edit, S.openLink, S.remove]);
+    // Red is only for the button that removes it, not the one that asks.
     expect(within(dialog).getByRole("button", { name: S.remove })).not.toHaveClass("button-danger");
     expect(dialog.querySelectorAll(".wish-kv").length).toBe(3);
   });
 
-  it("puts Remove on the left and Edit, Add as plant on the right on a wide screen", async () => {
-    setWide(true);
+  it("shows a waiting wish's month first", async () => {
     setup();
     tab();
     await userEvent.click(await screen.findByText("Mara des Bois"));
-    const row = screen.getByRole("dialog").querySelector(".wish-actions-row")!;
-    expect([...row.querySelectorAll(".wish-action")].map((e) => e.textContent)).toEqual([
-      S.remove,
-      S.edit,
-      S.gotIt.plant,
-    ]);
-    // A waiting wish shows its month first.
     expect(screen.getByRole("dialog").querySelector(".wish-kv dt")).toHaveTextContent(S.details.from);
   });
 
@@ -369,13 +366,13 @@ describe("Editing a wish", () => {
     );
   });
 
-  it("Cancel on Edit goes back to the wish's sheet", async () => {
+  it("closing Edit goes back to the wish's sheet", async () => {
     setup();
     tab();
     await userEvent.click(await screen.findByText("Little Miss Figgy"));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: S.edit }));
     expect(screen.getByRole("dialog", { name: S.editTitle })).toBeInTheDocument();
-    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: strings.actions.cancel }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: strings.actions.close }));
     expect(await screen.findByRole("dialog", { name: "Little Miss Figgy" })).toBeInTheDocument();
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: S.edit }));
     await userEvent.keyboard("{Escape}");
@@ -432,7 +429,7 @@ describe("Editing a wish", () => {
     const confirm = within(dialog).getByRole("button", { name: S.removeConfirm });
     expect(confirm).toHaveFocus();
     await userEvent.click(
-      within(confirm.closest(".wish-confirm-foot") as HTMLElement).getByRole("button", {
+      within(confirm.closest(".actions") as HTMLElement).getByRole("button", {
         name: strings.actions.cancel,
       }),
     );

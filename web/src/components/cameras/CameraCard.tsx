@@ -6,6 +6,7 @@ import { useOnline } from "../../offline/online";
 import { strings } from "../../strings";
 import { Icon } from "../icons";
 import { Card } from "../kit";
+import { Button } from "../parts/Button";
 import { errorText } from "../SaveForm";
 import { FullView } from "./FullView";
 import { LivePicture } from "./LivePicture";
@@ -28,8 +29,8 @@ const seesLine = (camera: EquipmentView, names: string[]) => {
 function LiveFoot({ video, pace, pictures }: { video: LiveVideo; pace: string | null; pictures: boolean }) {
   const failed = video.failed && (
     <>
-      <b>{video.reason ? `${video.reason}.` : S.noLive}</b>
-      {pictures && ` ${S.stillWorks}`}
+      <b>{video.reason ?? S.noLive}</b>
+      {pictures && `. ${S.stillWorks}.`}
     </>
   );
   const text = video.on ? S.livePlaying : failed || pace;
@@ -224,14 +225,9 @@ export function CameraCard({
         )}
       </Card>
       {liveUrl && (
-        <button
-          type="button"
-          className="button-outline cam-watch"
-          disabled={!online && !video.on}
-          onClick={video.on ? video.stop : video.start}
-        >
+        <Button disabled={!online && !video.on} onClick={video.on ? video.stop : video.start}>
           {video.on ? S.stopLive : video.failed ? strings.actions.tryAgain : S.watchLive}
-        </button>
+        </Button>
       )}
       <FullView open={full} camera={camera} sees={sees} target={target} video={video} onClose={() => setFull(false)} />
       {saving && (

@@ -26,6 +26,7 @@ import { Money } from "./settings/Money";
 import { Nodes } from "./settings/Nodes";
 import { Notifications } from "./settings/Notifications";
 import { Password } from "./settings/Password";
+import { StyleGuide } from "./settings/StyleGuide";
 
 export type SettingsSection =
   | "general"
@@ -178,7 +179,13 @@ export function SettingsSideNav({ current }: { current: SettingsSection }) {
  * Settings is a list of sections. Phone: the grouped list, and each section its own page with a back link.
  * Wide: the Linear-style SettingsSideNav in the sidebar slot, and the active section centred beside it.
  */
-export function Settings({ section, page }: { section?: SettingsSection; page?: "changelog" | "feedback" }) {
+export function Settings({
+  section,
+  page,
+}: {
+  section?: SettingsSection;
+  page?: "changelog" | "feedback" | "style-guide";
+}) {
   const wide = useWide();
   const collapsed = useNavCollapsed();
   const inShell = useContext(SettingsNavInShell);
@@ -196,6 +203,15 @@ export function Settings({ section, page }: { section?: SettingsSection; page?: 
       </SectionPage>
     ) : page === "feedback" ? (
       <FeedbackPage />
+    ) : page === "style-guide" ? (
+      <SectionPage
+        title={strings.styleGuide.title}
+        backTo="/settings/developer"
+        backLabel={strings.settings.sections.developer}
+        showHeadingOnWide
+      >
+        <StyleGuide />
+      </SectionPage>
     ) : null;
   if (wide) {
     const content = <div className="settings-shell">{body ?? <Section name={current} />}</div>;

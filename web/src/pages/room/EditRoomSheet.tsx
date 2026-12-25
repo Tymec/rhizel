@@ -29,14 +29,7 @@ function EditRoomForm({ onClose, locationId, name, aliases }: Omit<Props, "open"
       }}
       onSaved={onClose}
       renderLayout={(body, footer) => (
-        <Sheet
-          open
-          title={strings.roomPage.editRoom}
-          sub={name}
-          closeLabel={strings.actions.cancel}
-          onClose={onClose}
-          footer={footer}
-        >
+        <Sheet open title={strings.roomPage.editRoom} sub={name} onClose={onClose} footer={footer}>
           {body}
         </Sheet>
       )}

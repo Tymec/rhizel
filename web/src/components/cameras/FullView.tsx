@@ -45,7 +45,7 @@ function Full({ camera, sees, target, video, onClose }: Props) {
     ? S.offline
     : !stale
       ? video?.failed
-        ? `${video.reason ? `${video.reason}.` : S.noLive} ${S.stillWorks}`
+        ? `${video.reason ?? S.noLive}. ${S.stillWorks}.`
         : null
       : live.isError
         ? S.failed
@@ -88,7 +88,6 @@ function Full({ camera, sees, target, video, onClose }: Props) {
               : picture.frame &&
                 `${stale || !picture.frame.current ? "" : `${S.cardNow} · `}${S.time(picture.frame.at)}`
         }
-        closeLabel={strings.actions.close}
         onClose={onClose}
       >
         <div className={stale ? "cam-full-picture cam-dim" : "cam-full-picture"}>

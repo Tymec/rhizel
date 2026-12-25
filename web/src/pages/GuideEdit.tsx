@@ -8,7 +8,7 @@ import {
   type Photo,
 } from "@rhizel/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useBlocker, useNavigate, useParams, useSearchParams } from "react-router";
 import { ApiRequestError, apiFetch } from "../api/client";
 import { guideKey, useGuide } from "../api/guideQueries";
@@ -20,8 +20,11 @@ import { LazyGuideDoc } from "../components/guides/LazyGuideDoc";
 import { coversLabel, forLine } from "../components/guides/words";
 import { Icon } from "../components/icons";
 import { Card, Row, Segmented, TopBar } from "../components/kit";
+import { Button } from "../components/parts/Button";
+import { Confirm } from "../components/parts/Confirm";
+import { Section } from "../components/parts/Section";
+import { WritingBox } from "../components/parts/Writing";
 import { errorText, loadErrorText } from "../components/SaveForm";
-import { Sheet } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { useOnline } from "../offline/online";
 import { strings } from "../strings";
@@ -257,27 +260,19 @@ function Editor({ initial, covers }: { initial: GuideView | null; covers?: Cover
   const cancelTo = savedId ? `/guides/${savedId}` : "/guides";
   const actions = (
     <span className="guide-actions">
-      {wide && (
-        <button type="button" className="button-outline" onClick={() => void navigate(cancelTo)}>
-          {S.cancel}
-        </button>
-      )}
-      <button
-        type="button"
-        className="button-primary"
-        disabled={!online || saving || !ready}
-        onClick={() => void save()}
-      >
+      {wide && <Button onClick={() => void navigate(cancelTo)}>{strings.actions.cancel}</Button>}
+      <Button look="main" disabled={!online || saving || !ready} onClick={() => void save()}>
         {saving ? strings.actions.saving : error ? strings.actions.tryAgain : strings.actions.save}
-      </button>
+      </Button>
     </span>
   );
 
-  const tools: { tool: Tool; label: string; text: ReactNode }[] = [
-    { tool: "heading", label: S.heading, text: "H" },
-    { tool: "bold", label: S.bold, text: "B" },
-    { tool: "list", label: S.list, text: <Icon name="list" size={20} /> },
-    { tool: "if", label: S.ifThen, text: "If →" },
+  const tools = [
+    { label: S.heading, face: "H", onClick: () => tool("heading") },
+    { label: S.bold, face: "B", onClick: () => tool("bold") },
+    { label: S.list, face: <Icon name="list" size={20} />, onClick: () => tool("list") },
+    { label: S.ifThen, face: "If →", onClick: () => tool("if") },
+    { label: S.photo, face: <Icon name="photo" size={20} />, onClick: () => setPicking("photo") },
   ];
   const fields = (
     <>
@@ -288,10 +283,10 @@ function Editor({ initial, covers }: { initial: GuideView | null; covers?: Cover
         value={form.title}
         onChange={(title) => setForm({ title })}
       />
-      <Card className="guide-covers">
+      <Card>
         <Row
           title={<span className="field-req">{S.fieldCovers}</span>}
-          side={<span className="muted ellipsis">{form.covers ? coversLabel(form.covers) : S.pickCovers}</span>}
+          sub={form.covers ? coversLabel(form.covers) : S.pickCovers}
           chevron
           onClick={() => setPicking("covers")}
         />
@@ -299,26 +294,15 @@ function Editor({ initial, covers }: { initial: GuideView | null; covers?: Cover
     </>
   );
   const box = (
-    <Card>
-      <div className="guide-tools" role="toolbar" aria-label={S.tools}>
-        {tools.map((t) => (
-          <button key={t.tool} type="button" aria-label={t.label} title={t.label} onClick={() => tool(t.tool)}>
-            {t.text}
-          </button>
-        ))}
-        <button type="button" aria-label={S.photo} title={S.photo} onClick={() => setPicking("photo")}>
-          <Icon name="photo" size={20} />
-        </button>
-      </div>
-      <textarea
-        ref={area}
-        className="guide-source"
-        aria-label={S.text}
-        maxLength={GUIDE_BODY_MAX}
-        value={form.body}
-        onChange={(e) => setForm({ body: e.target.value })}
-      />
-    </Card>
+    <WritingBox
+      box={area}
+      label={S.text}
+      toolsLabel={S.tools}
+      tools={tools}
+      maxLength={GUIDE_BODY_MAX}
+      value={form.body}
+      onChange={(body) => setForm({ body })}
+    />
   );
   const preview = (
     <article className="guide-page">
@@ -336,26 +320,24 @@ function Editor({ initial, covers }: { initial: GuideView | null; covers?: Cover
     <section className={wide ? "page stack guide-writing guide-edit" : "page page-narrow stack guide-writing"}>
       <TopBar
         backTo={cancelTo}
-        backLabel={wide ? (saved.current?.title ?? S.title) : S.cancel}
+        backLabel={wide ? (saved.current?.title ?? S.title) : strings.actions.cancel}
         title={initial ? S.edit : S.newTitle}
         menu={actions}
       />
       <h1 className="visually-hidden">{initial ? S.editTitle : S.newTitle}</h1>
       {theirs && (
-        <div className="notice-warn stack-tight guide-conflict" role="alert">
+        <div className="notice-warn stack-tight" role="alert">
           <b>{S.conflict}</b>
           <details className="disclosure">
             <summary className="small">{S.theirs}</summary>
             <h2 className="guide-preview-title">{theirs.title}</h2>
             <LazyGuideDoc body={theirs.body} photos={theirs.photos} name={theirs.title} />
           </details>
-          <div className="row-actions">
-            <button type="button" className="button-soft" onClick={takeTheirs}>
-              {S.useTheirs}
-            </button>
-            <button type="button" className="button-danger" disabled={!online || saving} onClick={keepMine}>
+          <div className="actions">
+            <Button look="danger" disabled={!online || saving} onClick={keepMine}>
               {S.keepMine}
-            </button>
+            </Button>
+            <Button onClick={takeTheirs}>{S.useTheirs}</Button>
           </div>
         </div>
       )}
@@ -371,12 +353,7 @@ function Editor({ initial, covers }: { initial: GuideView | null; covers?: Cover
             {fields}
             {box}
           </div>
-          <section className="stack-tight" aria-label={S.preview}>
-            <div className="section-h">
-              <h2>{S.preview}</h2>
-            </div>
-            {preview}
-          </section>
+          <Section title={S.preview}>{preview}</Section>
         </div>
       ) : (
         <>
@@ -413,23 +390,15 @@ function Editor({ initial, covers }: { initial: GuideView | null; covers?: Cover
         }}
         onClose={() => setPicking(null)}
       />
-      <Sheet
-        open={blocker.state === "blocked"}
-        title={S.leaveTitle}
-        onClose={() => blocker.reset?.()}
-        footer={
-          <div className="sheet-buttons">
-            <button type="button" className="button-soft" onClick={() => blocker.reset?.()}>
-              {S.stay}
-            </button>
-            <button type="button" className="button-danger" onClick={() => blocker.proceed?.()}>
-              {S.leave}
-            </button>
-          </div>
-        }
-      >
-        <p>{S.leaveText}</p>
-      </Sheet>
+      {blocker.state === "blocked" && (
+        <Confirm
+          title={S.leaveTitle}
+          text={S.leaveText}
+          ok={S.leave}
+          onOk={() => blocker.proceed?.()}
+          onClose={() => blocker.reset?.()}
+        />
+      )}
     </section>
   );
 }

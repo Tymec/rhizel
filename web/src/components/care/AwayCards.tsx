@@ -53,7 +53,7 @@ export function useAwayToday(tasks: TaskView[] | undefined, seen: number, settin
     <Card pad className="stack-tight">
       <h2>{T.cardTitle(shortDay(span!.until))}</h2>
       <p className="muted small">{T.cardText}</p>
-      <div className="form-actions">
+      <div className="actions">
         <button
           type="button"
           className="button-soft"
@@ -68,7 +68,7 @@ export function useAwayToday(tasks: TaskView[] | undefined, seen: number, settin
     <Card pad className="stack-tight">
       <h2>{welcome ? T.welcomeTitle : T.late(late.length)}</h2>
       {welcome && <p className="muted small">{T.cameDue(cameDue)}</p>}
-      <div className="form-actions">
+      <div className="actions">
         <button type="button" className="button-primary" onClick={() => setCatching(true)}>
           {strings.catchUp.title}
         </button>

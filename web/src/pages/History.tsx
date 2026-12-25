@@ -210,13 +210,7 @@ export function EntrySheet({
     const [y, m, d] = day.split("-").map(Number) as [number, number, number];
     const date = `${d} ${strings.dates.monthsShort[m - 1]} ${y}`;
     return (
-      <Sheet
-        open
-        title={eventText(event)}
-        sub={[plant.data?.name, date].filter(Boolean).join(" · ")}
-        onClose={close}
-        closeLabel={strings.actions.close}
-      >
+      <Sheet open title={eventText(event)} sub={[plant.data?.name, date].filter(Boolean).join(" · ")} onClose={close}>
         {del.error && (
           <p className="form-error" role="alert">
             {errorText(del.error)}
@@ -251,7 +245,6 @@ export function EntrySheet({
       }
       sub={event ? relTime(event.time) : undefined}
       onClose={close}
-      closeLabel={editing ? strings.actions.cancel : strings.actions.close}
     >
       {event?.kind === "photo" && (
         <PhotoViewer
@@ -313,7 +306,7 @@ export function EntrySheet({
                   {errorText(del.error)}
                 </p>
               )}
-              <div className="entry-foot">
+              <div className="stack-tight">
                 <p className="muted small">
                   {event.kind === "journal" ? strings.history.deleteNoteHint : strings.history.deleteHint}
                 </p>
