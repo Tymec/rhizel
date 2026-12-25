@@ -48,6 +48,7 @@ class Video {
   }
   frame = (jpeg = "jpeg") => act(async () => this.out.enqueue(bytes(part(jpeg))));
   end = () => act(async () => this.out.close());
+  breakOff = () => act(async () => this.out.error(new TypeError("network error")));
 }
 
 let videos: Video[] = [];
@@ -282,6 +283,37 @@ describe("Watch live", () => {
     expect(await screen.findByText(S.noLive)).toBeInTheDocument();
     await tick(10_000);
     expect(videos).toHaveLength(2);
+  });
+
+  it("goes on by itself after a restart behind a proxy", async () => {
+    await playing();
+    await tick(11_000);
+    let asked = 0;
+    refuse = () => {
+      asked++;
+      return new Response("<h1>Bad gateway</h1>", { status: 502 });
+    };
+    await videos[0]!.end();
+    await tick(1100);
+    await tick(5100);
+    expect(asked).toBe(2);
+    expect(screen.queryByText(S.noLive)).toBeNull();
+    refuse = null;
+    await tick(5100);
+    await waitFor(() => expect(videos).toHaveLength(2));
+    await videos[1]!.frame();
+    expect(await screen.findByText(S.live)).toBeInTheDocument();
+  });
+
+  it("tries once more when the connection breaks early", async () => {
+    await playing();
+    await videos[0]!.breakOff();
+    await tick(1100);
+    await waitFor(() => expect(videos).toHaveLength(2));
+    expect(screen.queryByText(S.noLive)).toBeNull();
+    await videos[1]!.frame();
+    await videos[1]!.breakOff();
+    expect(await screen.findByText(S.noLive)).toBeInTheDocument();
   });
 
   it("doesn't call a frozen picture live", async () => {

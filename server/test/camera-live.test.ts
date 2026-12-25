@@ -2,7 +2,7 @@ import type { ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { CameraDetail, EquipmentView } from "@rhizel/shared";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { MAX_VIEWERS, Viewer } from "../src/cameras/video.js";
+import { LiveVideo, MAX_VIEWERS, Viewer } from "../src/cameras/video.js";
 import { type FakeCamera, fakeCamera, picture, testNet } from "./cameraHelpers.js";
 import { careApi } from "./careHelpers.js";
 import { makeTestApp, TEST_PASSWORD, type TestApp } from "./helpers.js";
@@ -462,3 +462,11 @@ it("doesn't hold a shutdown", async () => {
   expect(await a.ended()).toBe(true);
   await closed;
 }, 10_000);
+
+it("opens no camera connection once it shuts down", async () => {
+  const video = new LiveVideo();
+  video.endAll();
+  const play = vi.fn();
+  await expect(video.watch("id", "key", play, {} as Viewer)).rejects.toMatchObject({ statusCode: 503 });
+  expect(play).not.toHaveBeenCalled();
+});

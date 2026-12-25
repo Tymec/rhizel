@@ -103,9 +103,11 @@ type Stream = {
 export class LiveVideo {
   /** By `key`: which camera, address and login. */
   private readonly streams = new Map<string, Stream>();
+  private closed = false;
 
   /** Adds a viewer; resolves once there is a picture for it, rejects with why there is none. */
   async watch(id: string, key: string, play: Play, viewer: Viewer): Promise<void> {
+    if (this.closed) throw new HttpError(503, "internal", "Rhizel is restarting");
     const watching = [...this.streams.values()].reduce((n, s) => n + s.viewers.size, 0);
     if (watching >= MAX_VIEWERS) throw new HttpError(503, "busy", CAMERA_MESSAGES.liveFull);
     const stream = this.streams.get(key) ?? this.open(id, key, play);
@@ -156,7 +158,9 @@ export class LiveVideo {
     for (const stream of [...this.streams.values()]) if (stream.id === id && stream.key !== except) this.close(stream);
   }
 
+  /** Ends every video for good: one asked for during a shutdown would hold it up. */
   endAll() {
+    this.closed = true;
     for (const stream of [...this.streams.values()]) this.close(stream);
   }
 }
