@@ -28,11 +28,11 @@ const raw = (prop: string, ok: RegExp) =>
   );
 
 describe("stylesheet tokens", () => {
-  it("every font-size is a --fs token", () => {
-    expect(raw("font-size", /^(var\(--fs-[a-z0-9]+\)|inherit|[0-9.]+em)$/)).toEqual([]);
+  it("every font-size is a text token", () => {
+    expect(raw("font-size", /^(var\(--(fs-[a-z0-9]+|t[0-9]+)\)|inherit|[0-9.]+em)$/)).toEqual([]);
   });
 
   it("every border-radius is a radius token", () => {
-    expect(raw("border-radius", /^(var\(--(r-[a-z]+|radius|radius-tile)\)|0|50%|inherit)$/)).toEqual([]);
+    expect(raw("border-radius", /^(var\(--(r-[a-z]+|r[0-9]+|radius|radius-tile)\)|0|50%|inherit)$/)).toEqual([]);
   });
 });
