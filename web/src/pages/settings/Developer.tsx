@@ -6,7 +6,7 @@ import { type SimView, useAddSim, useRemoveSim, useSims } from "../../api/devQue
 import { useNodes } from "../../api/nodeQueries";
 import { SelectField } from "../../components/fields";
 import { Icon } from "../../components/icons";
-import { EmptyBox } from "../../components/kit";
+import { Card, EmptyBox, Row } from "../../components/kit";
 import { LiveDot } from "../../components/nodes/NodeRow";
 import { liveLine, nodeName } from "../../components/nodes/nodeWords";
 import { errorText, loadErrorText } from "../../components/SaveForm";
@@ -20,6 +20,7 @@ import { strings } from "../../strings";
 import { useWide } from "../../useWide";
 
 const D = strings.developer;
+const G = strings.styleGuide;
 
 /** The faults on a simulated node, in a few words: "water_temp = 50, ec silent". */
 function faults(s: SimView): string {
@@ -49,6 +50,9 @@ export function Developer() {
   return (
     <>
       <div className="stack-tight">
+        <Card>
+          <Row to="/settings/developer/style-guide" title={G.title} sub={G.sub} chevron />
+        </Card>
         <FeedbackSummaryCard />
         {!wide && (
           <button type="button" className="link-button settings-add dev-send-feedback" onClick={() => openFeedback()}>

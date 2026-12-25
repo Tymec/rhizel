@@ -5,7 +5,7 @@ import { Icon } from "./icons";
 export function PendingMark() {
   return (
     <span className="pending-mark">
-      <Icon name="pending" size={13} />
+      <Icon name="clock" size={13} />
       {strings.offline.waiting}
     </span>
   );

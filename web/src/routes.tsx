@@ -238,6 +238,7 @@ export const router = createBrowserRouter([
       { path: "/settings/species/new", element: <NewSpecies /> },
       { path: "/settings/species/:id", element: <SpeciesDetail /> },
       { path: "/settings/developer/feedback", element: <Settings section="developer" page="feedback" /> },
+      { path: "/settings/developer/style-guide", element: <Settings section="developer" page="style-guide" /> },
       { path: "/settings/developer/feedback/:id", element: <FeedbackDetailPage /> },
       { path: "/products/:id", element: <Product /> },
       { path: "/equipment/:id", element: <Equipment /> },
