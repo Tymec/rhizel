@@ -16,6 +16,7 @@ import { registerCostsTools } from "./tools/costs.js";
 import { registerExternalTools } from "./tools/external.js";
 import { registerFeedbackTools } from "./tools/feedback.js";
 import { registerGearTools } from "./tools/gear.js";
+import { registerGuideTools } from "./tools/guides.js";
 import { registerInventoryTools } from "./tools/inventory.js";
 import { registerLeakTestTool } from "./tools/leakTest.js";
 import { registerMoreTools } from "./tools/more.js";
@@ -52,6 +53,7 @@ Always send reason on a tool that changes something: one short sentence, for the
 Deleting, retiring and ending plants ask the grower in a form from Rhizel; never try to confirm for them.
 Something changed by mistake? undo takes back a change of the last 7 days (added, moved or ended plants, a stage, a batch's count, a graduation): get its entry id from recent_activity, history or get_batch. The grower confirms.
 The grower's wishlist holds plants and seeds they want. When they get one, add the packet or plants with wish_id, which marks it got.
+Care guides hold advice for a plant, kind, place or thing: before advising on a plant, read the guides that reach it (list_guides, get_guide) and say which one you used. Write or change one without asking first, and send reason.
 Feedback is the developer's notes on the app itself (list_feedback, get_feedback with its picture, mark_feedback_fixed); it isn't in Activity.
 Products on the shelf and equipment are found with find; amounts used are in ml, g or pieces.
 A room can have areas (a shelf, a windowsill); systems and vessels stand in one, plants follow them.
@@ -82,6 +84,7 @@ export function createMcpServer(deps: McpDeps): McpServer {
   registerConfirmedTools(server, deps);
   registerLeakTestTool(server, deps);
   registerWishTools(server, deps);
+  registerGuideTools(server, deps);
   registerFeedbackTools(server, deps);
   registerGearTools(server, deps);
   registerCostsTools(server, deps);

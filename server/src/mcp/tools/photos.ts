@@ -26,7 +26,7 @@ export function registerPhotoTools(server: McpServer, { db, config, photoTickets
     {
       title: "Add photo",
       description:
-        "Attach a photo file from the grower's computer to a plant, a seed batch, a system, a vessel, a piece of equipment, a node or a shelf product (exactly one id). The file isn't sent through this tool: the answer has a one-time upload link (10 minutes, one photo) and a ready curl command for that path. Run the command in sh, bash or zsh on the computer where the file is (Linux or macOS); it prints the stored photo, and running it again prints the same photo. Only works for an assistant that can run commands there, with curl 7.76 or later. The server keeps the full photo as the app does and stores no location or other metadata. Changing and deleting photos stay in the app.",
+        "Attach a photo file from the grower's computer to a plant, a seed batch, a system, a vessel, a piece of equipment, a node, a shelf product or a care guide (exactly one id; put a guide's photo into its text as ![caption](photo:<id>)). The file isn't sent through this tool: the answer has a one-time upload link (10 minutes, one photo) and a ready curl command for that path. Run the command in sh, bash or zsh on the computer where the file is (Linux or macOS); it prints the stored photo, and running it again prints the same photo. Only works for an assistant that can run commands there, with curl 7.76 or later. The server keeps the full photo as the app does and stores no location or other metadata. Changing and deleting photos stay in the app.",
       inputSchema: {
         path: z
           .string()
@@ -40,11 +40,12 @@ export function registerPhotoTools(server: McpServer, { db, config, photoTickets
         equipment_id: z.uuid().optional(),
         node_id: NodeIdSchema.optional(),
         product_id: z.uuid().optional(),
+        guide_id: z.uuid().optional(),
         caption: z.string().trim().max(500).optional(),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
-    ({ path, plant_id, batch_id, system_id, vessel_id, equipment_id, node_id, product_id, caption }) =>
+    ({ path, plant_id, batch_id, system_id, vessel_id, equipment_id, node_id, product_id, guide_id, caption }) =>
       run(async () => {
         const owners = (
           [
@@ -55,11 +56,12 @@ export function registerPhotoTools(server: McpServer, { db, config, photoTickets
             ["equipment", equipment_id],
             ["node", node_id],
             ["product", product_id],
+            ["guide", guide_id],
           ] as [PhotoOwnerType, string | undefined][]
         ).filter(([, id]) => id);
         if (owners.length !== 1)
           throw invalid(
-            "Give exactly one of plant_id, batch_id, system_id, vessel_id, equipment_id, node_id or product_id",
+            "Give exactly one of plant_id, batch_id, system_id, vessel_id, equipment_id, node_id, product_id or guide_id",
           );
         const [owner_type, owner_id] = owners[0] as [PhotoOwnerType, string];
         if (!ABSOLUTE.test(path))

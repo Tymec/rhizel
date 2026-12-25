@@ -396,6 +396,8 @@ export type LiveEvent =
       quality: string;
       t: number;
     }
+  /** A care guide was made, changed or deleted. */
+  | { type: "guide"; id: string }
   | {
       type: "alert";
       id: string;
