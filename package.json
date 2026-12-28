@@ -19,7 +19,7 @@
     "sim": "pnpm -s -F @rhizel/server exec tsx --env-file-if-exists=../.env --conditions=development src/scripts/sim/cli.ts"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.11",
+    "@biomejs/biome": "^2.6.12",
     "typescript": "^7.1.2"
   }
 }

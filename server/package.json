@@ -30,7 +30,7 @@
     "fastify": "^5.12.10",
     "fastify-type-provider-zod": "^7.0.0",
     "heic-convert": "^2.1.0",
-    "mqtt": "^5.18.0",
+    "mqtt": "^5.18.1",
     "postgres": "^4.3.0",
     "sharp": "^0.35.6",
     "tar-stream": "^3.3.0",
