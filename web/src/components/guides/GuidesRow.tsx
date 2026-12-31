@@ -1,10 +1,10 @@
 import type { GuideTarget } from "@rhizel/shared";
 import { useState } from "react";
-import { Link, useLocation } from "react-router";
+import { useLocation } from "react-router";
 import { useGuidesFor } from "../../api/guideQueries";
 import { strings } from "../../strings";
-import { Icon } from "../icons";
 import { Card, Row } from "../kit";
+import { Button } from "../parts/Button";
 import { Sheet } from "../Sheet";
 import { coversLabel } from "./words";
 
@@ -22,28 +22,20 @@ export function GuidesRow({ type, id, name }: { type: GuideTarget; id: string; n
   const [first, ...rest] = guides;
   // The guide page's way back leads here.
   const state = { back: { to: pathname, label: name } };
-  const body = (
-    <>
-      <span>{S.title}</span>
-      <span className="guides-row-end">
-        <span className="muted small ellipsis">{first!.title}</span>
-        {rest.length > 0 && <span className="muted small guides-row-more">{S.andMore(rest.length)}</span>}
-        <Icon name="forward" size={16} />
-      </span>
-    </>
-  );
+  const more = rest.length > 0 ? ` ${S.andMore(rest.length)}` : "";
+  const row = { title: S.title, sub: `${first!.title}${more}`, chevron: true };
   if (!rest.length)
     return (
-      <Link to={`/guides/${first!.id}`} state={state} className="room-fold guides-row">
-        {body}
-      </Link>
+      <Card>
+        <Row {...row} to={`/guides/${first!.id}`} state={state} />
+      </Card>
     );
   return (
     <>
-      <button type="button" className="room-fold guides-row" onClick={() => setOpen(true)}>
-        {body}
-      </button>
-      <Sheet open={open} title={S.title} sub={name} closeLabel={strings.actions.close} onClose={() => setOpen(false)}>
+      <Card>
+        <Row {...row} onClick={() => setOpen(true)} />
+      </Card>
+      <Sheet open={open} title={S.title} sub={name} onClose={() => setOpen(false)}>
         <div className="stack">
           <Card>
             {guides.map((g) => (
@@ -57,13 +49,9 @@ export function GuidesRow({ type, id, name }: { type: GuideTarget; id: string; n
               />
             ))}
           </Card>
-          <Link
-            to={`/guides/new?type=${type}&id=${encodeURIComponent(id)}`}
-            state={state}
-            className="button-soft as-link"
-          >
+          <Button to={`/guides/new?type=${type}&id=${encodeURIComponent(id)}`} state={state}>
             {S.writeFor(name)}
-          </Link>
+          </Button>
         </div>
       </Sheet>
     </>

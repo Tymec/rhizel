@@ -119,10 +119,7 @@ export function CalibrateSheet({ node, entity, onClose }: { node: NodeView; enti
         {C.start}
       </button>
     ) : phase === "capture" ? (
-      <div className="sheet-buttons">
-        <button type="button" className="button-soft" onClick={handleClose}>
-          {C.cancel}
-        </button>
+      <div className="actions">
         <button
           type="button"
           className="button-main"
@@ -130,6 +127,9 @@ export function CalibrateSheet({ node, entity, onClose }: { node: NodeView; enti
           onClick={() => void commit().catch((err) => toast.show(errorText(err)))}
         >
           {C.save}
+        </button>
+        <button type="button" className="button-soft" onClick={handleClose}>
+          {C.cancel}
         </button>
       </div>
     ) : (
@@ -141,14 +141,7 @@ export function CalibrateSheet({ node, entity, onClose }: { node: NodeView; enti
   const stepNum = phase === "intro" ? 1 : phase === "capture" ? 2 : 3;
 
   return (
-    <Sheet
-      open
-      title={C.title(sensorName(entity))}
-      sub={nodeName(node)}
-      closeLabel={phase === "done" ? strings.actions.close : undefined}
-      onClose={handleClose}
-      footer={footer}
-    >
+    <Sheet open title={C.title(sensorName(entity))} sub={nodeName(node)} onClose={handleClose} footer={footer}>
       <div className="stack">
         <div className="wizard-dots node-wizard-dots" aria-hidden="true">
           {[1, 2, 3].map((n) => (

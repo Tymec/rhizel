@@ -274,7 +274,7 @@ describe("Sheet on wide screens", () => {
     expect(screen.getByRole("button", { name: "Move here" }).closest(".sheet-foot")).not.toBeNull();
   });
 
-  it("onDone puts Done in header on phone, in footer on wide, and Escape cancels", async () => {
+  it("onDone puts Done in the foot on every size, an X in the head, and Escape cancels", async () => {
     setWide(false);
     const onDone = vi.fn();
     const onClose = vi.fn();
@@ -284,7 +284,8 @@ describe("Sheet on wide screens", () => {
       </Sheet>,
     );
     const phoneDone = screen.getByRole("button", { name: strings.actions.done });
-    expect(phoneDone.closest(".sheet-head")).not.toBeNull();
+    expect(phoneDone.closest(".sheet-foot")).not.toBeNull();
+    expect(screen.getByRole("button", { name: strings.actions.close }).closest(".sheet-head")).not.toBeNull();
     await userEvent.click(phoneDone);
     expect(onDone).toHaveBeenCalledTimes(1);
 

@@ -65,13 +65,7 @@ export function BatchNotes({ batchId, sub }: { batchId: string; sub: string }) {
       <Sheet open={sheet === "add"} title={strings.plant.noteTitle} sub={sub} onClose={() => setSheet(null)}>
         <NoteForm owner={owner} onDone={() => setSheet(null)} />
       </Sheet>
-      <Sheet
-        open={sheet === "all"}
-        title={strings.batch.notes}
-        sub={sub}
-        onClose={() => setSheet(null)}
-        closeLabel={strings.actions.close}
-      >
+      <Sheet open={sheet === "all"} title={strings.batch.notes} sub={sub} onClose={() => setSheet(null)}>
         <TimelineList events={all} onOpen={openNote} clamp />
       </Sheet>
       <EntrySheet owner={owner} event={open} onClose={() => setOpen(null)} />

@@ -272,12 +272,12 @@ export function LineSheet({
       title={P.line}
       onClose={onClose}
       footer={
-        <div className="purchase-line-acts">
-          <button type="button" className="button-soft purchase-remove" onClick={onRemove}>
-            {P.removeLine}
-          </button>
+        <div className="actions">
           <button type="button" className="button-main" disabled={problem !== null} onClick={() => onDone(line)}>
             {P.done}
+          </button>
+          <button type="button" className="button-soft" onClick={onRemove}>
+            {P.removeLine}
           </button>
         </div>
       }

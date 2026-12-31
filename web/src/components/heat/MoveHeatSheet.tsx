@@ -5,7 +5,6 @@ import { useBatches } from "../../api/propagationQueries";
 import { useSpeciesList, useSystems, useVessels } from "../../api/queries";
 import { compareNames } from "../../compareNames";
 import { strings } from "../../strings";
-import { useWide } from "../../useWide";
 import { shortDay, useDaysSince } from "../care/careWords";
 import { reachKey, unkey } from "../gear/reach";
 import { errorText, loadErrorText } from "../SaveForm";
@@ -39,7 +38,6 @@ export function MoveHeatSheet({
   const move = useMoveHeat(warms.equipment_id);
   const daysSince = useDaysSince();
   const toast = useToast();
-  const wide = useWide();
   const current = new Map(warms.places.map((p) => [reachKey(p.type, p.id), p]));
   // Only what the grower changed: the rest follows what it warms, which can refetch while the sheet is open.
   const [picked, setPicked] = useState<Record<string, boolean>>({});
@@ -137,7 +135,7 @@ export function MoveHeatSheet({
     );
 
   return (
-    <Sheet open title={S.title(warms.name)} sub={S.sub} onClose={onClose} closeLabel={strings.actions.cancel}>
+    <Sheet open title={S.title(warms.name)} sub={S.sub} onClose={onClose}>
       {failed ? (
         <p className="form-error" role="alert">
           {loadErrorText(failed.error)}
@@ -158,11 +156,6 @@ export function MoveHeatSheet({
         </p>
       )}
       <SheetFooter>
-        {wide && (
-          <button type="button" className="button-soft" onClick={onClose}>
-            {strings.actions.cancel}
-          </button>
-        )}
         <button
           type="button"
           className="button-main"

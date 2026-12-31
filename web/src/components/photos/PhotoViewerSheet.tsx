@@ -44,7 +44,6 @@ export function PhotoViewerSheet({
       open={photo !== null}
       title={strings.photo.viewerTitle}
       sub={photo ? `${ownerName} · ${relTime(photo.taken_at)}` : undefined}
-      closeLabel={strings.actions.close}
       onClose={onClose}
     >
       {photo && (

@@ -108,10 +108,7 @@ function RecentUses({ uses }: { uses: UseView[] }) {
         onClose={close}
         footer={
           ask && (
-            <div className="sheet-buttons">
-              <button type="button" className="button-soft" onClick={close}>
-                {strings.actions.cancel}
-              </button>
+            <div className="actions">
               <button
                 type="button"
                 className="button-danger"
@@ -119,6 +116,9 @@ function RecentUses({ uses }: { uses: UseView[] }) {
                 onClick={() => del.mutate(ask.id, { onSuccess: close })}
               >
                 {P.removeUseConfirm}
+              </button>
+              <button type="button" className="button-soft" onClick={close}>
+                {strings.actions.cancel}
               </button>
             </div>
           )
@@ -451,12 +451,12 @@ export function Product() {
         sub={p.name}
         onClose={close}
         footer={
-          <div className="sheet-buttons">
-            <button type="button" className="button-soft" onClick={close}>
-              {strings.actions.cancel}
-            </button>
+          <div className="actions">
             <button type="button" className="button-danger" disabled={!online || del.isPending} onClick={goDelete}>
               {P.deleteConfirm}
+            </button>
+            <button type="button" className="button-soft" onClick={close}>
+              {strings.actions.cancel}
             </button>
           </div>
         }

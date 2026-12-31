@@ -385,12 +385,12 @@ export function DeviceSheet({ device, onClose }: { device: ExtDeviceView | null;
               <div className="notice-warn stack-tight" role="alert">
                 <b>{D.deleteAsk}</b>
                 <span className="small">{D.deleteHint}</span>
-                <div className="row-actions">
-                  <button type="button" className="button-soft" onClick={() => setAsking(false)}>
-                    {D.cancel}
-                  </button>
+                <div className="actions">
                   <button type="button" className="button-danger" disabled={remove.isPending} onClick={del}>
                     {D.deleteConfirm}
+                  </button>
+                  <button type="button" className="button-soft" onClick={() => setAsking(false)}>
+                    {D.cancel}
                   </button>
                 </div>
               </div>

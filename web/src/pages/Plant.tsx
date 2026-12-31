@@ -18,6 +18,7 @@ import { Badge, Card, Row, TopBar } from "../components/kit";
 import { useLogLight } from "../components/light/useLogLight";
 import { PhotoSheet } from "../components/PhotoInput";
 import { PlantIcon } from "../components/PlantIcon";
+import { PhotoOpen } from "../components/parts/Photo";
 import { PhotoStrip } from "../components/photos/PhotoStrip";
 import { photosOfTimeline } from "../components/photos/PhotoViewerSheet";
 import { loadErrorText } from "../components/SaveForm";
@@ -127,14 +128,9 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
   const latestPhoto = events.find((e) => e.kind === "photo") ?? null;
   const openPhoto = (img: React.ReactNode) =>
     latestPhoto ? (
-      <button
-        type="button"
-        className="photo-open"
-        aria-label={strings.photo.viewerTitle}
-        onClick={() => setEntry(latestPhoto)}
-      >
+      <PhotoOpen label={strings.photo.viewerTitle} onClick={() => setEntry(latestPhoto)}>
         {img}
-      </button>
+      </PhotoOpen>
     ) : (
       img
     );
@@ -440,7 +436,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
           }}
         />
       )}
-      <Sheet open={sheet === "menu"} title={p.name} closeLabel={strings.actions.close} onClose={close}>
+      <Sheet open={sheet === "menu"} title={p.name} onClose={close}>
         <div className="kit-card">
           {alive && <MoreModifiers p={p} onDone={close} />}
           <Row title={strings.plant.editDetails} chevron onClick={() => setSheet("details")} />
@@ -455,13 +451,7 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
           )}
         </div>
       </Sheet>
-      <Sheet
-        open={sheet === "more"}
-        title={p.name}
-        sub={S.whatDidYouDo}
-        closeLabel={strings.actions.close}
-        onClose={close}
-      >
+      <Sheet open={sheet === "more"} title={p.name} sub={S.whatDidYouDo} onClose={close}>
         <PlantMoreCare
           scope={careScope}
           soil={soil}
@@ -548,7 +538,6 @@ function PlantPage({ p, species }: { p: PlantView; species?: SpeciesView }) {
         open={emptied !== null}
         title={emptied ? strings.plant.archivePrompt(emptied.name) : ""}
         onClose={archiveAnswered}
-        closeLabel={strings.plant.keep}
       >
         {emptied && <ArchivePrompt vessel={emptied} onDone={archiveAnswered} />}
       </Sheet>

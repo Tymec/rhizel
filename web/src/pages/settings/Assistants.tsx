@@ -217,17 +217,16 @@ function Reveal({ made, onClose }: { made: KeyCreatedView; onClose: () => void }
       title={made.name}
       sub={A.madeNow}
       onClose={close}
-      closeLabel={strings.actions.close}
       footer={
         <>
+          <button type="button" className="button-main" onClick={close}>
+            {A.done}
+          </button>
           {warn && (
             <button type="button" className="button-soft" onClick={leave}>
               {A.closeAnyway}
             </button>
           )}
-          <button type="button" className="button-main" onClick={close}>
-            {A.done}
-          </button>
         </>
       }
     >

@@ -4,6 +4,8 @@ import { useGuides } from "../api/guideQueries";
 import { changedLine, coversLabel } from "../components/guides/words";
 import { Icon } from "../components/icons";
 import { Card, EmptyBox, PageTitle, Row, TopBar } from "../components/kit";
+import { Button } from "../components/parts/Button";
+import { SearchField } from "../components/parts/Search";
 import { loadErrorText } from "../components/SaveForm";
 import { Skeleton } from "../components/Skeleton";
 import { strings } from "../strings";
@@ -30,10 +32,9 @@ export function Guides() {
             {count && <p className="muted tabular">{count}</p>}
           </div>
           <div className="page-head-actions">
-            <Link to="/guides/new" className="button-primary as-link">
-              <Icon name="plus" size={18} />
+            <Button look="main" icon="plus" to="/guides/new">
               {S.add}
-            </Link>
+            </Button>
           </div>
         </header>
       ) : (
@@ -51,27 +52,7 @@ export function Guides() {
         </>
       )}
       {(needle || (list?.length ?? 0) > 0) && (
-        <div className="search-field">
-          <Icon name="search" size={18} />
-          <input
-            type="search"
-            className="search-input"
-            aria-label={S.search}
-            placeholder={S.search}
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-          {q && (
-            <button
-              type="button"
-              className="icon-button search-clear"
-              aria-label={strings.actions.close}
-              onClick={() => setQ("")}
-            >
-              <Icon name="close" size={15} />
-            </button>
-          )}
-        </div>
+        <SearchField label={S.search} placeholder={S.search} value={q} onChange={setQ} />
       )}
       {guides.error && (
         <p className="form-error" role="alert">
@@ -88,7 +69,7 @@ export function Guides() {
         needle ? (
           <p className="muted">{S.none(needle)}</p>
         ) : (
-          <EmptyBox icon="note" text={S.empty} to="/guides/new" link={S.add} />
+          <EmptyBox icon="book" text={S.empty} to="/guides/new" link={S.add} />
         )
       ) : (
         <div className={guides.isPlaceholderData ? "guides-list is-stale" : "guides-list"}>

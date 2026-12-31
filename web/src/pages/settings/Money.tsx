@@ -146,13 +146,8 @@ function NewKwhPrice({ currency, onDone, canCancel }: { currency: string; onDone
         />
         <DateField label={M.from} value={day ?? today} today={today} onChange={setDay} />
       </div>
-      <div className="money-inline-actions">
-        <small className="muted money-note">{M.keepsOld}</small>
-        {canCancel && (
-          <button type="button" className="button-soft" onClick={onDone}>
-            {strings.actions.cancel}
-          </button>
-        )}
+      <p className="muted small">{M.keepsOld}</p>
+      <div className="actions">
         <button
           type="button"
           className="button-main"
@@ -166,6 +161,11 @@ function NewKwhPrice({ currency, onDone, canCancel }: { currency: string; onDone
         >
           {M.savePrice}
         </button>
+        {canCancel && (
+          <button type="button" className="button-soft" onClick={onDone}>
+            {strings.actions.cancel}
+          </button>
+        )}
       </div>
     </div>
   );

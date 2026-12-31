@@ -1,0 +1,67 @@
+/* The samples on the Style guide page. The parts themselves are styled in kit.css and parts.css. */
+.guide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s40);
+}
+.guide-rule {
+  margin: 0;
+  font-size: var(--t14);
+}
+.guide-value {
+  color: var(--muted);
+  font-size: var(--t14);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.guide-colour {
+  flex: none;
+  width: var(--h);
+  height: var(--h);
+  border: 1px solid var(--line);
+  border-radius: var(--r12);
+}
+/* As wide as the widest step, so the names line up. */
+.guide-space {
+  flex: none;
+  width: var(--s64);
+}
+.guide-space i {
+  display: block;
+  height: var(--s16);
+  background: var(--accent);
+}
+.guide-corner {
+  flex: none;
+  width: var(--h);
+  height: var(--h);
+  border: 1px solid var(--outline);
+  background: var(--soft);
+}
+.guide-text {
+  line-height: 1.2;
+}
+.guide-icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: var(--s20) var(--s8);
+  margin: 0;
+  padding: var(--s12) 0;
+  list-style: none;
+}
+.guide-icons li {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: var(--s8);
+  font-size: var(--t14);
+  text-align: center;
+}
+.guide-icons svg {
+  color: var(--accent-strong);
+}
+.guide-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s8);
+}

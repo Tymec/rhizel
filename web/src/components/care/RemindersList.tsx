@@ -176,17 +176,15 @@ export function RuleForm({
         </p>
       )}
       <SheetFooter>
-        <div className="rule-actions">
-          {rule?.source === "template" && (
-            <button
-              type="button"
-              className="button-soft"
-              disabled={busy}
-              onClick={() => run(() => patch.mutateAsync({ id: rule.id, patch: { enabled: !rule.enabled } }))}
-            >
-              {rule.enabled ? strings.reminders.turnOff : strings.reminders.turnOn}
-            </button>
-          )}
+        <div className="actions">
+          <button
+            type="button"
+            className="button-main"
+            disabled={busy || (!rule && kind === "custom" && !text.trim())}
+            onClick={save}
+          >
+            {strings.actions.save}
+          </button>
           {rule?.source === "user" && (
             <button
               type="button"
@@ -197,14 +195,16 @@ export function RuleForm({
               {strings.reminders.delete}
             </button>
           )}
-          <button
-            type="button"
-            className="button-main"
-            disabled={busy || (!rule && kind === "custom" && !text.trim())}
-            onClick={save}
-          >
-            {strings.actions.save}
-          </button>
+          {rule?.source === "template" && (
+            <button
+              type="button"
+              className="button-soft"
+              disabled={busy}
+              onClick={() => run(() => patch.mutateAsync({ id: rule.id, patch: { enabled: !rule.enabled } }))}
+            >
+              {rule.enabled ? strings.reminders.turnOff : strings.reminders.turnOn}
+            </button>
+          )}
         </div>
       </SheetFooter>
     </>

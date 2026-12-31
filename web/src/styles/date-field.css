@@ -47,12 +47,6 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.date-chips .chip-button {
-  min-height: 40px;
-  padding: 0 14px;
-  font-size: var(--fs-md);
-  font-weight: 700;
-}
 .date-nav {
   display: flex;
   align-items: center;

@@ -182,12 +182,12 @@ export function LoginSheet({ login, onClose }: { login: ExtLoginView | null; onC
         {ask === "password" && (
           <div className="notice-warn stack-tight" role="alert">
             <span>{heldElsewhere ? L.takeOver : L.newPasswordAsk}</span>
-            <div className="row-actions">
-              <button type="button" className="button-soft" onClick={() => setAsk(null)}>
-                {L.cancel}
-              </button>
+            <div className="actions">
               <button type="button" className="button-main" disabled={newPw.isPending} onClick={makePassword}>
                 {heldElsewhere ? L.takeOverConfirm : L.newPasswordConfirm}
+              </button>
+              <button type="button" className="button-soft" onClick={() => setAsk(null)}>
+                {L.cancel}
               </button>
             </div>
           </div>
@@ -195,12 +195,12 @@ export function LoginSheet({ login, onClose }: { login: ExtLoginView | null; onC
         {ask === "delete" && (
           <div className="notice-warn stack-tight" role="alert">
             <span>{L.deleteAsk}</span>
-            <div className="row-actions">
-              <button type="button" className="button-soft" onClick={() => setAsk(null)}>
-                {L.cancel}
-              </button>
+            <div className="actions">
               <button type="button" className="button-danger" disabled={remove.isPending} onClick={del}>
                 {L.deleteConfirm}
+              </button>
+              <button type="button" className="button-soft" onClick={() => setAsk(null)}>
+                {L.cancel}
               </button>
             </div>
           </div>
@@ -268,17 +268,16 @@ function LoginMade({
       title={made.login.name}
       sub={title}
       onClose={close}
-      closeLabel={strings.actions.close}
       footer={
         <>
+          <button type="button" className="button-main" onClick={close}>
+            {L.done}
+          </button>
           {warn && (
             <button type="button" className="button-soft" onClick={leave}>
               {L.closeAnyway}
             </button>
           )}
-          <button type="button" className="button-main" onClick={close}>
-            {L.done}
-          </button>
         </>
       }
     >

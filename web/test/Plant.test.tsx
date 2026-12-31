@@ -258,10 +258,10 @@ describe("Plant page", () => {
     const dialog = await screen.findByRole("dialog");
     const foot = dialog.querySelector(".sheet-foot") as HTMLElement;
     expect(within(foot).getByRole("button", { name: strings.picker.moveHere })).toBeDisabled();
-    expect(within(foot).getByText("Row 1 · spot 1")).toBeInTheDocument();
+    expect(within(foot).getByText(/Row 1 · spot 1$/)).toBeInTheDocument();
     await user.click(await within(dialog).findByRole("radio", { name: "Row 2 · spot 3, free" }));
     expect(within(foot).getByRole("button", { name: strings.picker.moveHere })).toBeEnabled();
-    expect(within(foot).getByText("Row 2 · spot 3")).toBeInTheDocument();
+    expect(within(foot).getByText(/Row 2 · spot 3$/)).toBeInTheDocument();
   });
 
   it("a refused move rolls back and keeps the picker open", async () => {
@@ -639,6 +639,7 @@ describe("Plant page care", () => {
     await user.click(screen.getByRole("button", { name: strings.plant.end }));
     await user.click(screen.getByRole("button", { name: strings.plant.endSave }));
     expect(await screen.findByText(strings.plant.archivePrompt("Jar"))).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: strings.plant.keep })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: strings.actions.undo, hidden: true }));
     await waitFor(() => expect(screen.queryByText(strings.plant.archivePrompt("Jar"))).toBeNull());
   });

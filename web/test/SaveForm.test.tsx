@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ApiRequestError } from "../src/api/client";
 import { SaveForm } from "../src/components/SaveForm";
+import { Sheet } from "../src/components/Sheet";
 import { strings } from "../src/strings";
 
 const nameField = (v: { name: string }, set: (v: { name: string }) => void) => (
@@ -87,5 +88,21 @@ describe("SaveForm", () => {
     expect(screen.getByRole("button", { name: strings.actions.saving })).toBeDisabled();
     finish();
     expect(await screen.findByRole("button", { name: strings.actions.save })).toBeEnabled();
+  });
+
+  it("in a sheet its Save stands in the foot, and both the button and Enter save", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockResolvedValue({});
+    render(
+      <Sheet open title="Edit" onClose={() => {}}>
+        <SaveForm initial={{ name: "x" }} onSave={onSave} render={nameField} />
+      </Sheet>,
+    );
+    const save = screen.getByRole("button", { name: strings.actions.save });
+    expect(save.closest(".sheet-foot")).not.toBeNull();
+    await user.click(save);
+    expect(onSave).toHaveBeenCalledTimes(1);
+    await user.type(screen.getByLabelText("Name"), "y{Enter}");
+    expect(onSave).toHaveBeenLastCalledWith({ name: "xy" });
   });
 });

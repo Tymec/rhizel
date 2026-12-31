@@ -7,7 +7,6 @@ import { useDeleteWish, useWishBack } from "../api/wishQueries";
 import { useOnline } from "../offline/online";
 import { strings } from "../strings";
 import { monthYear } from "../strings/packets";
-import { useWide } from "../useWide";
 import { DETOUR_STATE, startDetour } from "../wishDetour";
 import { PlantIcon } from "./PlantIcon";
 import { errorText } from "./SaveForm";
@@ -76,8 +75,7 @@ export function WishSpeciesHint({ wish: w, back }: { wish: WishView; back: strin
 
 /**
  * A wish: its fields in one card, the link, and Add as seed packet / plant, Edit, Remove (a got one: what it became
- * and Put back). Phones stack Open link and the main action above Edit and Remove; wide screens put them in one row,
- * Remove on the left.
+ * and Put back).
  */
 export function WishSheet({
   wish: w,
@@ -92,7 +90,6 @@ export function WishSheet({
 }) {
   const species = useSpeciesList();
   const iconOf = useSpeciesIcons();
-  const wide = useWide();
   const gotDay = useGotDay();
   const online = useOnline();
   const back = useSingleFlight(useWishBack(w.id));
@@ -138,40 +135,37 @@ export function WishSheet({
   ].filter((x) => !!x);
 
   const openLink = w.link && linkOk(w.link) && (
-    <a className="button-outline wish-action" href={w.link} target="_blank" rel="noopener noreferrer">
+    <a className="button-outline" href={w.link} target="_blank" rel="noopener noreferrer">
       {S.openLink}
     </a>
   );
   const main = w.got_at ? (
     <button
       type="button"
-      className="button-main wish-action"
+      className="button-main"
       disabled={!online || back.isPending}
       onClick={() => back.mutate(undefined)}
     >
       {S.putBack}
     </button>
   ) : (
-    <button type="button" className="button-main wish-action" onClick={() => onGotIt(w)}>
+    <button type="button" className="button-main" onClick={() => onGotIt(w)}>
       {S.gotIt[w.form]}
     </button>
   );
   const edit = !w.got_at && (
-    <button type="button" className="button-outline wish-action" onClick={onEdit}>
+    <button type="button" className="button-outline" onClick={onEdit}>
       {S.edit}
     </button>
   );
   const remove = (
-    <button ref={removeRef} type="button" className="button-outline wish-action danger-text" onClick={() => ask(true)}>
+    <button ref={removeRef} type="button" className="button-outline danger-text" onClick={() => ask(true)}>
       {S.remove}
     </button>
   );
 
   const footer = asking ? (
-    <div className="wish-confirm-foot">
-      <button ref={cancelRef} type="button" className="button-soft" onClick={() => ask(false)}>
-        {strings.actions.cancel}
-      </button>
+    <div className="actions">
       <button
         ref={confirmRef}
         type="button"
@@ -181,23 +175,16 @@ export function WishSheet({
       >
         {S.removeConfirm}
       </button>
-    </div>
-  ) : wide ? (
-    <div className="wish-actions-row">
-      {remove}
-      <span className="wish-actions-gap" />
-      {openLink}
-      {edit}
-      {main}
+      <button ref={cancelRef} type="button" className="button-soft" onClick={() => ask(false)}>
+        {strings.actions.cancel}
+      </button>
     </div>
   ) : (
-    <div className="stack-tight">
-      {openLink}
+    <div className="actions">
       {main}
-      <div className={edit ? "wish-actions-pair" : "stack-tight"}>
-        {edit}
-        {remove}
-      </div>
+      {edit}
+      {openLink}
+      {remove}
     </div>
   );
 

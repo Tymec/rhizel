@@ -285,16 +285,10 @@
   gap: 8px;
 }
 .ext-browse-chips .chip-button {
-  min-height: 36px;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-@media (pointer: coarse), (max-width: 899px) {
-  .ext-browse-chips .chip-button {
-    min-height: var(--tap);
-  }
 }
 .ext-browse-listen {
   justify-self: start;

@@ -265,10 +265,7 @@ export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => v
         {A.next}
       </button>
     ) : step === 2 ? (
-      <div className="sheet-buttons">
-        <button type="button" className="button-soft" onClick={() => setStep(1)}>
-          {A.back}
-        </button>
+      <div className="actions">
         <button
           type="button"
           className="button-main"
@@ -277,9 +274,20 @@ export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => v
         >
           {binaryToVerify.length > 0 ? A.saveAndCheck : A.finishSetup}
         </button>
+        <button type="button" className="button-soft" onClick={() => setStep(1)}>
+          {A.back}
+        </button>
       </div>
     ) : (
-      <div className="sheet-buttons">
+      <div className="actions">
+        <button
+          type="button"
+          className="button-main"
+          disabled={verify.isPending || triggeredIds.length === 0}
+          onClick={() => void finishVerify().catch((err) => toast.show(errorText(err)))}
+        >
+          {A.finish}
+        </button>
         <button
           type="button"
           className="button-soft"
@@ -289,14 +297,6 @@ export function AdoptSheet({ node, onClose }: { node: NodeView; onClose: () => v
           }}
         >
           {A.skip}
-        </button>
-        <button
-          type="button"
-          className="button-main"
-          disabled={verify.isPending || triggeredIds.length === 0}
-          onClick={() => void finishVerify().catch((err) => toast.show(errorText(err)))}
-        >
-          {A.finish}
         </button>
       </div>
     );

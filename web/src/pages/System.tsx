@@ -36,10 +36,11 @@ import { LidMap, occupantsBySite } from "../components/LidMap";
 import { useLogLight } from "../components/light/useLogLight";
 import { SystemNodes } from "../components/nodes/NodeCard";
 import { OtherNames } from "../components/OtherNames";
+import { Confirm } from "../components/parts/Confirm";
 import { PhotoStrip } from "../components/photos/PhotoStrip";
 import { photosOfTimeline } from "../components/photos/PhotoViewerSheet";
 import { errorText, loadErrorText, SaveForm } from "../components/SaveForm";
-import { Sheet } from "../components/Sheet";
+import { Sheet, SheetFooter } from "../components/Sheet";
 import { Skeleton } from "../components/Skeleton";
 import { Switch } from "../components/Switch";
 import { MaintenanceSheet, type MaintenanceTarget } from "../components/safety/MaintenanceSheet";
@@ -413,12 +414,12 @@ export function System() {
         </div>
       </Sheet>
       {lightLog.sheet}
-      <Sheet open={panel !== null} title={panel ? titles[panel] : ""} onClose={close}>
+      <Sheet open={panel !== null && panel !== "retire"} title={panel ? titles[panel] : ""} onClose={close}>
         {panel === "edit" && <EditForm s={s} onDone={close} />}
         {panel === "layout" && <LayoutForm s={s} onDone={close} />}
         {panel === "risk" && <RiskForm s={s} onDone={close} />}
-        {panel === "retire" && <RetireForm s={s} onDone={close} />}
       </Sheet>
+      {panel === "retire" && <RetireQuestion s={s} onClose={close} />}
     </section>
   );
 }
@@ -588,14 +589,16 @@ function RiskForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
           {errorText(patch.error)}
         </p>
       )}
-      <button
-        type="button"
-        className="button-soft"
-        disabled={patch.isPending}
-        onClick={() => patch.mutate({ water_risk_override: raising ? "static" : null }, { onSuccess: onDone })}
-      >
-        {raising ? strings.risk.treatHigher : strings.risk.clearOverride}
-      </button>
+      <SheetFooter>
+        <button
+          type="button"
+          className="button-main"
+          disabled={patch.isPending}
+          onClick={() => patch.mutate({ water_risk_override: raising ? "static" : null }, { onSuccess: onDone })}
+        >
+          {raising ? strings.risk.treatHigher : strings.risk.clearOverride}
+        </button>
+      </SheetFooter>
     </div>
   );
 }
@@ -652,39 +655,18 @@ function LayoutForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
   );
 }
 
-function RetireForm({ s, onDone }: { s: SystemView; onDone: () => void }) {
+function RetireQuestion({ s, onClose }: { s: SystemView; onClose: () => void }) {
   const retire = useSingleFlight(useRetireSystem(s.id));
-  const [confirming, setConfirming] = useState(false);
   return (
-    <div className="stack">
-      {retire.error && (
-        <p className="form-error" role="alert">
-          {errorText(retire.error)}
-        </p>
-      )}
-      {confirming ? (
-        <>
-          <p>{strings.retire.confirm}</p>
-          <div className="stack-tight">
-            <button
-              type="button"
-              className="button-danger"
-              disabled={retire.isPending}
-              onClick={() => retire.mutate(undefined, { onSuccess: onDone })}
-            >
-              {strings.retire.yes}
-            </button>
-            <button type="button" className="button-soft" onClick={() => setConfirming(false)}>
-              {strings.actions.cancel}
-            </button>
-          </div>
-        </>
-      ) : (
-        <button type="button" className="button-danger" onClick={() => setConfirming(true)}>
-          {strings.retire.action}
-        </button>
-      )}
-    </div>
+    <Confirm
+      title={strings.retire.action}
+      text={strings.retire.confirm}
+      ok={strings.retire.yes}
+      busy={retire.isPending}
+      error={retire.error ? errorText(retire.error) : undefined}
+      onOk={() => retire.mutate(undefined, { onSuccess: onClose })}
+      onClose={onClose}
+    />
   );
 }
 

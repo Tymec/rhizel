@@ -256,10 +256,6 @@ button.side-nav-item {
   .shell-wide .top-bar {
     padding-top: 0;
   }
-  .shell-wide .page-title h1 {
-    font-size: var(--fs-4xl);
-    letter-spacing: -0.025em;
-  }
   .toast {
     bottom: 24px;
   }
@@ -274,29 +270,11 @@ button.side-nav-item {
   .room-foot .button-soft {
     width: fit-content;
     justify-self: start;
-    min-height: 46px;
-    padding: 0 22px;
-    font-size: var(--fs-base);
-    border-radius: var(--r-md);
   }
   .shell-wide .header-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
-  }
-  .shell-wide .wizard-actions,
-  .dialog .wizard-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-  }
-  .shell-wide .wizard-actions > *,
-  .dialog .wizard-actions > * {
-    width: fit-content;
-    min-height: 44px;
-    padding: 0 22px;
-    font-size: var(--fs-base);
-    border-radius: var(--r-md);
   }
   .room-foot .card {
     max-width: 480px;
@@ -347,16 +325,18 @@ button.side-nav-item {
 /* ---------------------------------------------------------------- dialogs on wide screens (UI design §11.1) */
 .sheet-foot {
   flex: none;
-  display: grid;
-  gap: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s8);
 }
 .sheet-foot:empty {
   display: none;
 }
 .sheet:not(.dialog) .sheet-foot {
-  margin: 0 calc(var(--gutter) * -1) calc(-22px - env(safe-area-inset-bottom));
-  padding: 12px var(--gutter) calc(16px + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--edge);
+  margin: 0 calc(var(--gutter) * -1) calc((var(--s24) + env(safe-area-inset-bottom)) * -1);
+  padding: var(--s12) var(--gutter) calc(var(--s16) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
 }
 .dialog {
   top: min(10vh, 84px);
@@ -364,30 +344,19 @@ button.side-nav-item {
   left: 50%;
   right: auto;
   transform: translateX(-50%);
-  width: min(560px, calc(100vw - 48px));
+  width: min(520px, calc(100vw - 48px));
   max-width: none;
   max-height: calc(100dvh - min(16vh, 132px));
-  padding: 22px 26px;
-  border-radius: var(--r-sheet);
-  border: 1px solid var(--edge);
-  box-shadow: var(--dialog-shadow);
+  padding: var(--s16) var(--s24) var(--s24);
+  border-radius: var(--r20);
+  border: 1px solid var(--line);
   animation: dialog-in 180ms var(--ease);
 }
 .dialog-wide {
   width: min(860px, calc(100vw - 48px));
 }
-.dialog .sheet-grab {
-  display: none;
-}
-.dialog .sheet-title {
-  font-size: var(--fs-xl);
-  letter-spacing: -0.01em;
-}
 .sheet-close {
-  background: var(--surface-2);
-  color: var(--text);
-  width: 40px;
-  height: 40px;
+  margin: 0 calc(var(--s12) * -1) 0 0;
 }
 .side-nav-footer {
   margin-top: auto;
@@ -509,8 +478,8 @@ button.side-nav-item {
   border-radius: var(--r-md);
 }
 .dialog .sheet-body {
-  margin: 0 -26px;
-  padding: 4px 26px 6px;
+  margin: 0 calc(var(--s24) * -1);
+  padding: var(--s4) var(--s24) var(--s8);
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
 }
@@ -519,7 +488,7 @@ button.side-nav-item {
   width: 6px;
 }
 .dialog .form {
-  gap: 10px;
+  gap: var(--s16);
 }
 .dialog textarea {
   min-height: 3rem;
@@ -531,63 +500,15 @@ button.side-nav-item {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .dialog .sheet-body > .button-main,
-.dialog .sheet-body > .button-danger,
-.dialog .form > .button-main,
-.dialog .form .form-actions .button-main {
+.dialog .sheet-body > :is(.button-danger, .button-soft),
+.dialog .form > .button-main {
   width: auto;
-  justify-self: end;
-  min-height: 46px;
-  padding: 0 22px;
-  font-size: var(--fs-base);
-  border-radius: var(--r-md);
-}
-.dialog .form .form-actions {
-  justify-content: flex-end;
+  justify-self: start;
 }
 .dialog .sheet-foot {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  margin: 0 -26px -22px;
-  padding: 16px 26px;
-  border-top: 1px solid var(--edge);
-}
-.dialog .sheet-foot:empty {
-  display: none;
-}
-.sheet-foot-split {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.sheet-foot-split > .link-button {
-  flex: none;
-  white-space: nowrap;
-}
-.dialog .sheet-foot-split > .button-danger {
-  width: auto;
-  min-height: 44px;
-  padding: 0 18px;
-  font-size: var(--fs-base);
-  border-radius: var(--r-md);
-}
-.dialog .sheet-foot .wizard-actions {
-  width: 100%;
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-}
-.dialog .sheet-foot .button-main,
-.dialog .sheet-foot .button-soft {
-  width: auto;
-  min-height: 44px;
-  padding: 0 20px;
-  font-size: var(--fs-base);
-  border-radius: var(--r-md);
+  margin: 0 calc(var(--s24) * -1) calc(var(--s24) * -1);
+  padding: var(--s16) var(--s24);
+  border-top: 1px solid var(--line);
 }
 @keyframes dialog-in {
   from {
@@ -599,13 +520,8 @@ button.side-nav-item {
     transform: translateX(-50%);
   }
 }
-.sheet-layer-wide .sheet-scrim {
-  background: rgb(0 0 0 / 0.55);
-  animation: fade-in 200ms;
-}
 @media (prefers-reduced-motion: reduce) {
-  .dialog,
-  .sheet-layer-wide .sheet-scrim {
+  .dialog {
     animation: none;
   }
 }

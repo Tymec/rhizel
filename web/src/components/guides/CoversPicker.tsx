@@ -89,7 +89,7 @@ export function CoversPicker({
 }) {
   const wide = useWide();
   return (
-    <Sheet open={open} title={S.fieldCovers} closeLabel={strings.actions.cancel} onClose={onClose}>
+    <Sheet open={open} title={S.fieldCovers} onClose={onClose}>
       {open && <PickerBody value={value} onPick={onPick} wide={wide} />}
     </Sheet>
   );

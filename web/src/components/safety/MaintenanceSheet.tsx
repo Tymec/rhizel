@@ -7,7 +7,6 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { useSafety, useSafetyMaintenance } from "../../api/safetyQueries";
 import { strings } from "../../strings";
-import { useWide } from "../../useWide";
 import { errorText } from "../SaveForm";
 import { Sheet } from "../Sheet";
 import { useToast } from "../Toast";
@@ -26,7 +25,6 @@ export type MaintenanceTarget = {
  * Floor sentinels are excluded from scopes (WS-MNT-01).
  */
 export function MaintenanceSheet({ target, onClose }: { target: MaintenanceTarget | null; onClose: () => void }) {
-  const wide = useWide();
   const safety = useSafety(Boolean(target));
   const maint = useSafetyMaintenance();
   const toast = useToast();
@@ -95,48 +93,17 @@ export function MaintenanceSheet({ target, onClose }: { target: MaintenanceTarge
       open
       title={activeEntry ? (selectedProbe?.label ?? S.maintTitle) : S.maintTitle}
       sub={sub}
-      closeLabel={activeEntry ? S.close : S.cancel}
       onClose={onClose}
       footer={
         activeEntry ? (
-          wide ? (
-            <>
-              <button type="button" className="button-soft" onClick={onClose}>
-                {S.close}
-              </button>
-              <button
-                type="button"
-                className="button-danger safety-foot-btn"
-                disabled={maint.isPending}
-                onClick={() => submit(0, S.maintEnded)}
-              >
-                {S.maintEnd}
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="button-danger"
-              disabled={maint.isPending}
-              onClick={() => submit(0, S.maintEnded)}
-            >
-              {S.maintEnd}
-            </button>
-          )
-        ) : wide ? (
-          <>
-            <button type="button" className="button-soft" onClick={onClose}>
-              {S.cancel}
-            </button>
-            <button
-              type="button"
-              className="button-main"
-              disabled={maint.isPending || !effectiveScope}
-              onClick={() => submit(minutes, S.maintStarted(minutes))}
-            >
-              {S.maintStart(minutes)}
-            </button>
-          </>
+          <button
+            type="button"
+            className="button-danger"
+            disabled={maint.isPending}
+            onClick={() => submit(0, S.maintEnded)}
+          >
+            {S.maintEnd}
+          </button>
         ) : (
           <button
             type="button"

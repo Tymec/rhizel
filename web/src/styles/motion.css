@@ -13,7 +13,6 @@
   background: var(--panel);
   border: 1px solid var(--edge);
   border-radius: var(--r-sheet);
-  box-shadow: var(--lift);
 }
 .tile,
 .button-main,
@@ -59,26 +58,8 @@ button.kit-row:active {
     background: var(--hover);
     border-color: var(--line);
   }
-  .button-soft:hover:not(:disabled),
-  .chip-button:hover:not([aria-pressed="true"]) {
-    background: color-mix(in srgb, var(--surface-2) 82%, var(--text));
-  }
-  .button-main:hover:not(:disabled),
-  .button-primary:hover:not(:disabled),
   .side-nav-quick:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--accent) 90%, var(--text));
-  }
-  .button-danger:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--danger-bg) 82%, var(--danger));
-  }
-  .button-outline:hover:not(:disabled) {
-    background: var(--hover);
-    border-color: var(--muted);
-  }
-  .text-button:hover,
-  .link-button:hover,
-  .icon-button:hover:not(:disabled) {
-    background: var(--soft);
+    background: var(--accent-strong);
   }
   .pill-link:hover {
     background: var(--hover);

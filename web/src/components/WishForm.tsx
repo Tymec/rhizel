@@ -7,7 +7,6 @@ import { useToday } from "./care/careWords";
 import { TextArea, TextField } from "./fields";
 import { Icon } from "./icons";
 import { loadErrorText, SaveForm } from "./SaveForm";
-import { SheetFooter } from "./Sheet";
 import { Skeleton } from "./Skeleton";
 import { commonOf, linkOk, speciesByName } from "./WishParts";
 
@@ -122,19 +121,11 @@ export function WishForm({
   // The species names fill the field and decide the link: wait for them.
   if (species.error) return <p className="form-error">{loadErrorText(species.error)}</p>;
   if (!species.data) return <Skeleton kind="cards" rows={1} />;
-  const layout =
-    renderLayout ??
-    ((body: ReactNode, actions: ReactNode) => (
-      <>
-        {body}
-        <SheetFooter>{actions}</SheetFooter>
-      </>
-    ));
   return (
     <SaveForm
       initial={initial}
       submitLabel={wish ? S.save : S.add}
-      renderLayout={layout}
+      renderLayout={renderLayout}
       canSubmit={(d) => (d.species.trim() !== "" || d.cultivar.trim() !== "") && linkOk(d.link)}
       onSave={(d) => {
         const sp = picked(d.species);

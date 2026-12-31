@@ -541,7 +541,7 @@ function EditActions({ equipment, onDone }: { equipment: Editable; onDone: () =>
           </button>
         </div>
       ) : (
-        <button type="button" className="button-danger" disabled={busy} onClick={() => setAsking(true)}>
+        <button type="button" className="button-soft" disabled={busy} onClick={() => setAsking(true)}>
           {S.delete}
         </button>
       )}

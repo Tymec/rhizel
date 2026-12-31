@@ -101,10 +101,7 @@ function UsageForm({
         </p>
       )}
       <SheetFooter>
-        <div className="sheet-foot-split">
-          <button type="button" className="link-button use-skip" onClick={onClose}>
-            {U.nothing}
-          </button>
+        <div className="actions">
           <button
             type="button"
             className="button-main"
@@ -127,6 +124,9 @@ function UsageForm({
             }
           >
             {U.save}
+          </button>
+          <button type="button" className="link-button use-skip" onClick={onClose}>
+            {U.nothing}
           </button>
         </div>
       </SheetFooter>

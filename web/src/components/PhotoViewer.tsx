@@ -73,7 +73,7 @@ export function PhotoViewer({
           {strings.photo.saveCaption}
         </button>
       )}
-      <div className="entry-foot">
+      <div className="stack-tight">
         <p className="muted small">{strings.photo.deleteHint}</p>
         <button
           type="button"

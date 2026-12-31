@@ -161,7 +161,7 @@ function CostsPage() {
       {c.purchases.add}
     </button>
   ) : (
-    <button type="button" className="square-button" aria-label={c.purchases.add} onClick={() => openPurchase("new")}>
+    <button type="button" className="icon-button" aria-label={c.purchases.add} onClick={() => openPurchase("new")}>
       <Icon name="plus" size={20} />
     </button>
   );

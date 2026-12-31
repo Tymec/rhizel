@@ -426,26 +426,6 @@
 .vessel-group .panel-title {
   flex: 1;
 }
-
-.sheet-foot .rule-actions {
-  width: 100%;
-}
-.rule-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-}
-.rule-actions > :not(.button-main) {
-  margin-right: auto;
-}
-.rule-actions > button {
-  width: auto;
-  min-height: 46px;
-  padding: 0 22px;
-  font-size: var(--fs-base);
-  border-radius: var(--r-md);
-}
 /* A lone last tile spans the row (`.tiles` in kit.css), except in the wide auto-fill care grid. */
 @media (min-width: 900px) {
   .care-tiles:not(.plant-cols .care-tiles, .system-cols .care-tiles) > :last-child:nth-child(odd) {

@@ -196,7 +196,7 @@ export function Packet() {
           </button>
           {toggleUseUp}
           {p.batches === 0 && !confirmDelete && (
-            <button type="button" className="button-danger" onClick={() => setConfirmDelete(true)}>
+            <button type="button" className="button-soft" onClick={() => setConfirmDelete(true)}>
               {S.delete}
             </button>
           )}
@@ -213,7 +213,7 @@ export function Packet() {
           </div>
           {toggleUseUp}
           {p.batches === 0 && !confirmDelete && (
-            <button type="button" className="button-danger" onClick={() => setConfirmDelete(true)}>
+            <button type="button" className="button-soft" onClick={() => setConfirmDelete(true)}>
               {S.delete}
             </button>
           )}
@@ -253,10 +253,7 @@ function DeletePacketConfirm({ id, name, onCancel }: { id: string; name: string;
           {errorText(del.error)}
         </p>
       )}
-      <div className="packet-confirm-actions">
-        <button type="button" className="button-soft" onClick={onCancel}>
-          {strings.actions.cancel}
-        </button>
+      <div className="actions">
         <button
           type="button"
           className="button-danger"
@@ -266,6 +263,9 @@ function DeletePacketConfirm({ id, name, onCancel }: { id: string; name: string;
           }
         >
           {S.deleteConfirm}
+        </button>
+        <button type="button" className="button-soft" onClick={onCancel}>
+          {strings.actions.cancel}
         </button>
       </div>
     </div>

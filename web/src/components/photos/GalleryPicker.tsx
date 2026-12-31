@@ -98,7 +98,7 @@ export function GalleryPicker({
     );
 
   return (
-    <Sheet open={open} title={T.pickTitle} closeLabel={strings.actions.close} onClose={onClose}>
+    <Sheet open={open} title={T.pickTitle} onClose={onClose}>
       {/* On a phone the sheet opens on the list, not the search field, so the keyboard stays down until asked for. */}
       <div className="stack gallery-picker" tabIndex={-1} data-autofocus={wide ? undefined : true}>
         <Segmented

@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { strings } from "../strings";
 import { Card, Row } from "./kit";
 import { Sheet } from "./Sheet";
 
@@ -28,7 +27,7 @@ type Props = {
  */
 export function ActionMenu({ open, title, sub, onClose, items }: Props) {
   return (
-    <Sheet open={open} title={title} sub={sub} closeLabel={strings.actions.close} onClose={onClose}>
+    <Sheet open={open} title={title} sub={sub} onClose={onClose}>
       <Card>
         {items.map((it) => (
           <Row

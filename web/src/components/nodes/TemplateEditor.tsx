@@ -71,7 +71,6 @@ export function TemplateEditor({
       title={isNew && !template.name ? T.newTitle : name || T.newTitle}
       sub={isNew ? undefined : T.usedBy(template.node_count)}
       onClose={onClose}
-      closeLabel={strings.actions.cancel}
     >
       <form
         className="stack"
@@ -114,9 +113,6 @@ export function TemplateEditor({
         )}
         {!isNew && <DeleteTemplate template={template} onDeleted={onClose} />}
         <SheetFooter>
-          <button type="button" className="button-soft" onClick={onClose}>
-            {strings.actions.cancel}
-          </button>
           <button type="button" className="button-main" disabled={!name.trim() || save.isPending} onClick={submit}>
             {T.save}
           </button>
@@ -139,7 +135,7 @@ function DeleteTemplate({ template, onDeleted }: { template: TemplateView; onDel
   if (!asking)
     return (
       <div>
-        <button type="button" className="button-danger" onClick={() => setAsking(true)}>
+        <button type="button" className="button-soft" onClick={() => setAsking(true)}>
           {T.delete}
         </button>
       </div>
@@ -155,10 +151,7 @@ function DeleteTemplate({ template, onDeleted }: { template: TemplateView; onDel
           {errorText(del.error)}
         </p>
       )}
-      <div className="area-delete-buttons">
-        <button type="button" className="button-soft" onClick={() => setAsking(false)}>
-          {strings.actions.cancel}
-        </button>
+      <div className="actions">
         <button
           type="button"
           className="button-danger"
@@ -173,6 +166,9 @@ function DeleteTemplate({ template, onDeleted }: { template: TemplateView; onDel
           }
         >
           {T.deleteConfirm}
+        </button>
+        <button type="button" className="button-soft" onClick={() => setAsking(false)}>
+          {strings.actions.cancel}
         </button>
       </div>
     </div>

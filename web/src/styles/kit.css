@@ -59,9 +59,6 @@
 }
 .page-title h1 {
   margin: 0;
-  font-size: var(--fs-3xl);
-  font-weight: 800;
-  letter-spacing: -0.02em;
 }
 .page-title-aside {
   color: var(--muted);
@@ -89,34 +86,192 @@
 .icon-button {
   display: inline-grid;
   place-items: center;
-  width: var(--tap);
-  height: var(--tap);
+  flex: none;
+  width: var(--h);
+  height: var(--h);
   border: 0;
-  border-radius: var(--r-md);
+  border-radius: var(--r12);
   background: none;
-  color: var(--accent);
+  color: var(--text);
   cursor: pointer;
 }
-.link-button {
+/* ---------------------------------------------------------------- buttons (style guide §2.2): green does it, outlined
+   is everything else, red ends or removes something, a link is only for Undo, Back and Show all. One size. */
+.button-main,
+.button-primary,
+.button-soft,
+.button-outline,
+.button-danger,
+.chip-button,
+.quick-chips button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s8);
+  min-height: var(--h);
+  padding: 0 var(--s16);
+  border: 1px solid var(--outline);
+  border-radius: var(--r12);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.button-main,
+.button-soft,
+.button-danger {
+  width: 100%;
+}
+/* In a header a button is as wide as its words. */
+:is(.page-head-actions, .top-bar) > :is(.button-main, .button-soft, .button-danger) {
+  flex: none;
+  width: auto;
+  white-space: nowrap;
+}
+.button-main,
+.button-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.button-danger {
+  border-color: var(--danger-solid);
+  background: var(--danger-solid);
+  color: var(--danger-solid-text);
+}
+.chip-button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--soft);
+  color: var(--accent-strong);
+}
+.link-button,
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s8);
+  min-height: var(--h);
+  padding: 0 var(--s8);
   border: 0;
-  border-radius: var(--r-sm);
+  border-radius: var(--r8);
   background: none;
-  color: var(--accent);
+  color: var(--accent-strong);
   font: inherit;
   font-weight: 700;
   text-decoration: none;
-  min-height: 40px;
-  padding: 0 8px;
   cursor: pointer;
+}
+:is(
+  .button-main,
+  .button-primary,
+  .button-soft,
+  .button-outline,
+  .button-danger,
+  .chip-button,
+  .link-button,
+  .text-button,
+  .icon-button
+):disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+@media (hover: hover) {
+  :is(.button-soft, .button-outline, .chip-button, .quick-chips button, .icon-button):hover:not(
+    :disabled,
+    [aria-pressed="true"]
+  ) {
+    background: var(--hover);
+  }
+  :is(.button-main, .button-primary):hover:not(:disabled) {
+    background: var(--accent-strong);
+  }
+  .button-danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--danger-solid) 86%, #000000);
+  }
+  :is(.link-button, .text-button):hover:not(:disabled) {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+/* A link on its own line starts where the text above it starts. */
+:is(.sheet-body, .form, .stack, .stack-tight) > .link-button {
+  justify-self: start;
+  margin-left: calc(-1 * var(--s8));
+}
+.kit-row > .button-soft {
+  width: auto;
+  flex: none;
+}
+/* The small name over a group: of rows in a card, tiles in a dialog, links in the menu. */
+:is(
+  .settings-sidebar-heading,
+  .settings-group h2,
+  .settings-group-title,
+  .outbox-group,
+  .step-of,
+  .use-pick-h,
+  .reach-group,
+  .activity-block h3,
+  .vessel-group-h,
+  .purchase-table th,
+  .safety-sub-label,
+  .month-h,
+  .step-h,
+  .card-group-label,
+  .side-nav-group
+) {
+  font-size: var(--t14);
+  font-weight: 600;
+  color: var(--muted);
+}
+/* A row of buttons: what it does first, then the ways out. In a dialog's foot the first one takes the space left. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s8);
+  width: 100%;
+}
+/* On a page: a phone's form ends in a full-width button, like a dialog's. */
+.login-card .actions > .button-main,
+.recover-card .actions > .button-main {
+  flex: 1 1 auto;
+}
+@media (max-width: 899px) {
+  .form > .actions > .button-main {
+    flex: 1 1 auto;
+  }
+}
+:is(.actions, .sheet-foot) > :is(.button-main, .button-primary, .button-danger, .button-soft, .button-outline) {
+  flex: 0 1 auto;
+  width: auto;
+}
+:is(.sheet-foot, .sheet-foot > .actions)
+  > :is(.button-main, .button-primary, .button-danger, .button-soft, .button-outline):not(
+    :is(.button-main, .button-primary, .button-danger, .button-soft, .button-outline) ~ *
+  ) {
+  flex: 1 1 auto;
+}
+.dialog-wide
+  > .sheet-foot
+  > :is(.button-main, .button-primary, .button-danger, .button-soft, .button-outline):not(
+    :is(.button-main, .button-primary, .button-danger, .button-soft, .button-outline) ~ *
+  ) {
+  flex: none;
 }
 
 .kit-card {
-  background: var(--surface);
-  border-radius: var(--radius);
   overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r16);
+  background: var(--surface);
 }
 .kit-card-pad {
-  padding: 4px 14px;
+  padding: var(--s4) var(--s16);
 }
 .group-h {
   display: flex;
@@ -141,8 +296,8 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 62px;
-  padding: 11px 14px;
+  min-height: var(--row);
+  padding: var(--s8) var(--s16);
   border: 0;
   background: none;
   color: var(--text);
@@ -150,12 +305,20 @@
   text-align: left;
   text-decoration: none;
   cursor: pointer;
+  position: relative;
 }
 .kit-row-dim {
   opacity: 0.6;
 }
-.kit-row + .kit-row {
-  box-shadow: inset 0 1px 0 var(--line);
+.kit-row + .kit-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: var(--s16);
+  height: 1px;
+  background: var(--line);
+  pointer-events: none;
 }
 .kit-row-main {
   flex: 1;
@@ -165,10 +328,13 @@
 .kit-row-title {
   font-weight: 700;
   overflow-wrap: anywhere;
+  font-size: var(--t16);
+  line-height: 1.35;
 }
 .kit-row-sub {
   color: var(--muted);
-  font-size: var(--fs-sm);
+  font-size: var(--t14);
+  line-height: 1.35;
 }
 /* Phones and narrow desktops: a row's name and the line under it wrap instead of being cut off (style guide §4.2).
    Wide screens keep compact one-line rows. An Activity line wraps at every width: it is a sentence, not a name. */
@@ -204,21 +370,7 @@
   align-items: flex-end;
   gap: 4px;
   color: var(--muted);
-  font-size: var(--fs-sm);
-}
-.kit-row > .button-soft {
-  width: auto;
-  flex: none;
-  min-height: 38px;
-  padding: 0 14px;
-  font-size: var(--fs-md);
-  border-radius: var(--r-md);
-}
-@media (pointer: coarse) {
-  .kit-row > .button-soft,
-  .link-button {
-    min-height: var(--tap);
-  }
+  font-size: var(--t14);
 }
 .badge {
   font-size: var(--fs-xs);
@@ -319,42 +471,32 @@
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
-  background: var(--surface-2);
-  border: 1px solid var(--edge);
-  border-radius: var(--r-md);
-  padding: 3px;
-  gap: 2px;
+  min-height: var(--h);
+  padding: var(--s4);
+  border-radius: var(--r12);
+  background: var(--hover);
 }
 .segmented button {
+  flex: 1;
   border: 1px solid transparent;
+  border-radius: var(--r8);
   background: none;
-  border-radius: var(--r-sm);
   min-height: 36px;
-  padding: 0 12px;
+  padding: 0 var(--s12);
+  color: var(--text);
   font: inherit;
-  font-weight: 700;
-  font-size: var(--fs-md);
-  color: var(--muted);
+  font-weight: 600;
   cursor: pointer;
   transition:
     background-color 140ms var(--ease),
     color 140ms var(--ease),
-    border-color 140ms var(--ease),
-    box-shadow 140ms var(--ease);
+    border-color 140ms var(--ease);
 }
 .segmented button[aria-pressed="true"] {
-  background: var(--seg-active-bg, var(--surface));
-  border-color: var(--seg-active-border, var(--edge));
-  color: var(--seg-active-text, var(--text));
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
-}
-.kit-card .segmented {
-  background: var(--bg);
-}
-.kit-card .segmented button[aria-pressed="true"] {
-  background: var(--seg-active-bg, var(--surface-2));
-  border-color: var(--seg-active-border, var(--line));
-  color: var(--seg-active-text, var(--text));
+  border-color: var(--line);
+  background: var(--seg-on);
+  color: var(--accent-strong);
+  font-weight: 800;
 }
 /* The same look as a radio group (a choice the form submits). */
 .segmented-field {
@@ -366,29 +508,22 @@
   display: grid;
   place-items: center;
   border: 1px solid transparent;
-  border-radius: var(--r-sm);
+  border-radius: var(--r8);
   min-height: 36px;
-  padding: 0 10px;
-  font-weight: 700;
-  font-size: var(--fs-md);
-  color: var(--muted);
+  padding: 0 var(--s12);
+  color: var(--text);
+  font-weight: 600;
   cursor: pointer;
   transition:
     background-color 140ms var(--ease),
     color 140ms var(--ease),
-    border-color 140ms var(--ease),
-    box-shadow 140ms var(--ease);
+    border-color 140ms var(--ease);
 }
 .segmented-option:has(input:checked) {
-  background: var(--seg-active-bg, var(--surface));
-  border-color: var(--seg-active-border, var(--edge));
-  color: var(--seg-active-text, var(--text));
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
-}
-.kit-card .segmented .segmented-option:has(input:checked) {
-  background: var(--seg-active-bg, var(--surface-2));
-  border-color: var(--seg-active-border, var(--line));
-  color: var(--seg-active-text, var(--text));
+  border-color: var(--line);
+  background: var(--seg-on);
+  color: var(--accent-strong);
+  font-weight: 800;
 }
 .segmented-option:has(input:focus-visible) {
   outline: 2px solid var(--accent);
@@ -400,7 +535,6 @@
   .segmented button,
   .segmented-option {
     position: relative;
-    min-height: 40px;
   }
   .segmented button::before,
   .segmented-option::before {
@@ -486,8 +620,6 @@
   position: absolute;
   inset: 0;
   background: var(--scrim);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
   animation: fade-in 200ms ease;
 }
 .sheet {
@@ -498,14 +630,13 @@
   max-height: 88dvh;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--s12);
   overflow: hidden;
   margin: 0 auto;
   max-width: 720px;
-  padding: 8px var(--gutter) calc(22px + env(safe-area-inset-bottom));
-  background: var(--surface);
-  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
-  box-shadow: var(--shadow);
+  padding: var(--s12) var(--gutter) calc(var(--s24) + env(safe-area-inset-bottom));
+  background: var(--bg);
+  border-radius: var(--r20) var(--r20) 0 0;
   animation: sheet-up 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
   outline: none;
 }
@@ -514,45 +645,39 @@
   min-height: 0;
   overflow-y: auto;
   display: grid;
-  gap: 14px;
+  gap: var(--s16);
   align-content: start;
   margin: 0 calc(var(--gutter) * -1);
-  padding: 4px var(--gutter) 6px;
+  padding: var(--s4) var(--gutter) var(--s8);
   scrollbar-width: none;
 }
 .sheet-body::-webkit-scrollbar {
   display: none;
 }
 .sheet .form {
-  gap: 12px;
+  gap: var(--s16);
 }
 .sheet textarea {
   min-height: 3.25rem;
-}
-.sheet-grab {
-  flex: none;
-  width: 38px;
-  height: 5px;
-  border-radius: var(--r-xs);
-  background: var(--line);
-  align-self: center;
 }
 .sheet-head {
   flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--s12);
 }
 .sheet:not(.dialog):has(> .sheet-body[data-scrolled="true"]) > .sheet-head {
-  margin: 0 calc(var(--gutter) * -1) -14px;
-  padding: 0 var(--gutter) 14px;
-  border-bottom: 1px solid var(--edge);
+  margin: 0 calc(var(--gutter) * -1) calc(var(--s12) * -1);
+  padding: 0 var(--gutter) var(--s12);
+  border-bottom: 1px solid var(--line);
 }
 .sheet-title {
   margin: 0;
-  font-size: var(--fs-xl);
+  font-size: var(--t20);
   font-weight: 800;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 /* "‹ Add plant": the way back to the step before, above the title. */
 .sheet-back {
@@ -567,69 +692,16 @@
   color: var(--muted);
   font-size: var(--fs-sm);
 }
-.sheet .tile {
-  background: var(--surface-2);
-}
-.button-main {
-  width: 100%;
-  min-height: var(--tap-main);
-  padding: 8px 16px;
-  border: 0;
-  border-radius: var(--radius);
-  background: var(--accent);
-  color: var(--accent-text);
-  font: inherit;
-  font-size: var(--fs-lg);
-  font-weight: 800;
-  text-align: center;
-  cursor: pointer;
-}
-.button-main:disabled,
-.button-primary:disabled,
-.button-soft:disabled,
-.button-danger:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-.button-soft {
-  width: 100%;
-  min-height: 48px;
-  padding: 8px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-tile);
-  background: var(--surface-2);
-  color: var(--text);
-  font: inherit;
-  font-weight: 700;
-  text-align: center;
-  cursor: pointer;
-}
-.button-danger {
-  width: 100%;
-  min-height: 50px;
-  padding: 8px 14px;
-  border: 0;
-  border-radius: var(--radius-tile);
-  background: var(--danger-bg);
-  color: var(--danger);
-  font: inherit;
-  font-weight: 800;
-  text-align: center;
-  cursor: pointer;
-}
 
 .field-label {
-  font-size: var(--fs-sm);
-  color: var(--muted);
-  margin-bottom: 6px;
+  margin-bottom: var(--s8);
+  color: var(--text);
+  font-size: var(--t15);
+  font-weight: 700;
 }
 .stepper-field {
   display: grid;
-  gap: 10px;
-  padding: 14px 16px;
-  border-radius: var(--radius);
-  background: var(--panel);
-  border: 1px solid var(--edge);
+  gap: var(--s8);
 }
 .stepper-head {
   display: flex;
@@ -639,7 +711,6 @@
 }
 .stepper-head .field-label {
   margin-bottom: 0;
-  font-weight: 700;
 }
 .stepper-val-wrap {
   display: inline-flex;
@@ -648,71 +719,66 @@
   gap: 5px;
 }
 .stepper-unit {
-  font-size: var(--fs-base);
   font-weight: 700;
-  color: var(--muted);
 }
 .stepper {
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  grid-template-columns: var(--h) minmax(0, 1fr) var(--h);
   align-items: center;
-  gap: 8px;
+  border-radius: var(--r12);
+  background: var(--soft);
+  color: var(--accent-strong);
 }
 .stepper button {
-  height: 48px;
-  border: 1px solid var(--edge);
-  border-radius: var(--r-md);
-  background: var(--surface-2);
-  color: var(--text);
+  display: grid;
+  place-items: center;
+  width: var(--h);
+  height: var(--h);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r12);
+  background: none;
+  color: inherit;
   font: inherit;
-  font-size: var(--fs-2xl);
+  font-size: var(--t20);
   font-weight: 700;
   cursor: pointer;
-  transition:
-    background-color 140ms var(--ease),
-    border-color 140ms var(--ease);
 }
 @media (hover: hover) {
   .stepper button:hover:not(:disabled) {
-    background: var(--hover);
-    border-color: var(--line);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
   }
 }
 .stepper button:disabled {
-  opacity: 0.4;
+  opacity: 0.35;
   cursor: default;
 }
 .stepper-value {
   display: block;
-  text-align: center;
-  font-size: var(--fs-4xl);
+  padding: var(--s4) var(--s8);
+  border-radius: var(--r8);
+  font-size: var(--t18);
   font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-  padding: 4px 6px;
-  border-radius: var(--r-md);
+  line-height: 1.3;
+  text-align: center;
   cursor: text;
-  transition: background-color 140ms var(--ease);
 }
 @media (hover: hover) {
   .stepper-value:hover {
-    background: var(--hover);
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 }
 .stepper-input {
-  min-height: 48px;
-  text-align: center;
-  font-size: var(--fs-3xl);
+  min-height: 36px;
+  padding: 0 var(--s8);
+  font-size: var(--t18);
   font-weight: 800;
-  letter-spacing: -0.02em;
-  padding: 2px 6px;
+  text-align: center;
 }
 .stepper-hint {
-  text-align: center;
-  font-size: var(--fs-xs);
-  font-weight: 600;
   color: var(--muted);
-  margin-top: -4px;
+  font-size: var(--t14);
 }
 .stepper-grid {
   display: grid;
@@ -724,39 +790,23 @@
   justify-content: center;
   gap: 6px;
 }
-.quick-chips button,
-.chip-button {
-  border: 0;
-  border-radius: var(--r-pill);
-  padding: 6px 12px;
-  min-height: 34px;
-  background: var(--surface-2);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  cursor: pointer;
-}
-.chip-button[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--accent-text);
-}
 
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(var(--nav-h) + 16px + env(safe-area-inset-bottom));
+  bottom: calc(var(--nav-h) + var(--s16) + env(safe-area-inset-bottom));
   z-index: 60;
-  max-width: calc(100% - 24px);
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 8px 8px 8px 16px;
-  border-radius: var(--r-pill);
-  background: var(--text);
-  color: var(--bg);
+  gap: var(--s12);
+  min-height: 52px;
+  max-width: calc(100% - 32px);
+  padding: var(--s4) var(--s8) var(--s4) var(--s16);
+  border: 1px solid var(--toast-line);
+  border-radius: var(--r12);
+  background: var(--toast-bg);
+  color: var(--toast-text);
   font-weight: 600;
-  box-shadow: var(--shadow);
   transform: translate(-50%, 20px);
   opacity: 0;
   pointer-events: none;
@@ -772,12 +822,11 @@
 /* Text on line 1, both buttons on line 2: the full width on a phone, a compact card on wide screens (centred
    where the one-line toast sits). */
 .toast-two {
-  width: calc(100% - 24px);
+  width: calc(100% - 32px);
   max-width: 420px;
   flex-wrap: wrap;
-  border-radius: var(--radius);
-  row-gap: 6px;
-  padding: 10px 8px 8px 16px;
+  row-gap: 0;
+  padding-top: var(--s12);
 }
 .toast-two > span {
   flex: 1 0 100%;
@@ -787,10 +836,9 @@
 @media (max-width: 639px) {
   .toast {
     width: max-content;
-    border-radius: var(--radius);
   }
   .toast-two {
-    width: calc(100% - 24px);
+    width: calc(100% - 32px);
   }
   .toast > .ellipsis {
     white-space: normal;
@@ -799,17 +847,17 @@
 }
 .toast-actions {
   display: flex;
-  gap: 14px;
+  gap: var(--s4);
   margin-left: auto;
 }
 .toast button {
   flex: none;
+  min-height: var(--h);
+  padding: 0 var(--s12);
   border: 0;
-  border-radius: var(--r-pill);
-  padding: 6px 12px;
-  min-height: 32px;
-  background: color-mix(in srgb, var(--bg) 20%, transparent);
-  color: inherit;
+  border-radius: var(--r8);
+  background: none;
+  color: var(--toast-link);
   font: inherit;
   font-weight: 800;
   cursor: pointer;
@@ -963,13 +1011,7 @@
 }
 .hero-title {
   margin: 0;
-  font-size: var(--fs-2xl);
   line-height: 1.15;
-  font-weight: 800;
-  letter-spacing: -0.015em;
-}
-.page-head .hero-title {
-  font-size: var(--fs-2xl);
 }
 .menu-list {
   display: grid;
@@ -986,7 +1028,6 @@
   padding: 32px 28px;
   background: var(--surface);
   border-radius: var(--r-sheet);
-  box-shadow: var(--dialog-shadow);
 }
 .login-head {
   display: grid;
@@ -1011,19 +1052,11 @@
 }
 .login-title {
   margin: 0;
-  font-size: var(--fs-3xl);
-  font-weight: 800;
-  letter-spacing: -0.025em;
 }
 .login-sub {
   margin: -4px 0 0;
   color: var(--muted);
   font-size: var(--fs-md);
-}
-.login-card .button-main {
-  min-height: 48px;
-  border-radius: var(--r-md);
-  font-size: var(--fs-base);
 }
 .settings-row {
   display: grid;
@@ -1104,12 +1137,11 @@
   }
 }
 .field-hint {
-  font-size: var(--fs-sm);
+  font-size: var(--t14);
   line-height: 1.4;
 }
 .kit-row-chevron {
   color: var(--muted);
-  opacity: 0.7;
   flex: none;
 }
 .page {
@@ -1130,11 +1162,7 @@ h1 {
   text-decoration: none;
 }
 .search-input {
-  min-height: 44px;
-  border: 1px solid var(--edge);
-  border-radius: var(--r-md);
-  background: var(--surface);
-  padding: 0 14px;
+  border-color: var(--outline);
 }
 .search-field {
   position: relative;

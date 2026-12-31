@@ -328,6 +328,8 @@ describe("MonthlyTestSheet", () => {
       ).toBe(true),
     );
     expect(screen.getByText(strings.safety.sheet.testOnlyThisNotice)).toBeInTheDocument();
+    // Something is running, so a way to stop it always stands in the foot, before the probe trips too.
+    expect(screen.getByRole("button", { name: strings.safety.sheet.testEnd })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: strings.safety.sheet.testMarkFailed }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/api/safety/tests")).toBe(true));
     await waitFor(() =>

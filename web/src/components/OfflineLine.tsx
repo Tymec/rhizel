@@ -56,7 +56,7 @@ export function OfflineLine() {
         className={failed ? "offline-line offline-line-failed" : "offline-line"}
         onClick={() => setOpen(true)}
       >
-        <Icon name={online ? "pending" : "offline"} size={16} />
+        <Icon name={online ? "clock" : "offline"} size={16} />
         <span className="offline-line-text">{text}</span>
         <Icon name="forward" size={16} />
       </button>
@@ -103,7 +103,7 @@ function OutboxSheet({ entries, onClose }: { entries: OutboxEntry[]; onClose: ()
   }, [entries.length, onClose]);
   if (!entries.length) return null;
   return (
-    <Sheet open title={O.sheetTitle} sub={O.sheetSub} onClose={onClose} closeLabel={strings.actions.close}>
+    <Sheet open title={O.sheetTitle} sub={O.sheetSub} onClose={onClose}>
       {failed.length > 0 && (
         <>
           <h3 className="outbox-group outbox-group-failed">{O.didntSync}</h3>
@@ -136,7 +136,7 @@ function OutboxSheet({ entries, onClose }: { entries: OutboxEntry[]; onClose: ()
           <ul className="outbox-list">
             {waiting.map((e) => (
               <li key={e.id}>
-                <Icon name="pending" size={16} />
+                <Icon name="clock" size={16} />
                 <span className="outbox-label">{e.label}</span>
                 <span className="muted small">{hhmm(Date.parse(e.at))}</span>
               </li>

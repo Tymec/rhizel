@@ -2,6 +2,7 @@ import { type FormEvent, type ReactNode, useEffect, useId, useState } from "reac
 import { ApiRequestError } from "../api/client";
 import { useOnline } from "../offline/online";
 import { strings } from "../strings";
+import { SheetFooter } from "./Sheet";
 
 type Props<T> = {
   initial: T;
@@ -102,7 +103,7 @@ export function SaveForm<T>({
   const submitButton = (
     <button
       type="submit"
-      form={renderLayout ? formId : undefined}
+      form={formId}
       className="button-main"
       disabled={!online || saving || locked || (canSubmit ? !canSubmit(values) : false)}
     >
@@ -110,7 +111,7 @@ export function SaveForm<T>({
     </button>
   );
   const body = (
-    <form id={renderLayout ? formId : undefined} className="form" onSubmit={submit} noValidate>
+    <form id={formId} className="form" onSubmit={submit} noValidate>
       {render(values, setValues)}
       {renderLayout && (
         <button
@@ -129,10 +130,10 @@ export function SaveForm<T>({
         </p>
       )}
       {!renderLayout && (
-        <div className="form-actions">
+        <SheetFooter>
           {submitButton}
           {extraActions}
-        </div>
+        </SheetFooter>
       )}
       {!online && <p className="muted small form-offline">{strings.offline.editOffline}</p>}
     </form>
@@ -141,8 +142,8 @@ export function SaveForm<T>({
     return renderLayout(
       body,
       <>
-        {extraActions}
         {submitButton}
+        {extraActions}
       </>,
     );
   }

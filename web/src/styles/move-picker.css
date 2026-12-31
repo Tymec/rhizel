@@ -12,8 +12,6 @@
 }
 .picker .step-h {
   margin: 0 0 8px;
-  font-size: var(--fs-xs);
-  letter-spacing: 0.07em;
 }
 .picker-chips {
   display: flex;
@@ -31,7 +29,7 @@
   padding: 0 14px;
   border: 1px solid var(--line);
   border-radius: var(--r-pill);
-  background: var(--surface-2);
+  background: var(--surface);
   color: var(--text);
   font: inherit;
   font-size: var(--fs-md);
@@ -59,7 +57,7 @@
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-tile);
-  background: var(--surface-2);
+  background: var(--surface);
   color: var(--text);
   font: inherit;
   text-align: left;
@@ -173,31 +171,17 @@
   .picker-hole-free:hover .picker-ring {
     border-color: var(--accent);
   }
-  .picker-card:hover,
-  .picker-chip:hover {
-    filter: brightness(1.08);
+  .picker-card:not([aria-checked="true"]):hover,
+  .picker-chip:not([aria-checked="true"]):hover {
+    background: var(--hover);
   }
 }
 .picker-group {
   padding: 14px;
 }
-.move-foot {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-}
 .move-foot-to {
-  flex: 1;
-  font-size: var(--fs-md);
-}
-.move-foot-phone {
-  display: grid;
-  gap: 8px;
-}
-.move-foot-phone .move-foot-to {
-  text-align: center;
-  font-size: var(--fs-md);
+  flex: 1 0 100%;
+  font-size: var(--t14);
 }
 @media (min-width: 900px) {
   .picker {

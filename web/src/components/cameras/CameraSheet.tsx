@@ -9,6 +9,7 @@ import { useWide } from "../../useWide";
 import { ReachPicker } from "../gear/ReachPicker";
 import { cleanServes, reachKey, unkey } from "../gear/reach";
 import { useRoomThings } from "../gear/useRoomThings";
+import { Button } from "../parts/Button";
 import { Sheet } from "../Sheet";
 import { ConnectionFields, Field } from "./ConnectionFields";
 import {
@@ -108,9 +109,9 @@ function LiveForm({
         invalid={problem !== null}
         onChange={(live) => onChange({ ...draft, live })}
       />
-      <button type="submit" className="button-outline cam-test-button" disabled={!canTest}>
+      <Button type="submit" disabled={!canTest}>
         {S.testLive}
-      </button>
+      </Button>
       {rtsp ? (
         <div className="notice-warn stack-tight" role="status" ref={bringIntoView}>
           <b>{CAMERA_MESSAGES.rtspTitle}</b>
@@ -123,17 +124,15 @@ function LiveForm({
   );
 }
 
-/** Footer: Cancel on wide screens, Test there too (the phone has it under the login), Save after a good test. */
+/** Footer: Save after a good test, and Test on wide screens (the phone has it under the login). */
 function Actions({
   formId,
-  onClose,
   canTest,
   canSave,
   onSave,
   busy,
 }: {
   formId: string;
-  onClose: () => void;
   canTest: boolean;
   canSave: boolean;
   onSave: () => void;
@@ -142,19 +141,14 @@ function Actions({
   const wide = useWide();
   return (
     <>
-      {wide && (
-        <>
-          <button type="button" className="button-soft" onClick={onClose}>
-            {strings.actions.cancel}
-          </button>
-          <button type="submit" form={formId} className="button-outline" disabled={!canTest}>
-            {S.test}
-          </button>
-        </>
-      )}
-      <button type="button" className="button-main" disabled={!canSave} onClick={onSave}>
+      <Button look="main" disabled={!canSave} onClick={onSave}>
         {busy ? strings.actions.saving : S.save}
-      </button>
+      </Button>
+      {wide && (
+        <Button type="submit" form={formId} disabled={!canTest}>
+          {S.test}
+        </Button>
+      )}
     </>
   );
 }
@@ -231,7 +225,6 @@ function AddForm({
       footer={
         <Actions
           formId={formId}
-          onClose={onClose}
           canTest={canTest}
           canSave={online && canSave && name.trim() !== "" && !create.isPending}
           onSave={save}
@@ -343,7 +336,6 @@ function ConnectForm({
       footer={
         <Actions
           formId={formId}
-          onClose={onClose}
           canTest={canTest}
           canSave={online && canSave && !connect.isPending}
           onSave={() =>

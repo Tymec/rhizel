@@ -1,43 +1,4 @@
-/* Care guides: the quiet row on a thing's page, the page you read and the writing page. */
-.guides-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  min-height: 48px;
-  padding: 10px 14px;
-  color: var(--text);
-  font: inherit;
-  font-size: var(--fs-md);
-  font-weight: 700;
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-}
-.guides-row:active {
-  background: var(--hover);
-}
-.guides-row > span:first-child {
-  flex: none;
-}
-.guides-row-end {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  color: var(--muted);
-  font-weight: 500;
-}
-.guides-row-more,
-.guides-row-end > svg {
-  flex: none;
-}
-@media (hover: hover) {
-  .guides-row:hover {
-    background: var(--hover);
-  }
-}
+/* Care guides: the page you read and the page you write on. */
 .guides-list.is-stale {
   opacity: 0.55;
   transition: opacity 160ms var(--ease);
@@ -45,36 +6,41 @@
 
 .guide-page {
   min-width: 0;
-  font-size: var(--fs-base);
+  font-size: var(--t16);
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
-.guide-page > h1,
+.guide-page > h1 {
+  margin: 0;
+}
 .guide-preview-title {
   margin: 0;
-  font-size: var(--fs-2xl);
+  font-size: var(--t26);
   line-height: 1.2;
 }
 .guide-by {
-  margin: 4px 0 18px;
+  margin: var(--s4) 0 var(--s16);
+}
+.guide-page > .part-state {
+  margin-bottom: var(--s16);
 }
 .guide-doc h2,
 .guide-doc h3,
 .guide-doc h4 {
-  margin: 24px 0 6px;
-  font-size: var(--fs-lg);
+  margin: var(--s24) 0 var(--s8);
+  font-size: var(--t18);
 }
 .guide-doc p,
 .guide-doc ul,
 .guide-doc ol {
-  margin: 0 0 12px;
+  margin: 0 0 var(--s12);
 }
 .guide-doc ul,
 .guide-doc ol {
-  padding-left: 22px;
+  padding-left: var(--s24);
 }
 .guide-doc a {
-  color: var(--accent);
+  color: var(--accent-strong);
   text-decoration: underline;
 }
 .guide-doc pre {
@@ -93,23 +59,25 @@
   height: auto;
   max-height: 70vh;
   object-fit: contain;
-  border-radius: var(--radius-tile);
+  border-radius: var(--r12);
 }
 .guide-caption,
 .guide-missing {
   display: block;
   color: var(--muted);
-  font-size: var(--fs-sm);
+  font-size: var(--t14);
 }
 .guide-caption {
-  margin-top: 6px;
+  margin-top: var(--s8);
 }
+/* "If this, then that": set apart from the text around it. */
 .guide-ifs {
   display: grid;
-  gap: 10px;
-  margin: 8px 0 14px;
-  padding: 1px 0 1px 14px;
-  border-left: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  gap: var(--s12);
+  margin: var(--s8) 0 var(--s16);
+  padding: var(--s12) var(--s16);
+  border-radius: var(--r12);
+  background: var(--soft);
 }
 .guide-doc .guide-ifs p {
   margin: 0;
@@ -121,82 +89,18 @@
 .guide-ifs b p {
   display: contents;
 }
-.guide-gone {
-  margin-bottom: 18px;
-}
-@media (min-width: 900px) {
-  .guide-gone > .button-soft {
-    justify-self: start;
-    width: fit-content;
-    padding: 0 22px;
-  }
-}
-.guide-conflict .row-actions > * {
-  flex: 1 1 220px;
-  max-width: 320px;
-}
 
 .guide-actions {
   display: flex;
   flex: none;
-  gap: 8px;
+  gap: var(--s8);
 }
 .guide-columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 28px;
+  gap: var(--s24);
   align-items: start;
 }
 .page.guide-edit {
   max-width: 1200px;
-}
-.guide-tools {
-  display: flex;
-  gap: 2px;
-  padding: 4px;
-  border-bottom: 1px solid var(--line);
-}
-.guide-tools button {
-  display: grid;
-  place-items: center;
-  min-width: var(--tap);
-  height: var(--tap);
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-@media (hover: hover) {
-  .guide-tools button:hover {
-    background: var(--hover);
-  }
-}
-.guide-covers .kit-row-main {
-  flex: none;
-}
-.guide-covers .kit-row-side {
-  flex: 1 1 0;
-  min-width: 0;
-}
-.guide-covers .kit-row-side > span {
-  max-width: 100%;
-}
-textarea.guide-source {
-  display: block;
-  width: 100%;
-  min-height: 45vh;
-  padding: 14px;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  line-height: 1.55;
-  resize: vertical;
-}
-/* The card clips what sticks out of it: the focus ring is drawn inside. */
-textarea.guide-source:focus {
-  box-shadow: inset var(--focus-ring);
 }

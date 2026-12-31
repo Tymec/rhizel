@@ -168,7 +168,7 @@ function PlaceMoney({ m, bare, link }: { m: ScopeMoney; bare?: boolean; link: { 
           <div className="cost-mid tabular">{money(m.lifetime_minor)}</div>
         </div>
       </div>
-      {line && <p className="muted small money-note">{line}</p>}
+      {line && <p className="muted small">{line}</p>}
     </>
   );
   if (bare)

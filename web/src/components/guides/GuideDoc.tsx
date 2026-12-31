@@ -2,6 +2,7 @@ import type { Photo } from "@rhizel/shared";
 import { useState } from "react";
 import Markdown, { type Components, defaultUrlTransform } from "react-markdown";
 import { strings } from "../../strings";
+import { PhotoOpen } from "../parts/Photo";
 import { PhotoViewerSheet } from "../photos/PhotoViewerSheet";
 import { splitIfBlocks } from "./ifBlocks";
 
@@ -36,14 +37,9 @@ export default function GuideDoc({ body, photos, name }: { body: string; photos:
       const caption = alt || photo.caption;
       return (
         <span className="guide-figure">
-          <button
-            type="button"
-            className="photo-open"
-            aria-label={caption || strings.photo.viewerTitle}
-            onClick={() => setOpen(photo)}
-          >
+          <PhotoOpen label={caption || strings.photo.viewerTitle} onClick={() => setOpen(photo)}>
             <img src={photo.full_url} alt={caption ?? ""} width={photo.width} height={photo.height} loading="lazy" />
-          </button>
+          </PhotoOpen>
           {caption && <span className="guide-caption">{caption}</span>}
         </span>
       );

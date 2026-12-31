@@ -139,12 +139,7 @@ function GraduateWizard({
     );
 
   const actions = (
-    <div className="wizard-actions">
-      {step > 1 && (
-        <button type="button" className="button-soft" onClick={() => setStep(step - 1)}>
-          {strings.graduate.back}
-        </button>
-      )}
+    <div className="actions">
       {step < 3 ? (
         <button
           type="button"
@@ -162,6 +157,11 @@ function GraduateWizard({
           onClick={submit}
         >
           {strings.graduate.submit}
+        </button>
+      )}
+      {step > 1 && (
+        <button type="button" className="button-soft" onClick={() => setStep(step - 1)}>
+          {strings.graduate.back}
         </button>
       )}
     </div>

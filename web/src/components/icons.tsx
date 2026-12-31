@@ -58,12 +58,11 @@ const UI = {
   warn: '<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17v.5"/>',
   download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   offline: '<path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16.4a5 5 0 0 1 7 0M12 20h.01M3 3l18 18"/>',
-  pending: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   node: '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/>',
   lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l8.5-8.5M16 7l3 3M14 9l2 2"/>',
   book: '<path d="M12 6.5C10 5 7.5 4.5 4 4.8v13.7c3.500-.3 6 .2 8 1.7 2-1.5 4.500-2 8-1.700V4.8c-3.500-.3-6 .2-8 1.700zM12 6.5v13.7"/>',
-  history: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  history: '<path d="M4.5 12a7.5 7.5 0 1 0 2.7-5.8"/><path d="M4.5 4v4.5H9"/><path d="M12 8v4l2.8 1.8"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',
@@ -86,6 +85,7 @@ const UI = {
   area_none: '<circle cx="12" cy="12" r="8" stroke-dasharray="2.5 3.5"/>',
 } as const;
 export type IconName = keyof typeof UI;
+export const ICON_NAMES = Object.keys(UI) as IconName[];
 
 const PLANT: Record<PlantIconName, string> = {
   pepper:

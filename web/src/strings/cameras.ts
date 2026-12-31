@@ -151,8 +151,8 @@ export const cameras = {
     watchLive: "Watch live",
     stopLive: "Stop",
     livePlaying: "Plays until you leave this page",
-    noLive: "No live video from the camera.",
-    stillWorks: "Pictures still work.",
+    noLive: "No live video from the camera",
+    stillWorks: "Pictures still work",
     more: (n: number) => count(n, "more camera"),
     sees: (names: string[], n: number) => (n === 0 ? "" : n <= 1 ? `sees ${names[0]}` : `sees ${count(n, "thing")}`),
 

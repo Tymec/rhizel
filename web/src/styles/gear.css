@@ -7,10 +7,6 @@
 .dialog .gear-chips {
   gap: 6px;
 }
-.dialog .gear-chips .chip-button {
-  min-height: 30px;
-  padding: 4px 11px;
-}
 .gear-size-unit,
 .gear-dose-row {
   display: grid;
@@ -133,10 +129,6 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0 6px;
-}
-.left-price .link-button {
-  min-height: 28px;
-  padding: 0 4px;
 }
 .left-open-wrap {
   padding-top: 2px;
@@ -432,11 +424,6 @@
 }
 .use-pick-h {
   padding: 10px 14px 2px;
-  font-size: var(--fs-xs);
-  font-weight: 800;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
 }
 .use-pick-rest > summary {
   padding-bottom: 10px;
@@ -582,11 +569,6 @@
   margin: 0;
   padding: 10px 14px 6px;
   background: var(--surface-2);
-  font-size: var(--fs-xs);
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
 }
 .reach-group-body {
   display: grid;
