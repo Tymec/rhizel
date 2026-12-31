@@ -7,7 +7,7 @@
 ## Goals
 
 - One static page: what Rhizel is, a picture of it, how to run it, a link to GitHub.
-- Quick: no JavaScript, no external requests, no analytics.
+- Quick: no JavaScript or external requests of its own. The one exception is the Cloudflare Web Analytics beacon (cookie-free).
 - Dark and light following the system, with the app's default sage palette and font.
 - Plain: SVG graphics, short sentences, no decoration that says nothing.
 

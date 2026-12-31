@@ -1,6 +1,6 @@
 # rhizel.app
 
-The landing page: plain HTML and CSS, no JavaScript. [Design](../docs/design/2026-12-03-landing-page-design.md).
+The landing page: plain HTML and CSS. The only script is Cloudflare Web Analytics (cookie-free), on the live page only, not in the app. [Design](../docs/design/2026-12-03-landing-page-design.md).
 
 ```sh
 ./site/build.sh                          # writes site/dist
