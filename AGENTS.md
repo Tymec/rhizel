@@ -15,7 +15,7 @@ pnpm -r typecheck
 pnpm -r test         # server tests need Docker (Testcontainers)
 ```
 
-Run the last three before every commit. Setup details are in the [README](README.md#development).
+Run the last three before every commit; for a change to `site/` only, `pnpm lint` is enough. Setup details are in the [README](README.md#development).
 
 ## Rules that always hold
 

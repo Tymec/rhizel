@@ -24,8 +24,9 @@ jobs:
       actions: read # to find the last successful run on main
     outputs:
       code: ${{ steps.changes.outputs.code }}
-    # Docs-only changes skip the steps below and the image. The job itself still runs and succeeds,
-    # because it is a required check; a workflow-level paths filter would leave it pending for ever.
+    # Changes to only docs or site/ skip the image and every step after lint (lint always runs: it covers
+    # site/). The job itself still runs and succeeds, because it is a required check; a workflow-level
+    # paths filter would leave it pending for ever.
     steps:
       - uses: actions/checkout@v7
         with:
@@ -47,11 +48,8 @@ jobs:
           scripts/ci-changes.sh "$base" | tee -a "$GITHUB_OUTPUT"
       # Installs node + pnpm from mise.toml, the same versions used locally.
       - uses: jdx/mise-action@v5
-        if: steps.changes.outputs.code != 'false'
       - run: pnpm install --frozen-lockfile
-        if: steps.changes.outputs.code != 'false'
       - run: pnpm lint
-        if: steps.changes.outputs.code != 'false'
       - run: pnpm -r typecheck
         if: steps.changes.outputs.code != 'false'
       # The production build (vite + PWA, tsconfig.build) isn't covered by typecheck or tests.
