@@ -14,7 +14,7 @@ See the [Development section of the README](README.md#development). Server tests
 
 ## Before you commit
 
-Run all three; CI runs these too, plus a build and `pnpm audit`:
+Run all three (for a change to `site/` only, `pnpm lint` is enough); CI runs these too, plus a build and `pnpm audit`:
 
 ```sh
 pnpm lint
